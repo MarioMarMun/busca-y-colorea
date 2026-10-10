@@ -1,23 +1,31 @@
 # Busca y colorea
 
-Un cuaderno para pintar letras en el móvil. La cuadrícula está llena solo con las letras de una palabra (en este cuaderno, **LEÓN**) y esa palabra está escondida 10 veces. No se tacha: se pinta por dentro, como un libro de colorear.
+Un cuaderno para pintar letras en el móvil. Eliges una palabra sencilla (GATO, PERRO, LEON, CASA…) y un tamaño de cuadrícula. Esa palabra está escondida varias veces, y el resto de casillas solo usa sus letras. No se tacha: se pinta por dentro, como un libro de colorear.
 
-Se juega en el navegador. En el iPhone, con Safari, se puede añadir a la pantalla de inicio y se abre a pantalla completa.
+Se juega en el navegador. En el iPhone, con Safari, se puede añadir a la pantalla de inicio y se abre a pantalla completa. En una tablet la cuadrícula crece y ocupa la pantalla.
 
-![Una LEÓN ya pintada, con su raya y el mensaje de ánimo](docs/captura-movil.png)
+![Una palabra completada en 12×12, con pista, raya y mensaje](docs/captura-movil.png)
 
 ## Cómo jugar
 
-1. Abre el juego.
-2. Elige un color de la paleta (o la goma, el último botón).
-3. Pinta con el dedo **dentro** de las letras. El trazo no se sale de la letra: queda recortado, como el rotulador en un cuaderno. El contorno es fino para que quepa más color.
-4. Cuando una letra está pintada al 60 %, cuenta. Si todavía no cierra una palabra, se ve un puntito muy pequeño. La app no la rellena sola.
-5. Si pintas las cuatro letras de una LEÓN (en horizontal, vertical, diagonal o al revés), el contador sube (`LEÓN 3/10`). Los puntitos de esas letras desaparecen y una raya del color que más usaste une la primera con la última. Sale un mensaje grande, con chispas de ese color. Si el teléfono lo permite, vibra un momento.
-6. Pintar otras letras no resta ni suma: pintar es libre.
-7. Al llegar a 10/10 el mensaje es más grande y el cuaderno se da por terminado.
-8. **Nueva cuadrícula** arma otro tablero. El número de abajo («Tablero 42») es la semilla: el mismo número siempre da la misma cuadrícula. También puedes abrir `?semilla=42`.
+1. Elige el tamaño: **8×8**, **8×10**, **10×10**, **10×12** o **12×12**. El primer número son columnas y el segundo, filas.
+2. Elige la palabra en la lista. Van sin acento y en mayúsculas: LEON, no LEÓN.
+3. Elige un color de la paleta (o la goma, el último botón).
+4. Pinta con el dedo **dentro** de las letras. El trazo no se sale de la letra.
+5. Cuando una letra está pintada al 60 %, cuenta. Si todavía no cierra una palabra, se ve un puntito muy pequeño.
+6. Si pintas todas las letras de una aparición, el contador sube (`LEON 3/12` en la cuadrícula grande). Una raya del color que más usaste cruza por el centro de las letras, de la primera a la última, también en diagonal. Arriba sale un mensaje grande, con chispas. Si el teléfono lo permite, vibra un momento.
+7. **Pista** hace brillar unos segundos la primera letra de una palabra que aún no has encontrado.
+8. Pintar otras letras no resta ni suma: pintar es libre.
+9. Al completarlas todas, el mensaje de arriba es el de victoria.
+10. **Nueva** arma otro tablero de la misma palabra y el mismo tamaño. El número de abajo («Tablero 42») es la semilla. También puedes abrir `?semilla=42&palabra=LEON&tamano=12`.
 
-Una palabra ya completada queda cerrada: esas letras no se repintan ni se borran. Si otra LEÓN todavía sin terminar comparte una de esas letras, la letra compartida se queda bloqueada y **ya cuenta** para la otra: no hay que volver a pintarla, solo el resto. Así un borrón no deshace lo que ya habías conseguido, y la letra en común no se queda a medias.
+Cuántas veces aparece la palabra depende del tamaño: 6 en 8×8, 8 en 8×10, 10 en 10×10, 10 en 10×12 y 12 en 12×12. Siempre son exactamente esas, ni una más.
+
+En el móvil vertical, lo que Mario llamó 10×8 se juega como **8 columnas y 10 filas** (y 12×10 como 10 columnas y 12 filas). Así la cuadrícula es más alta que ancha, igual que el teléfono, y las letras no se quedan minúsculas. En 12×12, dentro de un iPhone de 390 px, cada casilla ocupa casi todo el ancho: es el tamaño más justo, pero se puede pintar porque el color no se sale de la letra.
+
+Una palabra ya completada se queda contada. Sus letras se pueden seguir rellenando **solo con el mismo color** con el que se pintaron, para terminar el hueco. Otro color o la goma no hacen nada ahí.
+
+Si otra aparición todavía sin terminar comparte una letra, esa letra **ya cuenta** para la otra y se queda con el color de la primera palabra que se completó. Se puede seguir rellenando con ese color, no con uno nuevo. No hay que volver a pintarla para que la segunda palabra cuente: solo faltan las letras que aún no están.
 
 ## Añadirlo a la pantalla de inicio (iPhone)
 
@@ -72,18 +80,16 @@ Importa el repositorio. Si no lo detecta solo:
 
 En el repositorio: Settings → Pages. Puedes publicar la rama que contenga `dist`, o usar una acción que ejecute `npm run build` y publique esa carpeta.
 
-## Añadir otro nivel más adelante
+## Añadir otra palabra
 
-Los niveles están en `src/levels.js`. Cada uno dice el tamaño de la cuadrícula, la palabra, cuántas veces aparece y deja un hueco (`drawing`) para un dibujo de la esquina que todavía no se pinta.
+Las palabras y los tamaños están en `src/levels.js`. Una palabra nueva se escribe en mayúsculas y sin acento, de 3 a 7 letras, y se añade a la lista `words`. Tiene que caber en la cuadrícula (en la más pequeña, 8×8, caben hasta 7 letras).
 
 ```js
-{
-  id: "leon",
-  name: "León",
-  gridSize: 10,
-  words: [{ word: "LEÓN", count: 10 }],
-  drawing: null,
-}
+export const words = ["SOL", "GATO", "LEON", "PERRO"];
+
+export const grids = [
+  { id: "10", label: "10×10", cols: 10, rows: 10, count: 10 },
+];
 ```
 
-El juego usa el primer nivel. El generador, por ahora, admite una sola palabra por cuadrícula: la coloca en las 8 direcciones, rellena el resto solo con sus letras y comprueba que no haya aparecido ninguna de más. Así el contador no miente.
+El generador admite una sola palabra por cuadrícula: la coloca en las 8 direcciones, rellena el resto solo con sus letras y comprueba que no haya aparecido ninguna de más. Así el contador no miente.

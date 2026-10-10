@@ -75,8 +75,12 @@ export function directionFamily(cells) {
   return "d";
 }
 
-function inBounds(r, c, size) {
-  return r >= 0 && c >= 0 && r < size && c < size;
+function inBounds(r, c, rows, cols = rows) {
+  return r >= 0 && c >= 0 && r < rows && c < cols;
+}
+
+function dimensions(grid) {
+  return { rows: grid.length, cols: grid[0]?.length ?? 0 };
 }
 
 function readsWord(grid, cells, target, reversed) {
@@ -94,15 +98,15 @@ export function listOccurrences(grid, word) {
   const target = chars.join("");
   const reversed = chars.slice().reverse().join("");
   const length = chars.length;
-  const size = grid.length;
+  const { rows, cols } = dimensions(grid);
   const found = [];
 
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
       for (const { dr, dc } of CANONICAL_DIRS) {
         const endR = r + dr * (length - 1);
         const endC = c + dc * (length - 1);
-        if (!inBounds(endR, endC, size)) continue;
+        if (!inBounds(endR, endC, rows, cols)) continue;
 
         const cells = [];
         let text = "";
@@ -133,7 +137,7 @@ export function countOccurrences(grid, word) {
   return listOccurrences(grid, word).length;
 }
 
-function windowsCovering(r, c, length, size) {
+function windowsCovering(r, c, length, rows, cols) {
   const windows = [];
   for (const { dr, dc } of CANONICAL_DIRS) {
     for (let offset = 0; offset < length; offset += 1) {
@@ -141,7 +145,7 @@ function windowsCovering(r, c, length, size) {
       const startC = c - dc * offset;
       const endR = startR + dr * (length - 1);
       const endC = startC + dc * (length - 1);
-      if (!inBounds(startR, startC, size) || !inBounds(endR, endC, size)) continue;
+      if (!inBounds(startR, startC, rows, cols) || !inBounds(endR, endC, rows, cols)) continue;
       const cells = [];
       for (let i = 0; i < length; i += 1) {
         cells.push({ r: startR + dr * i, c: startC + dc * i });
@@ -154,11 +158,11 @@ function windowsCovering(r, c, length, size) {
 
 function hasUnintendedTouching(grid, cells, target, reversed, allowedKeys) {
   const length = target.length;
-  const size = grid.length;
+  const { rows, cols } = dimensions(grid);
   const seen = new Set();
 
   for (const cell of cells) {
-    for (const window of windowsCovering(cell.r, cell.c, length, size)) {
+    for (const window of windowsCovering(cell.r, cell.c, length, rows, cols)) {
       const key = occKey(window);
       if (seen.has(key) || allowedKeys.has(key)) continue;
       seen.add(key);
@@ -178,20 +182,20 @@ function shuffle(items, rng) {
   return copy;
 }
 
-function emptyGrid(size) {
-  return Array.from({ length: size }, () => Array(size).fill(null));
+function emptyGrid(rows, cols) {
+  return Array.from({ length: rows }, () => Array(cols).fill(null));
 }
 
-function candidateSlots(size, chars) {
+function candidateSlots(rows, cols, chars) {
   const length = chars.length;
   const slots = [];
 
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
       for (const [dr, dc] of EIGHT_DIRS) {
         const endR = r + dr * (length - 1);
         const endC = c + dc * (length - 1);
-        if (!inBounds(endR, endC, size)) continue;
+        if (!inBounds(endR, endC, rows, cols)) continue;
         const cells = [];
         for (let i = 0; i < length; i += 1) {
           cells.push({ r: r + dr * i, c: c + dc * i, letter: chars[i] });
@@ -246,12 +250,12 @@ function restoreSlot(grid, slot, previous) {
   });
 }
 
-function tryPlaceWords(size, chars, count, rng, { mixDirections }) {
+function tryPlaceWords(rows, cols, chars, count, rng, { mixDirections }) {
   const target = chars.join("");
   const reversed = chars.slice().reverse().join("");
-  const base = candidateSlots(size, chars);
+  const base = candidateSlots(rows, cols, chars);
   const slots = mixDirections ? interleave(base, rng) : shuffle(base, rng);
-  const grid = emptyGrid(size);
+  const grid = emptyGrid(rows, cols);
   const placed = [];
   const allowed = new Set();
 
@@ -329,17 +333,17 @@ function repair(grid, frozen, word, allowedKeys, rng) {
 }
 
 function fillAndRepair(grid, placed, word, rng) {
-  const size = grid.length;
+  const { rows, cols } = dimensions(grid);
   const alphabet = uniqueLetters(word);
-  const frozen = Array.from({ length: size }, () => Array(size).fill(false));
+  const frozen = Array.from({ length: rows }, () => Array(cols).fill(false));
   for (const slot of placed) {
     for (const { r, c } of slot.cells) frozen[r][c] = true;
   }
   const allowedKeys = new Set(placed.map((slot) => slot.key));
   const empties = [];
 
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
       if (!grid[r][c]) empties.push({ r, c });
     }
   }
@@ -355,19 +359,22 @@ function fillAndRepair(grid, placed, word, rng) {
 }
 
 /**
- * @param {{ size: number, word: string, count: number, seed: number }} options
+ * @param {{ size?: number, rows?: number, cols?: number, word: string, count: number, seed: number }} options
+ * `size` arma una cuadrícula cuadrada. `rows` son las filas y `cols` las columnas.
  */
-export function generateWordSearch({ size, word, count, seed }) {
+export function generateWordSearch({ size, rows, cols, word, count, seed }) {
   const normalized = normalizeWord(word);
   const chars = lettersOf(normalized);
+  const height = rows ?? size;
+  const width = cols ?? size;
 
-  if (!Number.isInteger(size) || size < 2) {
+  if (!Number.isInteger(height) || !Number.isInteger(width) || height < 2 || width < 2) {
     throw new Error("La cuadrícula es demasiado pequeña");
   }
   if (chars.length < 2) {
     throw new Error("La palabra debe tener al menos 2 letras");
   }
-  if (chars.length > size) {
+  if (chars.length > height && chars.length > width) {
     throw new Error("La palabra no cabe en la cuadrícula");
   }
   if (!Number.isInteger(count) || count < 1) {
@@ -379,7 +386,7 @@ export function generateWordSearch({ size, word, count, seed }) {
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const mixDirections = attempt < 160;
-    const placedResult = tryPlaceWords(size, chars, count, rng, { mixDirections });
+    const placedResult = tryPlaceWords(height, width, chars, count, rng, { mixDirections });
     if (!placedResult) continue;
 
     const { grid, placed } = placedResult;
@@ -406,13 +413,14 @@ export function generateWordSearch({ size, word, count, seed }) {
       })),
       word: normalized,
       count,
-      size,
+      rows: height,
+      cols: width,
       seed: seed >>> 0,
     };
   }
 
   throw new Error(
-    `No se pudo armar ${normalized} ×${count} en ${size}×${size} (semilla ${seed >>> 0})`,
+    `No se pudo armar ${normalized} ×${count} en ${width}×${height} (semilla ${seed >>> 0})`,
   );
 }
 
@@ -425,7 +433,8 @@ export function generateFromLevel(level, seed) {
   }
   const [{ word, count }] = level.words;
   return generateWordSearch({
-    size: level.gridSize,
+    rows: level.rows ?? level.gridSize,
+    cols: level.cols ?? level.gridSize,
     word,
     count,
     seed,

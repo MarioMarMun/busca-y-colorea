@@ -3,11 +3,10 @@ import "@fontsource/fredoka/latin-500.css";
 import "@fontsource/fredoka/latin-600.css";
 import "./style.css";
 import { createGame } from "./game.js";
-import { defaultLevelId, homeSeed, levels } from "./levels.js";
-
-const level = levels.find((item) => item.id === defaultLevelId) ?? levels[0];
+import { grids, homeSeed, words } from "./levels.js";
 
 createGame(document.querySelector("#app"), {
-  level,
+  words,
+  grids,
   homeSeed,
 });

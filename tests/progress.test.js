@@ -3,12 +3,15 @@ import { describe, it } from "node:test";
 import { MARKERS } from "../src/palette.js";
 import {
   PAINT_RATIO,
+  canRetouch,
   cellKey,
   cheerMessage,
   claimCoveredOccurrences,
   dominantColor,
+  firstLetterCell,
   isCovered,
   isReady,
+  keepLockColor,
   lineThrough,
   lockCells,
   nearestMarker,
@@ -163,6 +166,28 @@ describe("pintura", () => {
     assert.equal(dominantColor(new Map()), null);
     assert.equal(nearestMarker(224, 122, 95, MARKERS), "#e07a5f");
     assert.equal(nearestMarker(230, 140, 110, MARKERS), "#e07a5f");
+  });
+
+  it("una palabra cerrada solo admite su propio color", () => {
+    const coral = { type: "color", color: "#E07A5F" };
+    const lago = { type: "color", color: "#6aa4b0" };
+    assert.equal(canRetouch(null, coral), true);
+    assert.equal(canRetouch("#e07a5f", coral), true);
+    assert.equal(canRetouch("#e07a5f", lago), false);
+    assert.equal(canRetouch("#e07a5f", { type: "erase" }), false);
+    assert.equal(keepLockColor("#e07a5f", "#6aa4b0"), "#e07a5f");
+    assert.equal(keepLockColor(null, "#6aa4b0"), "#6aa4b0");
+  });
+
+  it("la pista señala la primera letra, también si la palabra va al revés", () => {
+    const cells = [
+      { r: 0, c: 0 },
+      { r: 0, c: 1 },
+      { r: 0, c: 2 },
+      { r: 0, c: 3 },
+    ];
+    assert.deepEqual(firstLetterCell(cells, ["L", "E", "O", "N"], "LEON"), cells[0]);
+    assert.deepEqual(firstLetterCell(cells, ["N", "O", "E", "L"], "LEON"), cells[3]);
   });
 
   it("los ánimos cambian y no repiten el anterior", () => {

@@ -54,7 +54,31 @@ export function claimCoveredOccurrences(occurrences, coverage, options = {}) {
   return fresh;
 }
 
-/** Centro de la primera letra al centro de la última, en coordenadas de casilla. */
+/**
+ * Una letra ya cerrada solo se puede seguir pintando con su color.
+ * Otro rotulador o la goma no hacen nada.
+ */
+export function canRetouch(lockColor, tool) {
+  if (!lockColor) return true;
+  if (tool?.type !== "color" || !tool.color) return false;
+  return tool.color.toLowerCase() === String(lockColor).toLowerCase();
+}
+
+/** Si la letra ya tenía color por otra palabra, ese color se queda. */
+export function keepLockColor(current, incoming) {
+  return current || incoming || null;
+}
+
+/** La primera letra de la palabra, aunque la aparición esté escrita al revés. */
+export function firstLetterCell(cells, letters, word) {
+  const text = letters.join("");
+  const target = Array.from(word.normalize("NFC").toLocaleUpperCase("es-ES")).join("");
+  const reversed = Array.from(target).reverse().join("");
+  if (text === reversed && text !== target) return cells[cells.length - 1];
+  return cells[0];
+}
+
+/** Centro de la primera casilla al centro de la última, en coordenadas de casilla. */
 export function lineThrough(cells) {
   const first = cells[0];
   const last = cells[cells.length - 1];

@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import {
   countOccurrences,
   directionFamily,
-  generateFromLevel,
   generateWordSearch,
   lettersOf,
   normalizeWord,
@@ -11,7 +10,7 @@ import {
   snapLine,
   uniqueLetters,
 } from "../src/generator.js";
-import { levels } from "../src/levels.js";
+import { grids, words } from "../src/levels.js";
 
 function spell(grid, cells) {
   return cells.map(({ r, c }) => grid[r][c]).join("");
@@ -22,7 +21,8 @@ function bruteCount(grid, word) {
   const target = chars.join("");
   const reversed = chars.slice().reverse().join("");
   const length = chars.length;
-  const size = grid.length;
+  const rows = grid.length;
+  const cols = grid[0].length;
   const dirs = [
     [0, 1],
     [1, 0],
@@ -31,15 +31,15 @@ function bruteCount(grid, word) {
   ];
   let total = 0;
 
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
       for (const [dr, dc] of dirs) {
         let text = "";
         let inside = true;
         for (let i = 0; i < length; i += 1) {
           const rr = r + dr * i;
           const cc = c + dc * i;
-          if (rr < 0 || cc < 0 || rr >= size || cc >= size) {
+          if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) {
             inside = false;
             break;
           }
@@ -141,10 +141,9 @@ describe("arrastre", () => {
 });
 
 describe("generador", () => {
-  const level = levels[0];
-  const word = level.words[0].word;
-  const count = level.words[0].count;
-  const size = level.gridSize;
+  const word = "LEON";
+  const count = 10;
+  const size = 10;
   const seeds = [1, 2, 3, 7, 11, 42, 99, 128, 256, 2026, 9001, 20261010];
 
   it("repite la misma cuadrícula con la misma semilla", () => {
@@ -164,15 +163,17 @@ describe("generador", () => {
     let mixedDirections = 0;
 
     for (const seed of seeds) {
-      const puzzle = generateFromLevel(level, seed);
-      assert.equal(puzzle.word, "LEÓN");
+      const puzzle = generateWordSearch({ size, word, count, seed });
+      assert.equal(puzzle.word, "LEON");
+      assert.equal(puzzle.rows, size);
+      assert.equal(puzzle.cols, size);
       assert.equal(puzzle.grid.length, size);
       assert.ok(puzzle.grid.every((row) => row.length === size));
 
       for (const row of puzzle.grid) {
         for (const letter of row) assert.ok(alphabet.has(letter), letter);
       }
-      assert.ok(puzzle.grid.some((row) => row.includes("Ó")));
+      assert.ok(puzzle.grid.some((row) => row.includes("L")));
 
       assert.equal(countOccurrences(puzzle.grid, word), count);
       assert.equal(bruteCount(puzzle.grid, word), count);
@@ -223,5 +224,25 @@ describe("generador", () => {
     assert.equal(countOccurrences(puzzle.grid, "OJO"), 4);
     assert.equal(bruteCount(puzzle.grid, "OJO"), 4);
     assert.ok(puzzle.grid.flat().every((letter) => "OJO".includes(letter)));
+  });
+
+  it("arma cada palabra en cada tamaño, con exactamente N apariciones", () => {
+    for (const grid of grids) {
+      for (const name of words) {
+        const puzzle = generateWordSearch({
+          rows: grid.rows,
+          cols: grid.cols,
+          word: name,
+          count: grid.count,
+          seed: 42,
+        });
+        assert.equal(puzzle.rows, grid.rows);
+        assert.equal(puzzle.cols, grid.cols);
+        assert.equal(puzzle.word, name);
+        assert.equal(countOccurrences(puzzle.grid, name), grid.count);
+        assert.equal(bruteCount(puzzle.grid, name), grid.count);
+        assert.ok(name.length <= Math.max(grid.rows, grid.cols));
+      }
+    }
   });
 });
