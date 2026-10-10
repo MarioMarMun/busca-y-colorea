@@ -1,15 +1,76 @@
-/** Rotuladores del cuaderno. El jugador elige uno y pinta a mano. */
-export const MARKERS = [
-  { id: "coral", name: "Coral", color: "#e07a5f" },
-  { id: "girasol", name: "Girasol", color: "#e2b043" },
-  { id: "salvia", name: "Salvia", color: "#6f9a78" },
-  { id: "lago", name: "Lago", color: "#6aa4b0" },
-  { id: "rosa", name: "Rosa", color: "#e08aa0" },
-  { id: "caramelo", name: "Caramelo", color: "#d08a45" },
-  { id: "lila", name: "Lila", color: "#8b7cbc" },
-  { id: "sandia", name: "Sandía", color: "#d46a6a" },
-  { id: "pino", name: "Pino", color: "#4f8f86" },
-  { id: "albaricoque", name: "Albaricoque", color: "#e09455" },
+/**
+ * Paletas cortas y armónicas. La clásica conserva el coral y el lago
+ * de siempre, para que una letra ya cerrada siga reconociendo su color.
+ */
+
+function marker(id, name, color) {
+  return { id, name, color };
+}
+
+export const PALETTES = [
+  {
+    id: "pastel",
+    name: "Pastel",
+    colors: [
+      marker("durazno", "Durazno", "#f0b59a"),
+      marker("mantequilla", "Mantequilla", "#f0d48a"),
+      marker("menta", "Menta", "#9dceae"),
+      marker("cielo", "Cielo", "#9ec9de"),
+      marker("lila-suave", "Lila", "#cbb6e3"),
+      marker("rosa-polvo", "Rosa", "#f0b4c6"),
+      marker("salvia-clara", "Salvia", "#b5c7a4"),
+      marker("arena", "Arena", "#e4c6a4"),
+    ],
+  },
+  {
+    id: "tropical",
+    name: "Tropical",
+    colors: [
+      marker("coral-vivo", "Coral", "#ef6f5e"),
+      marker("mango", "Mango", "#f0a23a"),
+      marker("lima", "Lima", "#7cba4e"),
+      marker("laguna", "Laguna", "#2fafa4"),
+      marker("mar", "Mar", "#3d7ec4"),
+      marker("pitaya", "Pitaya", "#d4538c"),
+      marker("sol", "Sol", "#f0d24a"),
+      marker("palma", "Palma", "#2f8f66"),
+    ],
+  },
+  {
+    id: "otono",
+    name: "Otoño",
+    colors: [
+      marker("calabaza", "Calabaza", "#e07a3d"),
+      marker("ladrillo", "Ladrillo", "#c45c4a"),
+      marker("mostaza", "Mostaza", "#d4a24c"),
+      marker("musgo", "Musgo", "#6d7a45"),
+      marker("ciruela", "Ciruela", "#8d5a6c"),
+      marker("barro", "Barro", "#c17a55"),
+      marker("miel", "Miel", "#e2b56a"),
+      marker("pino-oscuro", "Pino", "#4e684f"),
+    ],
+  },
+  {
+    id: "clasica",
+    name: "Clásica",
+    colors: [
+      marker("coral", "Coral", "#e07a5f"),
+      marker("girasol", "Girasol", "#e2b043"),
+      marker("salvia", "Salvia", "#6f9a78"),
+      marker("lago", "Lago", "#6aa4b0"),
+      marker("rosa", "Rosa", "#e08aa0"),
+      marker("caramelo", "Caramelo", "#d08a45"),
+      marker("lila", "Lila", "#8b7cbc"),
+      marker("sandia", "Sandía", "#d46a6a"),
+    ],
+  },
 ];
 
+export const PALETTE_IDS = PALETTES.map((palette) => palette.id);
+
+export function paletteById(id) {
+  return PALETTES.find((palette) => palette.id === id) ?? PALETTES.find((palette) => palette.id === "clasica");
+}
+
+export const MARKERS = paletteById("clasica").colors;
 export const MARKER_COLORS = MARKERS.map((marker) => marker.color);

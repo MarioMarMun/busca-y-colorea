@@ -4,33 +4,12 @@
  * Cada zona tiene su propia máscara: el color no salta a la de al lado.
  */
 
+import { stampMarker } from "./brush.js";
+
 const RES = 280;
 const PAPER = "#fffdf8";
 const INK = "#2c241c";
 const STROKE = 4.4;
-
-function withAlpha(hex, alpha) {
-  const value = hex.replace("#", "");
-  const r = Number.parseInt(value.slice(0, 2), 16);
-  const g = Number.parseInt(value.slice(2, 4), 16);
-  const b = Number.parseInt(value.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function stamp(ctx, x, y, radius, color, erasing) {
-  ctx.save();
-  if (erasing) ctx.globalCompositeOperation = "destination-out";
-  const gradient = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius);
-  const ink = erasing ? "rgba(0, 0, 0, 1)" : color;
-  gradient.addColorStop(0, ink);
-  gradient.addColorStop(0.62, erasing ? "rgba(0, 0, 0, 0.95)" : color);
-  gradient.addColorStop(1, erasing ? "rgba(0, 0, 0, 0)" : withAlpha(color, 0));
-  ctx.fillStyle = gradient;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
 
 export function createColoring(canvas, drawing) {
   const regions = drawing.regions.map((region) => {
@@ -95,7 +74,7 @@ export function createColoring(canvas, drawing) {
     const px = (local.x / 100) * RES;
     const py = (local.y / 100) * RES;
     const pr = Math.max(1.5, (radius / 100) * RES);
-    stamp(ctx, px, py, pr, color || INK, Boolean(erasing));
+    stampMarker(ctx, px, py, pr, color || INK, Boolean(erasing));
     return true;
   }
 

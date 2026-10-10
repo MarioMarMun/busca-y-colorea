@@ -11,10 +11,10 @@ Se juega en el navegador. En el iPhone, con Safari, se puede añadir a la pantal
 1. Elige el modo: **Dibujo dentro** o **Dibujo al final**.
 2. Elige el tamaño: **8×8**, **8×10**, **10×10**, **10×12** o **12×12**. El primer número son columnas y el segundo, filas.
 3. Elige la palabra en la lista. Van sin acento y en mayúsculas: LEON, no LEÓN.
-4. Elige un color de la paleta (o la goma, el último botón).
-5. Pinta con el dedo **dentro** de las letras. El trazo no se sale de la letra.
+4. Elige una paleta (Pastel, Tropical, Otoño o Clásica) y un color, o la goma, el último botón.
+5. Pinta con el dedo **dentro** de las letras. El trazo es de rotulador: borde suave, un poco de textura, y si repasas se nota más. No se sale de la letra ni de la zona del dibujo.
 6. Cuando una letra está pintada al 60 %, cuenta. Si todavía no cierra una palabra, se ve un puntito muy pequeño.
-7. Si pintas todas las letras de una aparición, el contador sube (`LEON 3/12` en la cuadrícula grande). Una raya del color que más usaste cruza por el centro de las letras, de la primera a la última, también en diagonal. Arriba sale un mensaje grande, con chispas. Si el teléfono lo permite, vibra un momento.
+7. Si pintas todas las letras de una aparición, el contador sube (`LEON 3/12` en la cuadrícula grande). Una raya del color que más usaste cruza por el centro de las letras, de la primera a la última, también en diagonal. Arriba sale un mensaje grande, con chispas, y suena un tintineo. Si el teléfono lo permite, vibra un poco más fuerte.
 8. **Pista** hace brillar unos segundos la primera letra de una palabra que aún no has encontrado.
 9. Pintar otras letras no resta ni suma: pintar es libre.
 10. Al completarlas todas, el mensaje de arriba es el de victoria.
@@ -36,6 +36,15 @@ Arriba del tamaño hay dos botones, para comparar.
 En 8×8 el recuadro es de 3×3 casillas. En 8×10 también es de 3×3. En 10×10 y 10×12 es de 4×4. En 12×12 es de 5×5. En el teléfono se ve un poco justo, pero se puede pintar.
 
 Estos dibujos funcionan en los dos modos: **LEON**, **GATO**, **PEZ**, **CANGREJO**, **FLOR**, **SOL** y **CASA**. El resto de palabras se juega igual y el texto de abajo avisa de que todavía no tienen dibujo.
+
+## Sonido y tacto
+
+El engranaje, arriba a la derecha, abre los ajustes: música, sonidos, vibración y el volumen de la música. Se recuerdan en el teléfono.
+
+- Al pintar se oye un rotulador suave. Cambia un poco con la velocidad y no es un clic repetido.
+- Una letra al 60 % hace un tono corto. Una palabra, dos notas. La partida, una escala pequeña.
+- La música es un fondo tranquilo, hecho en el propio juego, sin canciones de otros. Empieza en el primer toque, porque el iPhone no deja sonar antes.
+- La vibración, si el teléfono la tiene, es leve mientras pintas y más clara al cerrar una palabra. En Safari del iPhone no vibra, y el juego sigue igual.
 
 Una palabra ya completada se queda contada. Sus letras se pueden seguir rellenando **solo con el mismo color** con el que se pintaron, para terminar la letra. Otro color o la goma no hacen nada ahí.
 

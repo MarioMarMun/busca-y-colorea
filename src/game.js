@@ -1,8 +1,11 @@
+import { createAudio } from "./audio.js";
+import { markerRadius, smoothPoint, stampMarker } from "./brush.js";
 import { createColoring } from "./coloring.js";
 import { drawingFor, holeForGrid } from "./drawings.js";
 import { cellInHole, generateWordSearch } from "./generator.js";
 import { defaultGridId, defaultWord, gridById, wordByName } from "./levels.js";
-import { MARKERS } from "./palette.js";
+import { paletteById, PALETTES } from "./palette.js";
+import { loadSettings, saveSettings } from "./settings.js";
 import {
   canRetouch,
   cellKey,
@@ -38,14 +41,6 @@ function seedFromUrl(fallback) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
-}
-
-function withAlpha(hex, alpha) {
-  const value = hex.replace("#", "");
-  const r = Number.parseInt(value.slice(0, 2), 16);
-  const g = Number.parseInt(value.slice(2, 4), 16);
-  const b = Number.parseInt(value.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 function applyFont(ctx) {
@@ -141,21 +136,6 @@ function renderSurface(state) {
   drawGlyph(ctx, letter, "stroke");
 }
 
-function stamp(ctx, x, y, radius, color, erasing) {
-  ctx.save();
-  if (erasing) ctx.globalCompositeOperation = "destination-out";
-  const gradient = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius);
-  const ink = erasing ? "rgba(0, 0, 0, 1)" : color;
-  gradient.addColorStop(0, ink);
-  gradient.addColorStop(0.62, erasing ? "rgba(0, 0, 0, 0.95)" : color);
-  gradient.addColorStop(1, erasing ? "rgba(0, 0, 0, 0)" : withAlpha(color, 0));
-  ctx.fillStyle = gradient;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
 function measureRatio(state) {
   if (!state.interior) return 0;
   const pixels = state.bufferCtx.getImageData(0, 0, SIZE, SIZE).data;
@@ -188,7 +168,14 @@ export function createGame(root, { words, grids, homeSeed }) {
       <p class="eyebrow">Cuaderno de palabras</p>
       <div class="hero">
         <h1 id="word"></h1>
-        <p id="counter" aria-live="polite"></p>
+        <div class="hero-side">
+          <p id="counter" aria-live="polite"></p>
+          <button type="button" id="settings-btn" class="gear" aria-label="Ajustes">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="currentColor" d="M12 8.4a3.6 3.6 0 1 0 .1 7.2 3.6 3.6 0 0 0-.1-7.2Zm7.8 2.5-.8-.2a6.4 6.4 0 0 0-.5-1.3l.5-.7a1 1 0 0 0-.1-1.3l-.8-.8a1 1 0 0 0-1.3-.1l-.7.5a6.4 6.4 0 0 0-1.3-.5l-.2-.8a1 1 0 0 0-1-.8h-1.1a1 1 0 0 0-1 .8l-.2.8a6.4 6.4 0 0 0-1.3.5l-.7-.5a1 1 0 0 0-1.3.1l-.8.8a1 1 0 0 0-.1 1.3l.5.7c-.2.4-.4.8-.5 1.3l-.8.2a1 1 0 0 0-.8 1v1.1c0 .5.3.9.8 1l.8.2c.1.5.3.9.5 1.3l-.5.7a1 1 0 0 0 .1 1.3l.8.8a1 1 0 0 0 1.3.1l.7-.5c.4.2.8.4 1.3.5l.2.8a1 1 0 0 0 1 .8h1.1a1 1 0 0 0 1-.8l.2-.8c.5-.1.9-.3 1.3-.5l.7.5a1 1 0 0 0 1.3-.1l.8-.8a1 1 0 0 0 .1-1.3l-.5-.7c.2-.4.4-.8.5-1.3l.8-.2a1 1 0 0 0 .8-1v-1.1a1 1 0 0 0-.8-1Z"/>
+            </svg>
+          </button>
+        </div>
       </div>
       <div id="dots" class="dots"></div>
     </header>
@@ -221,12 +208,25 @@ export function createGame(root, { words, grids, homeSeed }) {
         <button type="button" id="hint-btn" class="stamp slim">Pista</button>
         <button type="button" id="new-grid" class="stamp slim" aria-label="Nueva cuadrícula">Nueva</button>
       </div>
+      <div id="palettes" class="palette-picks" role="radiogroup" aria-label="Paleta"></div>
       <div id="palette" class="palette" role="radiogroup" aria-label="Rotuladores"></div>
       <p id="hint" class="hint">Pinta el hueco. Al completar una palabra, se marca.</p>
       <p class="seed-line">Tablero <span id="seed"></span></p>
     </footer>
     <canvas id="fx" class="fx" aria-hidden="true"></canvas>
     <p id="cheer" class="cheer" hidden></p>
+    <div id="settings" class="settings" hidden>
+      <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <p class="eyebrow">Cuaderno</p>
+        <h2 id="settings-title">Ajustes</h2>
+        <div id="settings-body" class="settings-body"></div>
+        <label class="setting-volume">
+          <span>Volumen de la música</span>
+          <input id="music-volume" type="range" min="0" max="100" step="1" />
+        </label>
+        <button type="button" id="settings-close" class="stamp">Listo</button>
+      </div>
+    </div>
     <div id="win" class="win" hidden>
       <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="win-title">
         <p class="eyebrow">Cuaderno completo</p>
@@ -240,6 +240,12 @@ export function createGame(root, { words, grids, homeSeed }) {
   const els = {
     word: root.querySelector("#word"),
     counter: root.querySelector("#counter"),
+    settingsBtn: root.querySelector("#settings-btn"),
+    settings: root.querySelector("#settings"),
+    settingsBody: root.querySelector("#settings-body"),
+    musicVolume: root.querySelector("#music-volume"),
+    settingsClose: root.querySelector("#settings-close"),
+    palettes: root.querySelector("#palettes"),
     dots: root.querySelector("#dots"),
     stage: root.querySelector("#stage"),
     board: root.querySelector("#board"),
@@ -348,32 +354,21 @@ export function createGame(root, { words, grids, homeSeed }) {
 
   markModes();
 
-  let tool = { type: "color", color: MARKERS[0].color, id: MARKERS[0].id };
-  const swatches = [];
+  let settings = loadSettings();
+  const audio = createAudio(settings);
+  let lastBuzz = 0;
+  const paletteButtons = [];
 
-  for (const marker of MARKERS) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "swatch";
-    button.style.setProperty("--swatch", marker.color);
-    button.setAttribute("role", "radio");
-    button.setAttribute("aria-label", marker.name);
-    button.dataset.tool = marker.id;
-    button.addEventListener("click", () => selectTool({ type: "color", color: marker.color, id: marker.id }));
-    els.palette.append(button);
-    swatches.push(button);
+  function activeMarkers() {
+    return paletteById(settings.palette).colors;
   }
 
-  const eraser = document.createElement("button");
-  eraser.type = "button";
-  eraser.className = "swatch eraser";
-  eraser.setAttribute("role", "radio");
-  eraser.setAttribute("aria-label", "Goma de borrar");
-  eraser.dataset.tool = "goma";
-  eraser.innerHTML = '<span class="eraser-tip" aria-hidden="true"></span>';
-  eraser.addEventListener("click", () => selectTool({ type: "erase", id: "goma" }));
-  els.palette.append(eraser);
-  swatches.push(eraser);
+  function inkFallback() {
+    return activeMarkers()[0].color;
+  }
+
+  let tool = { type: "color", color: inkFallback(), id: activeMarkers()[0].id };
+  let swatches = [];
 
   function selectTool(next) {
     tool = next;
@@ -384,7 +379,134 @@ export function createGame(root, { words, grids, homeSeed }) {
     }
   }
 
-  selectTool(tool);
+  function renderSwatches() {
+    const markers = activeMarkers();
+    els.palette.replaceChildren();
+    swatches = [];
+    for (const marker of markers) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "swatch";
+      button.style.setProperty("--swatch", marker.color);
+      button.setAttribute("role", "radio");
+      button.setAttribute("aria-label", marker.name);
+      button.dataset.tool = marker.id;
+      button.addEventListener("click", () => selectTool({ type: "color", color: marker.color, id: marker.id }));
+      els.palette.append(button);
+      swatches.push(button);
+    }
+    const eraser = document.createElement("button");
+    eraser.type = "button";
+    eraser.className = "swatch eraser";
+    eraser.setAttribute("role", "radio");
+    eraser.setAttribute("aria-label", "Goma de borrar");
+    eraser.dataset.tool = "goma";
+    eraser.innerHTML = '<span class="eraser-tip" aria-hidden="true"></span>';
+    eraser.addEventListener("click", () => selectTool({ type: "erase", id: "goma" }));
+    els.palette.append(eraser);
+    swatches.push(eraser);
+    if (tool.type === "erase") {
+      selectTool(tool);
+      return;
+    }
+    const match = markers.find((marker) => marker.id === tool.id) || markers[0];
+    selectTool({ type: "color", color: match.color, id: match.id });
+  }
+
+  function markPalettes() {
+    for (const button of paletteButtons) {
+      const on = button.dataset.palette === settings.palette;
+      button.setAttribute("aria-checked", on ? "true" : "false");
+      button.classList.toggle("is-selected", on);
+    }
+  }
+
+  for (const palette of PALETTES) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "palette-pick";
+    button.textContent = palette.name;
+    button.dataset.palette = palette.id;
+    button.setAttribute("role", "radio");
+    button.addEventListener("click", () => {
+      if (settings.palette === palette.id) return;
+      applySettings({ palette: palette.id });
+      renderSwatches();
+    });
+    els.palettes.append(button);
+    paletteButtons.push(button);
+  }
+
+  renderSwatches();
+  markPalettes();
+
+  const settingButtons = [];
+  for (const option of [
+    { key: "music", label: "Música" },
+    { key: "sounds", label: "Sonidos" },
+    { key: "vibrate", label: "Vibración" },
+  ]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "setting-row";
+    button.dataset.setting = option.key;
+    button.setAttribute("role", "switch");
+    const name = document.createElement("span");
+    name.textContent = option.label;
+    const knob = document.createElement("span");
+    knob.className = "switch-ui";
+    knob.setAttribute("aria-hidden", "true");
+    button.append(name, knob);
+    button.addEventListener("click", () => {
+      applySettings({ [option.key]: !settings[option.key] });
+      audio.unlock();
+    });
+    els.settingsBody.append(button);
+    settingButtons.push(button);
+  }
+
+  function syncSettings() {
+    for (const button of settingButtons) {
+      const on = Boolean(settings[button.dataset.setting]);
+      button.setAttribute("aria-checked", on ? "true" : "false");
+    }
+    els.musicVolume.value = String(Math.round(settings.volume * 100));
+    markPalettes();
+  }
+
+  function applySettings(partial) {
+    settings = saveSettings({ ...settings, ...partial });
+    audio.apply(settings);
+    syncSettings();
+  }
+
+  els.musicVolume.addEventListener("input", () => {
+    applySettings({ volume: Number(els.musicVolume.value) / 100 });
+    audio.unlock();
+  });
+
+  function openSettings() {
+    syncSettings();
+    els.settings.hidden = false;
+    els.settings.classList.add("is-in");
+    els.settingsClose.focus();
+  }
+
+  function closeSettings() {
+    els.settings.hidden = true;
+    els.settings.classList.remove("is-in");
+    els.settingsBtn.focus();
+  }
+
+  els.settingsBtn.addEventListener("click", () => {
+    audio.unlock();
+    openSettings();
+  });
+  els.settingsClose.addEventListener("click", closeSettings);
+  els.settings.addEventListener("click", (event) => {
+    if (event.target === els.settings) closeSettings();
+  });
+  syncSettings();
 
   let puzzle = null;
   let surfaces = new Map();
@@ -475,20 +597,28 @@ export function createGame(root, { words, grids, homeSeed }) {
   }
 
   function buzz(pattern) {
+    if (!settings.vibrate) return;
     const vibrate = navigator.vibrate?.bind(navigator);
-    if (!vibrate) return;
+    if (typeof vibrate !== "function") return;
     try {
       vibrate(pattern);
     } catch {
-      /* Algunos navegadores lo rechazan fuera de un gesto. */
+      /* En el iPhone no vibra, y algunos navegadores lo rechazan. */
     }
+  }
+
+  function buzzSpaced(pattern, gap) {
+    const now = performance.now();
+    if (now - lastBuzz < gap) return;
+    lastBuzz = now;
+    buzz(pattern);
   }
 
   function showCheer(message, color, victory) {
     window.clearTimeout(cheerTimer);
     els.cheer.hidden = false;
     els.cheer.textContent = message;
-    els.cheer.style.setProperty("--cheer", color || MARKERS[0].color);
+    els.cheer.style.setProperty("--cheer", color || inkFallback());
     els.cheer.classList.toggle("victory", Boolean(victory));
     els.cheer.classList.remove("show");
     void els.cheer.offsetWidth;
@@ -517,7 +647,7 @@ export function createGame(root, { words, grids, homeSeed }) {
     const dpr = ensureFx();
     const x = (clientX - rect.left) * dpr;
     const y = (clientY - rect.top) * dpr;
-    const ink = colors.length ? colors : [MARKERS[0].color];
+    const ink = colors.length ? colors : [inkFallback()];
     for (let index = 0; index < count; index += 1) {
       const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.35;
       const speed = (power * 0.45 + Math.random() * power) * dpr;
@@ -631,7 +761,7 @@ export function createGame(root, { words, grids, homeSeed }) {
         if (!state.maskAlpha?.[index]) continue;
         const offset = index * 4;
         if (pixels[offset + 3] < 80) continue;
-        const color = nearestMarker(pixels[offset], pixels[offset + 1], pixels[offset + 2], MARKERS);
+        const color = nearestMarker(pixels[offset], pixels[offset + 1], pixels[offset + 2], activeMarkers());
         weights.set(color, (weights.get(color) ?? 0) + 1);
       }
     }
@@ -643,7 +773,7 @@ export function createGame(root, { words, grids, homeSeed }) {
       const state = surfaces.get(cellKey(cell));
       if (state) tallyColor(state, weights);
     }
-    return dominantColor(weights) || (tool.type === "color" ? tool.color : MARKERS[0].color);
+    return dominantColor(weights) || (tool.type === "color" ? tool.color : inkFallback());
   }
 
   function strikeWord(occurrence, color) {
@@ -696,10 +826,12 @@ export function createGame(root, { words, grids, homeSeed }) {
     updateStatus();
     bumpCounter();
     const victory = found === puzzle.count;
-    const color = colors[0] || MARKERS[0].color;
+    const color = colors[0] || inkFallback();
     const message = victory ? "¡Las pintaste todas!" : cheerMessage(fresh.length, lastCheer);
     if (!victory) lastCheer = message;
     showCheer(message, color, victory);
+    if (victory) audio.playWin();
+    else audio.playWord();
     const origin = wordPoint(fresh[0].cells);
     const box = els.stage.getBoundingClientRect();
     const x = origin?.x ?? box.left + box.width / 2;
@@ -709,6 +841,7 @@ export function createGame(root, { words, grids, homeSeed }) {
       burst(x, y, palette, 88, 460);
       burst(x - 70, y + 30, palette, 36, 320);
       burst(x + 70, y + 16, palette, 36, 320);
+      lastBuzz = performance.now();
       buzz([16, 36, 14, 36, 24]);
       if (els.win.hidden) {
         window.clearTimeout(winTimer);
@@ -717,17 +850,28 @@ export function createGame(root, { words, grids, homeSeed }) {
       return;
     }
     burst(x, y, colors, 34, 260);
-    buzz(12);
+    lastBuzz = performance.now();
+    buzz([18, 40, 16]);
   }
 
   function measureDirty() {
+    let newlyReady = 0;
     for (const state of dirty) {
+      const before = state.ratio;
       state.ratio = measureRatio(state);
+      if (!state.locked && !isCovered(before) && isCovered(state.ratio)) newlyReady += 1;
       syncLetter(state);
     }
     dirty.clear();
     const fresh = claimCoveredOccurrences(puzzle.occurrences, coverageMap(), { locked });
-    if (fresh.length) celebrate(fresh);
+    if (fresh.length) {
+      celebrate(fresh);
+      return;
+    }
+    if (newlyReady) {
+      audio.playLetter();
+      buzzSpaced(8, 140);
+    }
   }
 
   function scheduleMeasure() {
@@ -805,6 +949,9 @@ export function createGame(root, { words, grids, homeSeed }) {
 
     els.seed.textContent = String(puzzle.seed);
     els.seed.dataset.seed = String(puzzle.seed);
+    els.board.classList.remove("enter");
+    void els.board.offsetWidth;
+    els.board.classList.add("enter");
     fitBoard();
   }
 
@@ -840,6 +987,7 @@ export function createGame(root, { words, grids, homeSeed }) {
     window.clearTimeout(hintTimer);
     els.win.hidden = true;
     els.finale.hidden = true;
+    els.finale.classList.remove("is-in");
     els.cheer.hidden = true;
     els.cheer.classList.remove("show", "victory");
     stroke = null;
@@ -907,9 +1055,9 @@ export function createGame(root, { words, grids, homeSeed }) {
     };
   }
 
-  function paintDrawingAt(coloring, clientX, clientY) {
+  function paintDrawingAt(coloring, clientX, clientY, radiusScale = 1) {
     if (!coloring) return;
-    const radius = tool.type === "erase" ? 12 : 8.2;
+    const radius = (tool.type === "erase" ? 12 : 8.2) * radiusScale;
     const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase");
     if (!painted) return;
     dirtyColoring.add(coloring);
@@ -922,11 +1070,11 @@ export function createGame(root, { words, grids, homeSeed }) {
     }
   }
 
-  function dab(clientX, clientY, metrics) {
+  function dab(clientX, clientY, metrics, radiusScale = 1) {
     const hit = cellFromPoint(clientX, clientY, metrics);
     if (!hit) return;
     if (cellInHole(hit, puzzle.hole)) {
-      paintDrawingAt(sceneColoring, clientX, clientY);
+      paintDrawingAt(sceneColoring, clientX, clientY, radiusScale);
       return;
     }
     const state = surfaces.get(cellKey(hit));
@@ -935,8 +1083,8 @@ export function createGame(root, { words, grids, homeSeed }) {
     const top = metrics.top + hit.r * metrics.stepY;
     const x = ((clientX - left) / metrics.stepX) * SIZE;
     const y = ((clientY - top) / metrics.stepY) * SIZE;
-    const radius = tool.type === "erase" ? ERASER_PX : BRUSH_PX;
-    stamp(state.bufferCtx, x, y, radius, tool.color, tool.type === "erase");
+    const radius = (tool.type === "erase" ? ERASER_PX : BRUSH_PX) * radiusScale;
+    stampMarker(state.bufferCtx, x, y, radius, tool.color, tool.type === "erase");
     dirty.add(state);
     pending.add(state);
     if (!renderFrame) {
@@ -962,23 +1110,38 @@ export function createGame(root, { words, grids, homeSeed }) {
   function paintAlong(points) {
     if (!stroke) return;
     const apply = stroke.kind === "finale"
-      ? (x, y) => paintDrawingAt(finaleColoring, x, y)
-      : (x, y) => dab(x, y, stroke.metrics);
+      ? (x, y, scale) => paintDrawingAt(finaleColoring, x, y, scale)
+      : (x, y, scale) => dab(x, y, stroke.metrics, scale);
     const gap = stroke.kind === "finale" ? 3.5 : Math.max(1.4, stroke.metrics.stepX * 0.08);
     let previous = stroke.last;
     for (const point of points) {
+      const target = smoothPoint(stroke.smooth, point, 0.62);
+      stroke.smooth = target;
       if (!previous) {
-        apply(point.x, point.y);
-        previous = point;
+        apply(target.x, target.y, markerRadius(1, 0));
+        previous = { x: target.x, y: target.y, t: point.t || 0 };
         continue;
       }
-      const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
+      const distance = Math.hypot(target.x - previous.x, target.y - previous.y);
+      const dt = Math.max(16, (point.t || 0) - (previous.t || 0));
+      const speed = distance / dt;
+      stroke.speed = (stroke.speed || 0) * 0.55 + speed * 0.45;
+      audio.markerMove(stroke.speed);
+      stroke.travel = (stroke.travel || 0) + distance;
+      if (stroke.travel >= 36) {
+        stroke.travel = 0;
+        buzzSpaced(7, 170);
+      }
       const steps = Math.max(1, Math.ceil(distance / gap));
       for (let step = 1; step <= steps; step += 1) {
         const t = step / steps;
-        apply(previous.x + (point.x - previous.x) * t, previous.y + (point.y - previous.y) * t);
+        apply(
+          previous.x + (target.x - previous.x) * t,
+          previous.y + (target.y - previous.y) * t,
+          markerRadius(1, stroke.speed),
+        );
       }
-      previous = point;
+      previous = { x: target.x, y: target.y, t: point.t || 0 };
     }
     stroke.last = previous;
     scheduleMeasure();
@@ -986,17 +1149,22 @@ export function createGame(root, { words, grids, homeSeed }) {
 
   function pointerPoints(event) {
     const coalesced = event.getCoalescedEvents?.() ?? [];
-    if (!coalesced.length) return [{ x: event.clientX, y: event.clientY }];
-    return coalesced.map((item) => ({ x: item.clientX, y: item.clientY }));
+    const list = coalesced.length ? coalesced : [event];
+    return list.map((item) => ({
+      x: item.clientX,
+      y: item.clientY,
+      t: item.timeStamp || event.timeStamp || 0,
+    }));
   }
 
   function onPointerDown(event) {
-    if (!puzzle || !surfaces.size || !els.finale.hidden) return;
+    if (!puzzle || !surfaces.size || !els.finale.hidden || !els.settings.hidden) return;
     if (event.button != null && event.button !== 0) return;
     const metrics = gridMetrics();
     if (!cellFromPoint(event.clientX, event.clientY, metrics)) return;
     event.preventDefault();
-    stroke = { pointerId: event.pointerId, kind: "grid", metrics, last: null };
+    audio.unlock();
+    stroke = { pointerId: event.pointerId, kind: "grid", metrics, last: null, smooth: null, speed: 0, travel: 0 };
     try {
       els.cells.setPointerCapture(event.pointerId);
     } catch {
@@ -1013,6 +1181,7 @@ export function createGame(root, { words, grids, homeSeed }) {
 
   function endStroke(event) {
     if (!stroke || (event?.pointerId !== undefined && event.pointerId !== stroke.pointerId)) return;
+    audio.markerEnd();
     stroke = null;
     window.clearTimeout(measureTimer);
     flushPaint();
@@ -1021,6 +1190,9 @@ export function createGame(root, { words, grids, homeSeed }) {
 
   function showFinale(drawing) {
     els.finale.hidden = false;
+    els.finale.classList.remove("is-in");
+    void els.finale.offsetWidth;
+    els.finale.classList.add("is-in");
     els.finaleCaption.textContent = `¡Las pintaste todas! Colorea ${drawing.label}.`;
     els.finaleCanvas.setAttribute("aria-label", `Dibujo de ${drawing.label}`);
     finaleColoring = createColoring(els.finaleCanvas, drawing);
@@ -1051,7 +1223,8 @@ export function createGame(root, { words, grids, homeSeed }) {
       return;
     }
     event.preventDefault();
-    stroke = { pointerId: event.pointerId, kind: "finale", last: null };
+    audio.unlock();
+    stroke = { pointerId: event.pointerId, kind: "finale", last: null, smooth: null, speed: 0, travel: 0 };
     try {
       els.finaleCanvas.setPointerCapture(event.pointerId);
     } catch {
@@ -1060,6 +1233,7 @@ export function createGame(root, { words, grids, homeSeed }) {
     paintAlong(pointerPoints(event));
   }
 
+  root.addEventListener("pointerdown", () => audio.unlock());
   els.cells.addEventListener("pointerdown", onPointerDown);
   els.finaleCanvas.addEventListener("pointerdown", onFinaleDown);
   els.finaleCanvas.addEventListener("contextmenu", (event) => event.preventDefault());
