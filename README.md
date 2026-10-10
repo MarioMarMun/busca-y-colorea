@@ -52,7 +52,7 @@ Al desbloquear sale un aviso, y debajo qué falta para el siguiente. Lo cerrado 
 
 El modo vive en el engranaje, para no ocupar la partida.
 
-- **Dibujo dentro.** Si la palabra tiene dibujo, un recuadro de la esquina de abajo a la derecha se queda sin letras y ahí está el dibujo (el cangrejo, el león, el gato…). Se pinta con los mismos rotuladores. Cada zona cerrada se colorea aparte: el color no salta de la pinza al cuerpo. Las palabras se colocan alrededor, las mismas de siempre (6, 8, 10, 10 o 12).
+- **Dibujo dentro.** Si la palabra tiene dibujo, un recuadro apaisado en la esquina de abajo a la derecha se queda sin letras y ahí está el dibujo (el cangrejo, el león, el gato…). Entra entero, con su proporción. Se pinta con los mismos rotuladores. Cada zona cerrada se colorea aparte: el color no salta de la pinza al cuerpo. Las palabras se colocan alrededor, las mismas de siempre (6, 8, 10, 10 o 12).
 - **Dibujo al final.** La cuadrícula va completa, como hasta ahora. Cuando pintas todas las apariciones, el dibujo sale grande, encima del tablero, y se colorea antes de pulsar **Nueva**. La paleta sigue abajo.
 
 ![El cangrejo grande, a medio pintar, cuando ya están las diez](docs/captura-final.png)
@@ -143,6 +143,10 @@ El generador admite una sola palabra por cuadrícula: la coloca en las 8 direcci
 
 ## Añadir un dibujo
 
-Los dibujos están en `src/drawings.js`. Cada uno lleva el nombre de la palabra (`CANGREJO`), un `label` («el cangrejo») y varias zonas cerradas (`regions`). Una zona es un trazado que empieza en `M` y acaba en `Z`, dentro de un recuadro de 0 a 100. Las zonas pequeñas van primero: así un ojo se pinta aparte del cuerpo. `lines` son rayas que no se rellenan, como las patas.
+Los originales están en `dibujos/`, un JPG por palabra (`GATO.jpg`): línea negra sobre fondo blanco. Para dejar uno nuevo basta con eso y volver a procesarlos:
 
-La palabra tiene que estar también en `words` de `src/levels.js`. Si no hay dibujo con ese nombre, los dos modos juegan solo con las letras.
+1. Guarda el JPG en `dibujos/` con el nombre de la palabra, en mayúsculas y sin acento.
+2. Comprueba que esa palabra está en `words` de `src/levels.js`.
+3. Ejecuta `python3 scripts/procesar-dibujos.py`. Hace falta Python, Pillow y numpy.
+
+El script recorta el margen blanco, limpia el ruido del JPEG, cierra los huecos de pocos píxeles del contorno y separa las zonas blancas. Guarda la línea en `public/dibujos/GATO.png`, las zonas en `public/dibujos/GATO.zonas.png` y la ficha en `src/drawings-manifest.js`. Las pupilas negras y los detalles rellenos de negro no se pintan. Si no hay dibujo con ese nombre, los dos modos juegan solo con las letras.

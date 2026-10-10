@@ -586,10 +586,17 @@ export function createGame(root, options) {
 
   function fitFinale() {
     const frame = els.finaleFrame.getBoundingClientRect();
-    const size = Math.floor(Math.min(frame.width, frame.height));
-    if (size < 8) return;
-    els.finaleCanvas.style.width = `${size}px`;
-    els.finaleCanvas.style.height = `${size}px`;
+    const drawing = drawingFor(word);
+    const aspect = drawing?.width && drawing?.height ? drawing.width / drawing.height : 1;
+    let width = Math.floor(frame.width);
+    let height = Math.floor(width / aspect);
+    if (height > frame.height) {
+      height = Math.floor(frame.height);
+      width = Math.floor(height * aspect);
+    }
+    if (width < 8 || height < 8) return;
+    els.finaleCanvas.style.width = `${width}px`;
+    els.finaleCanvas.style.height = `${height}px`;
     finaleColoring?.resize();
   }
 

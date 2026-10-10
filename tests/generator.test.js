@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { drawingFor, drawingWords, holeForGrid } from "../src/drawings.js";
 import {
   cellInHole,
@@ -250,31 +253,51 @@ describe("generador", () => {
 });
 
 describe("dibujos", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const scenes = ["LEON", "GATO", "PEZ", "CANGREJO", "FLOR", "SOL", "CASA"];
 
+  function pngInfo(rel) {
+    const buf = readFileSync(join(root, "public", rel));
+    assert.equal(buf.toString("ascii", 1, 4), "PNG");
+    return {
+      width: buf.readUInt32BE(16),
+      height: buf.readUInt32BE(20),
+      color: buf[25],
+    };
+  }
+
   it("tiene los escenarios pedidos y deja el resto sin dibujo", () => {
-    assert.ok(drawingWords().length >= 5);
+    const names = drawingWords();
+    assert.equal(names.length, 29);
+    for (const name of names) assert.ok(words.includes(name), name);
     for (const name of scenes) {
-      assert.ok(words.includes(name), name);
       const drawing = drawingFor(name);
-      assert.ok(drawing.regions.length >= 3, name);
+      assert.ok(drawing.regionCount >= 3, name);
+      assert.ok(drawing.regionCount <= 254, name);
       assert.ok(drawing.label.includes(" "), drawing.label);
-      for (const region of drawing.regions) {
-        assert.match(region.d, /^M /);
-        assert.equal(region.d.trimEnd().endsWith("Z"), true);
-      }
+      assert.ok(drawing.width >= 64 && drawing.height >= 64, name);
+      const line = pngInfo(drawing.image);
+      const zones = pngInfo(drawing.zones);
+      assert.equal(line.color, 6, name);
+      assert.equal(zones.color, 0, name);
+      assert.equal(line.width, drawing.width, name);
+      assert.equal(line.height, drawing.height, name);
+      assert.equal(zones.width, drawing.width, name);
+      assert.equal(zones.height, drawing.height, name);
     }
     assert.equal(drawingFor("PAN"), null);
     assert.equal(drawingFor("leon"), drawingFor("LEON"));
   });
 
-  it("reserva un hueco proporcional abajo a la derecha", () => {
-    assert.deepEqual(holeForGrid(8, 8), { r: 5, c: 5, rows: 3, cols: 3 });
-    assert.deepEqual(holeForGrid(10, 8), { r: 7, c: 5, rows: 3, cols: 3 });
-    assert.deepEqual(holeForGrid(10, 10), { r: 6, c: 6, rows: 4, cols: 4 });
-    assert.deepEqual(holeForGrid(12, 10), { r: 8, c: 6, rows: 4, cols: 4 });
-    assert.deepEqual(holeForGrid(12, 12), { r: 7, c: 7, rows: 5, cols: 5 });
+  it("reserva un hueco apaisado abajo a la derecha", () => {
+    assert.deepEqual(holeForGrid(8, 8), { r: 5, c: 4, rows: 3, cols: 4 });
+    assert.deepEqual(holeForGrid(10, 8), { r: 7, c: 4, rows: 3, cols: 4 });
+    assert.deepEqual(holeForGrid(10, 10), { r: 6, c: 5, rows: 4, cols: 5 });
+    assert.deepEqual(holeForGrid(12, 10), { r: 8, c: 5, rows: 4, cols: 5 });
+    assert.deepEqual(holeForGrid(12, 12), { r: 8, c: 5, rows: 4, cols: 7 });
     assert.equal(holeForGrid(6, 6), null);
+    const hole = holeForGrid(10, 10);
+    assert.ok(hole.cols > hole.rows);
   });
 
   it("coloca exactamente N alrededor del dibujo", () => {

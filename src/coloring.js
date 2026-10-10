@@ -1,114 +1,195 @@
 /**
  * Colorea un dibujo por zonas cerradas.
- * El trazo se recorta a cada zona, como en las letras de burbuja.
- * Cada zona tiene su propia máscara: el color no salta a la de al lado.
+ * El trazo se recorta a la zona bajo el dedo y la línea queda encima.
+ * El mapa de zonas ya viene calculado: aquí solo se pinta.
  */
 
 import { stampMarker } from "./brush.js";
 
-const RES = 280;
 const PAPER = "#fffdf8";
-const INK = "#2c241c";
-const STROKE = 4.4;
+
+function assetUrl(path) {
+  const base = import.meta.env?.BASE_URL ?? "./";
+  return `${base}${path}`;
+}
 
 export function createColoring(canvas, drawing) {
-  const regions = drawing.regions.map((region) => {
-    const buffer = document.createElement("canvas");
-    const mask = document.createElement("canvas");
-    buffer.width = RES;
-    buffer.height = RES;
-    mask.width = RES;
-    mask.height = RES;
-    return {
-      id: region.id,
-      path: new Path2D(region.d),
-      buffer,
-      mask,
-      alpha: null,
-    };
-  });
-  const lines = (drawing.lines || []).map((d) => new Path2D(d));
-  const scratch = document.createElement("canvas");
-  scratch.width = RES;
-  scratch.height = RES;
+  const zoneW = drawing.width;
+  const zoneH = drawing.height;
+  const labels = new Uint8Array(zoneW * zoneH);
+  const colorCanvas = document.createElement("canvas");
+  colorCanvas.width = zoneW;
+  colorCanvas.height = zoneH;
+  const frame = new ImageData(zoneW, zoneH);
+  const colorBuf = frame.data;
+  const stamp = document.createElement("canvas");
+  const stampCtx = stamp.getContext("2d", { willReadFrequently: true });
+  let ready = false;
+  let content = { x: 0, y: 0, w: 1, h: 1 };
 
-  for (const region of regions) {
-    const ctx = region.mask.getContext("2d");
-    ctx.setTransform(RES / 100, 0, 0, RES / 100, 0, 0);
-    ctx.fillStyle = "#000";
-    ctx.fill(region.path);
-    const pixels = ctx.getImageData(0, 0, RES, RES).data;
-    const alpha = new Uint8Array(RES * RES);
-    for (let index = 0; index < alpha.length; index += 1) {
-      alpha[index] = pixels[index * 4 + 3] > 80 ? 1 : 0;
-    }
-    region.alpha = alpha;
+  const lineImg = new Image();
+  const zoneImg = new Image();
+  let lineReady = false;
+  let zoneReady = false;
+
+  function tryReady() {
+    if (!lineReady || !zoneReady || ready) return;
+    const reader = document.createElement("canvas");
+    reader.width = zoneW;
+    reader.height = zoneH;
+    const ctx = reader.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(zoneImg, 0, 0, zoneW, zoneH);
+    const data = ctx.getImageData(0, 0, zoneW, zoneH).data;
+    for (let index = 0; index < labels.length; index += 1) labels[index] = data[index * 4];
+    ready = true;
+    if (canvas.width > 2) render();
   }
 
-  function hitRegion(x, y) {
-    if (x < 0 || y >= 100 || y < 0 || x >= 100) return null;
-    const px = Math.min(RES - 1, Math.max(0, Math.floor((x / 100) * RES)));
-    const py = Math.min(RES - 1, Math.max(0, Math.floor((y / 100) * RES)));
-    const index = py * RES + px;
-    for (const region of regions) {
-      if (region.alpha[index]) return region;
+  lineImg.onload = () => {
+    lineReady = true;
+    tryReady();
+  };
+  zoneImg.onload = () => {
+    zoneReady = true;
+    tryReady();
+  };
+  lineImg.src = assetUrl(drawing.image);
+  zoneImg.src = assetUrl(drawing.zones);
+
+  function layout() {
+    const canvasW = canvas.width;
+    const canvasH = canvas.height;
+    const aspect = zoneW / zoneH;
+    let width = canvasW;
+    let height = width / aspect;
+    if (height > canvasH) {
+      height = canvasH;
+      width = height * aspect;
     }
-    return null;
+    content = {
+      x: (canvasW - width) / 2,
+      y: (canvasH - height) / 2,
+      w: width,
+      h: height,
+    };
   }
 
   function localFromClient(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
+    if (!rect.width || !rect.height || !canvas.width) return null;
+    layout();
+    const px = ((clientX - rect.left) / rect.width) * canvas.width;
+    const py = ((clientY - rect.top) / rect.height) * canvas.height;
+    if (px < content.x || py < content.y || px > content.x + content.w || py > content.y + content.h) {
+      return null;
+    }
     return {
-      x: ((clientX - rect.left) / rect.width) * 100,
-      y: ((clientY - rect.top) / rect.height) * 100,
+      x: ((px - content.x) / content.w) * 100,
+      y: ((py - content.y) / content.h) * 100,
     };
   }
 
+  function hitRegion(x, y) {
+    if (!ready || x < 0 || y < 0 || x >= 100 || y >= 100) return null;
+    const px = Math.min(zoneW - 1, Math.max(0, Math.floor((x / 100) * zoneW)));
+    const py = Math.min(zoneH - 1, Math.max(0, Math.floor((y / 100) * zoneH)));
+    const id = labels[py * zoneW + px];
+    return id || null;
+  }
+
+  function blendStamp(id, px, py, pr, color, erasing, brush) {
+    const radius = Math.max(1.5, pr);
+    const size = Math.ceil(radius * 2 + 4);
+    if (stamp.width !== size || stamp.height !== size) {
+      stamp.width = size;
+      stamp.height = size;
+    }
+    stampCtx.setTransform(1, 0, 0, 1, 0, 0);
+    stampCtx.globalCompositeOperation = "source-over";
+    stampCtx.clearRect(0, 0, size, size);
+    const cx = size / 2;
+    const cy = size / 2;
+    if (erasing) {
+      const gradient = stampCtx.createRadialGradient(cx, cy, radius * 0.12, cx, cy, radius);
+      gradient.addColorStop(0, "rgba(0,0,0,0.9)");
+      gradient.addColorStop(0.72, "rgba(0,0,0,0.5)");
+      gradient.addColorStop(1, "rgba(0,0,0,0)");
+      stampCtx.fillStyle = gradient;
+      stampCtx.beginPath();
+      stampCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+      stampCtx.fill();
+    } else {
+      stampMarker(stampCtx, cx, cy, radius, color, false, brush || "rotulador");
+    }
+    const src = stampCtx.getImageData(0, 0, size, size).data;
+    const x0 = Math.round(px - cx);
+    const y0 = Math.round(py - cy);
+    for (let y = 0; y < size; y += 1) {
+      const zy = y0 + y;
+      if (zy < 0 || zy >= zoneH) continue;
+      const row = zy * zoneW;
+      for (let x = 0; x < size; x += 1) {
+        const zx = x0 + x;
+        if (zx < 0 || zx >= zoneW) continue;
+        if (labels[row + zx] !== id) continue;
+        const si = (y * size + x) * 4;
+        const sa = src[si + 3];
+        if (!sa) continue;
+        const pi = (row + zx) * 4;
+        if (erasing) {
+          const keep = 1 - sa / 255;
+          const next = colorBuf[pi + 3] * keep;
+          if (next < 2) {
+            colorBuf[pi] = 0;
+            colorBuf[pi + 1] = 0;
+            colorBuf[pi + 2] = 0;
+            colorBuf[pi + 3] = 0;
+          } else {
+            colorBuf[pi + 3] = next;
+          }
+          continue;
+        }
+        const srcA = sa / 255;
+        const dstA = colorBuf[pi + 3] / 255;
+        const outA = srcA + dstA * (1 - srcA);
+        if (outA <= 0) continue;
+        const inv = (dstA * (1 - srcA)) / outA;
+        colorBuf[pi] = src[si] * (srcA / outA) + colorBuf[pi] * inv;
+        colorBuf[pi + 1] = src[si + 1] * (srcA / outA) + colorBuf[pi + 1] * inv;
+        colorBuf[pi + 2] = src[si + 2] * (srcA / outA) + colorBuf[pi + 2] * inv;
+        colorBuf[pi + 3] = outA * 255;
+      }
+    }
+  }
+
   function dab(clientX, clientY, radius, color, erasing, brush) {
+    if (!ready) return false;
     const local = localFromClient(clientX, clientY);
     if (!local) return false;
-    const region = hitRegion(local.x, local.y);
-    if (!region) return false;
-    const ctx = region.buffer.getContext("2d");
-    const px = (local.x / 100) * RES;
-    const py = (local.y / 100) * RES;
-    const pr = Math.max(1.5, (radius / 100) * RES);
-    stampMarker(ctx, px, py, pr, color || INK, Boolean(erasing), brush || "rotulador");
+    const id = hitRegion(local.x, local.y);
+    if (!id) return false;
+    const px = (local.x / 100) * zoneW;
+    const py = (local.y / 100) * zoneH;
+    const pr = (radius / 100) * Math.min(zoneW, zoneH);
+    blendStamp(id, px, py, pr, color, Boolean(erasing), brush);
     return true;
   }
 
   function render() {
     const ctx = canvas.getContext("2d");
-    if (!ctx || !canvas.width || !canvas.height) return;
+    if (!ctx || canvas.width < 2 || canvas.height < 2) return;
+    layout();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = PAPER;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    const scratchCtx = scratch.getContext("2d");
-    for (let index = regions.length - 1; index >= 0; index -= 1) {
-      const region = regions[index];
-      scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
-      scratchCtx.globalCompositeOperation = "source-over";
-      scratchCtx.clearRect(0, 0, RES, RES);
-      scratchCtx.drawImage(region.buffer, 0, 0);
-      scratchCtx.globalCompositeOperation = "destination-in";
-      scratchCtx.drawImage(region.mask, 0, 0);
-      scratchCtx.globalCompositeOperation = "source-over";
-      ctx.drawImage(scratch, 0, 0, canvas.width, canvas.height);
-    }
-
-    ctx.save();
-    ctx.scale(canvas.width / 100, canvas.height / 100);
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = STROKE;
-    for (const region of regions) ctx.stroke(region.path);
-    ctx.lineWidth = 2.6;
-    for (const line of lines) ctx.stroke(line);
-    ctx.restore();
+    if (!ready) return;
+    const colorCtx = colorCanvas.getContext("2d");
+    colorCtx.putImageData(frame, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(colorCanvas, content.x, content.y, content.w, content.h);
+    if (lineReady) ctx.drawImage(lineImg, content.x, content.y, content.w, content.h);
   }
 
   function resize() {

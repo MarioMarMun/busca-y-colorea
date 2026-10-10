@@ -7,7 +7,7 @@ export const BOOKS = [
   {
     id: "animales",
     name: "Animales",
-    blurb: "Del gato al oso",
+    blurb: "Del gato al caballo",
     tint: "#f3d2b0",
     levels: [
       { word: "GATO", grid: "8" },

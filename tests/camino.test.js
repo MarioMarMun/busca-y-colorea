@@ -29,12 +29,10 @@ describe("libros", () => {
         previous = AREA[level.grid];
         const drawing = drawingFor(level.word);
         assert.ok(drawing, level.word);
-        assert.ok(drawing.regions.length >= 3, level.word);
+        assert.ok(drawing.regionCount >= 3, level.word);
         assert.equal(drawing.label.includes(" "), true, drawing.label);
-        for (const region of drawing.regions) {
-          assert.match(region.d, /^M /);
-          assert.equal(region.d.trimEnd().endsWith("Z"), true, `${level.word} ${region.id}`);
-        }
+        assert.match(drawing.image, new RegExp(`${level.word}\\.png$`));
+        assert.match(drawing.zones, /\.zonas\.png$/);
         const key = `${book.id}:${level.word}`;
         assert.equal(seen.has(key), false);
         seen.add(key);

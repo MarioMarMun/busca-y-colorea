@@ -1078,10 +1078,13 @@ h1 {
   box-shadow: 0 3px 0 rgba(44, 36, 28, 0.18);
 }
 
-.book-art svg {
+.book-art img {
   width: 74px;
   height: 74px;
+  object-fit: contain;
   display: block;
+  background: #fffdf8;
+  border-radius: 8px;
 }
 
 .book-name,
@@ -1139,12 +1142,16 @@ h1 {
 }
 
 .cover-art img,
-.cover-line svg {
+.cover-line img {
   width: 100%;
   height: 58px;
   object-fit: cover;
   display: block;
   background: #fffdf8;
+}
+
+.cover-art .cover-line img {
+  object-fit: contain;
 }
 
 .level-path {
