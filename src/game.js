@@ -1,4 +1,6 @@
-import { generateWordSearch } from "./generator.js";
+import { createColoring } from "./coloring.js";
+import { drawingFor, holeForGrid } from "./drawings.js";
+import { cellInHole, generateWordSearch } from "./generator.js";
 import { defaultGridId, defaultWord, gridById, wordByName } from "./levels.js";
 import { MARKERS } from "./palette.js";
 import {
@@ -201,8 +203,15 @@ export function createGame(root, { words, grids, homeSeed }) {
           <div class="cells" id="cells"></div>
         </div>
       </div>
+      <div id="finale" class="finale" hidden>
+        <p id="finale-caption" class="finale-caption"></p>
+        <div class="finale-frame" id="finale-frame">
+          <canvas id="finale-canvas" aria-label="Dibujo para colorear"></canvas>
+        </div>
+      </div>
     </div>
     <footer class="bottom">
+      <div id="modes" class="modes" role="radiogroup" aria-label="Modo de dibujo"></div>
       <div id="sizes" class="sizes" role="radiogroup" aria-label="Tamaño de la cuadrícula"></div>
       <div class="controls">
         <label class="word-pick">
@@ -237,7 +246,12 @@ export function createGame(root, { words, grids, homeSeed }) {
     colheads: root.querySelector("#colheads"),
     rowheads: root.querySelector("#rowheads"),
     cells: root.querySelector("#cells"),
+    modes: root.querySelector("#modes"),
     sizes: root.querySelector("#sizes"),
+    finale: root.querySelector("#finale"),
+    finaleCaption: root.querySelector("#finale-caption"),
+    finaleFrame: root.querySelector("#finale-frame"),
+    finaleCanvas: root.querySelector("#finale-canvas"),
     wordSelect: root.querySelector("#word-select"),
     hintBtn: root.querySelector("#hint-btn"),
     palette: root.querySelector("#palette"),
@@ -259,6 +273,7 @@ export function createGame(root, { words, grids, homeSeed }) {
   let currentGrid = grids.some((grid) => grid.id === params.get("tamano"))
     ? gridById(params.get("tamano"))
     : gridById(defaultGridId);
+  let mode = params.get("modo") === "final" ? "final" : "dentro";
   let word = currentWord;
   let total = currentGrid.count;
   els.word.textContent = word;
@@ -300,6 +315,38 @@ export function createGame(root, { words, grids, homeSeed }) {
   }
 
   markSizes();
+
+  const modeButtons = [];
+  for (const option of [
+    { id: "dentro", label: "Dibujo dentro" },
+    { id: "final", label: "Dibujo al final" },
+  ]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mode-chip";
+    button.textContent = option.label;
+    button.dataset.mode = option.id;
+    button.setAttribute("role", "radio");
+    button.addEventListener("click", () => {
+      if (mode === option.id) return;
+      mode = option.id;
+      markModes();
+      start(puzzle?.seed ?? seedFromUrl(homeSeed));
+    });
+    els.modes.append(button);
+    modeButtons.push(button);
+  }
+
+  function markModes() {
+    for (const button of modeButtons) {
+      const on = button.dataset.mode === mode;
+      button.setAttribute("aria-checked", on ? "true" : "false");
+      button.classList.toggle("is-selected", on);
+    }
+    root.dataset.mode = mode;
+  }
+
+  markModes();
 
   let tool = { type: "color", color: MARKERS[0].color, id: MARKERS[0].id };
   const swatches = [];
@@ -352,11 +399,15 @@ export function createGame(root, { words, grids, homeSeed }) {
   let hintTimer = 0;
   let measureTimer = 0;
   let renderFrame = 0;
+  let coloringFrame = 0;
   let fxFrame = 0;
+  let sceneColoring = null;
+  let finaleColoring = null;
   let fxStamp = 0;
   const particles = [];
   const dirty = new Set();
   const pending = new Set();
+  const dirtyColoring = new Set();
 
   function cellElement(r, c) {
     return els.cells.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
@@ -378,6 +429,24 @@ export function createGame(root, { words, grids, homeSeed }) {
     els.cells.style.height = `${height}px`;
     els.colheads.style.width = `${width}px`;
     els.rowheads.style.height = `${height}px`;
+    sceneColoring?.resize();
+    if (finaleColoring && !els.finale.hidden) fitFinale();
+  }
+
+  function playingHint() {
+    const drawing = drawingFor(currentWord);
+    if (!drawing) return "Esta palabra todavía no tiene dibujo. Pinta las letras.";
+    if (mode === "dentro") return "El dibujo está en la esquina. Pinta las letras y también el dibujo.";
+    return "Cuando las pintes todas, aparece el dibujo para colorearlo.";
+  }
+
+  function fitFinale() {
+    const frame = els.finaleFrame.getBoundingClientRect();
+    const size = Math.floor(Math.min(frame.width, frame.height));
+    if (size < 8) return;
+    els.finaleCanvas.style.width = `${size}px`;
+    els.finaleCanvas.style.height = `${size}px`;
+    finaleColoring?.resize();
   }
 
   function renderDots() {
@@ -691,13 +760,18 @@ export function createGame(root, { words, grids, homeSeed }) {
     for (let r = 0; r < rows; r += 1) {
       for (let c = 0; c < cols; c += 1) {
         const letter = puzzle.grid[r][c];
-        const state = createSurface(letter);
-        state.r = r;
-        state.c = c;
         const cell = document.createElement("div");
         cell.className = "cell";
         cell.dataset.r = String(r);
         cell.dataset.c = String(c);
+        if (!letter) {
+          cell.classList.add("hueco");
+          els.cells.append(cell);
+          continue;
+        }
+        const state = createSurface(letter);
+        state.r = r;
+        state.c = c;
         cell.dataset.letter = letter;
         cell.append(state.view);
         els.cells.append(cell);
@@ -711,6 +785,23 @@ export function createGame(root, { words, grids, homeSeed }) {
     marks.setAttribute("viewBox", `0 0 ${cols} ${rows}`);
     marks.setAttribute("preserveAspectRatio", "none");
     els.cells.append(marks);
+
+    sceneColoring = null;
+    const drawing = mode === "dentro" ? drawingFor(puzzle.word) : null;
+    if (puzzle.hole && drawing) {
+      const canvas = document.createElement("canvas");
+      canvas.className = "scene";
+      canvas.dataset.drawing = puzzle.word;
+      canvas.setAttribute("aria-label", `Dibujo de ${drawing.label}`);
+      const hole = puzzle.hole;
+      canvas.style.left = `${(hole.c / cols) * 100}%`;
+      canvas.style.top = `${(hole.r / rows) * 100}%`;
+      canvas.style.width = `${(hole.cols / cols) * 100}%`;
+      canvas.style.height = `${(hole.rows / rows) * 100}%`;
+      els.cells.append(canvas);
+      sceneColoring = createColoring(canvas, drawing);
+    }
+    els.cells.dataset.drawing = drawing ? puzzle.word : "";
 
     els.seed.textContent = String(puzzle.seed);
     els.seed.dataset.seed = String(puzzle.seed);
@@ -733,6 +824,7 @@ export function createGame(root, { words, grids, homeSeed }) {
     url.searchParams.set("semilla", String(seed >>> 0));
     url.searchParams.set("palabra", currentWord);
     url.searchParams.set("tamano", currentGrid.id);
+    url.searchParams.set("modo", mode);
     history.replaceState(null, "", url);
   }
 
@@ -747,14 +839,20 @@ export function createGame(root, { words, grids, homeSeed }) {
     window.clearTimeout(cheerTimer);
     window.clearTimeout(hintTimer);
     els.win.hidden = true;
+    els.finale.hidden = true;
     els.cheer.hidden = true;
     els.cheer.classList.remove("show", "victory");
     stroke = null;
     dirty.clear();
     pending.clear();
+    dirtyColoring.clear();
     locked = new Set();
     lastCheer = "";
+    sceneColoring = null;
+    finaleColoring = null;
     clearFx();
+    const drawing = drawingFor(currentWord);
+    const useHole = mode === "dentro" && Boolean(drawing);
     try {
       puzzle = generateWordSearch({
         rows: currentGrid.rows,
@@ -762,6 +860,7 @@ export function createGame(root, { words, grids, homeSeed }) {
         word: currentWord,
         count: currentGrid.count,
         seed,
+        hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols) : null,
       });
     } catch (error) {
       console.error(error);
@@ -776,7 +875,7 @@ export function createGame(root, { words, grids, homeSeed }) {
     els.word.textContent = word;
     els.winCopy.textContent = `Pintaste las ${total} de ${word}.`;
     els.wordSelect.value = word;
-    els.hint.textContent = "Pinta el hueco. Al completar una palabra, se marca.";
+    els.hint.textContent = playingHint();
     renderGrid();
     updateStatus();
     rememberSeed(puzzle.seed);
@@ -808,9 +907,28 @@ export function createGame(root, { words, grids, homeSeed }) {
     };
   }
 
+  function paintDrawingAt(coloring, clientX, clientY) {
+    if (!coloring) return;
+    const radius = tool.type === "erase" ? 12 : 8.2;
+    const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase");
+    if (!painted) return;
+    dirtyColoring.add(coloring);
+    if (!coloringFrame) {
+      coloringFrame = requestAnimationFrame(() => {
+        coloringFrame = 0;
+        for (const item of dirtyColoring) item.render();
+        dirtyColoring.clear();
+      });
+    }
+  }
+
   function dab(clientX, clientY, metrics) {
     const hit = cellFromPoint(clientX, clientY, metrics);
     if (!hit) return;
+    if (cellInHole(hit, puzzle.hole)) {
+      paintDrawingAt(sceneColoring, clientX, clientY);
+      return;
+    }
     const state = surfaces.get(cellKey(hit));
     if (!state?.maskAlpha || !canRetouch(state.lockColor, tool)) return;
     const left = metrics.left + hit.c * metrics.stepX;
@@ -835,24 +953,30 @@ export function createGame(root, { words, grids, homeSeed }) {
     renderFrame = 0;
     for (const item of pending) renderSurface(item);
     pending.clear();
+    if (coloringFrame) cancelAnimationFrame(coloringFrame);
+    coloringFrame = 0;
+    for (const item of dirtyColoring) item.render();
+    dirtyColoring.clear();
   }
 
   function paintAlong(points) {
     if (!stroke) return;
-    const metrics = stroke.metrics;
+    const apply = stroke.kind === "finale"
+      ? (x, y) => paintDrawingAt(finaleColoring, x, y)
+      : (x, y) => dab(x, y, stroke.metrics);
+    const gap = stroke.kind === "finale" ? 3.5 : Math.max(1.4, stroke.metrics.stepX * 0.08);
     let previous = stroke.last;
     for (const point of points) {
       if (!previous) {
-        dab(point.x, point.y, metrics);
+        apply(point.x, point.y);
         previous = point;
         continue;
       }
       const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
-      const gap = Math.max(1.4, metrics.stepX * 0.08);
       const steps = Math.max(1, Math.ceil(distance / gap));
       for (let step = 1; step <= steps; step += 1) {
         const t = step / steps;
-        dab(previous.x + (point.x - previous.x) * t, previous.y + (point.y - previous.y) * t, metrics);
+        apply(previous.x + (point.x - previous.x) * t, previous.y + (point.y - previous.y) * t);
       }
       previous = point;
     }
@@ -867,12 +991,12 @@ export function createGame(root, { words, grids, homeSeed }) {
   }
 
   function onPointerDown(event) {
-    if (!puzzle || !surfaces.size) return;
+    if (!puzzle || !surfaces.size || !els.finale.hidden) return;
     if (event.button != null && event.button !== 0) return;
     const metrics = gridMetrics();
     if (!cellFromPoint(event.clientX, event.clientY, metrics)) return;
     event.preventDefault();
-    stroke = { pointerId: event.pointerId, metrics, last: null };
+    stroke = { pointerId: event.pointerId, kind: "grid", metrics, last: null };
     try {
       els.cells.setPointerCapture(event.pointerId);
     } catch {
@@ -895,13 +1019,50 @@ export function createGame(root, { words, grids, homeSeed }) {
     measureDirty();
   }
 
+  function showFinale(drawing) {
+    els.finale.hidden = false;
+    els.finaleCaption.textContent = `¡Las pintaste todas! Colorea ${drawing.label}.`;
+    els.finaleCanvas.setAttribute("aria-label", `Dibujo de ${drawing.label}`);
+    finaleColoring = createColoring(els.finaleCanvas, drawing);
+    fitFinale();
+  }
+
   function openWin() {
     if (found !== total) return;
+    const drawing = drawingFor(puzzle?.word);
+    if (mode === "final" && drawing) {
+      showFinale(drawing);
+      return;
+    }
     els.win.hidden = false;
     els.winNew.focus();
   }
 
+  function onFinaleDown(event) {
+    if (els.finale.hidden || !finaleColoring) return;
+    if (event.button != null && event.button !== 0) return;
+    const rect = els.finaleCanvas.getBoundingClientRect();
+    if (
+      event.clientX < rect.left ||
+      event.clientY < rect.top ||
+      event.clientX > rect.right ||
+      event.clientY > rect.bottom
+    ) {
+      return;
+    }
+    event.preventDefault();
+    stroke = { pointerId: event.pointerId, kind: "finale", last: null };
+    try {
+      els.finaleCanvas.setPointerCapture(event.pointerId);
+    } catch {
+      /* Safari sigue el dedo con los eventos de la ventana. */
+    }
+    paintAlong(pointerPoints(event));
+  }
+
   els.cells.addEventListener("pointerdown", onPointerDown);
+  els.finaleCanvas.addEventListener("pointerdown", onFinaleDown);
+  els.finaleCanvas.addEventListener("contextmenu", (event) => event.preventDefault());
   els.cells.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", endStroke);
@@ -919,7 +1080,7 @@ export function createGame(root, { words, grids, homeSeed }) {
   document.addEventListener("gesturechange", (event) => event.preventDefault());
 
   function showHint() {
-    if (!puzzle) return;
+    if (!puzzle || !els.finale.hidden) return;
     const pending = puzzle.occurrences.filter((occurrence) => !occurrence.found);
     if (!pending.length) return;
     const occurrence = pending[Math.floor(Math.random() * pending.length)];
@@ -934,7 +1095,7 @@ export function createGame(root, { words, grids, homeSeed }) {
     hintTimer = window.setTimeout(() => {
       target.classList.remove("pista");
       if (!els.win.hidden) return;
-      els.hint.textContent = "Pinta el hueco. Al completar una palabra, se marca.";
+      els.hint.textContent = playingHint();
     }, 2600);
   }
 

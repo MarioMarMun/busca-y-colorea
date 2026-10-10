@@ -134,6 +134,7 @@ h1 {
 }
 
 .stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -230,6 +231,17 @@ h1 {
   animation: strike 0.42s ease;
 }
 
+.cell.hueco {
+  pointer-events: auto;
+}
+
+.scene {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  touch-action: none;
+}
+
 .cell.listo::after {
   content: "";
   position: absolute;
@@ -267,6 +279,37 @@ h1 {
   align-items: center;
   gap: 6px;
   padding: 4px 0 calc(8px + var(--safe-bottom));
+}
+
+.modes {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.mode-chip {
+  flex: 1;
+  appearance: none;
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.28rem 0.35rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mode-chip.is-selected {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.mode-chip:focus-visible,
+.size-chip:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
 }
 
 .sizes {
@@ -454,6 +497,47 @@ h1 {
   color: #a89888;
   font-size: 0.75rem;
   font-weight: 500;
+}
+
+.finale {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 8px;
+  background: var(--paper);
+}
+
+.finale[hidden] {
+  display: none !important;
+}
+
+.finale-caption {
+  margin: 0;
+  flex: none;
+  text-align: center;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: clamp(1.15rem, 5vw, 1.7rem);
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+}
+
+.finale-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.finale canvas {
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
 }
 
 .win {

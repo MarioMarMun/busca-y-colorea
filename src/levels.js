@@ -43,6 +43,7 @@ export const words = [
   "PULPO",
   "NIDO",
   "CONEJO",
+  "CANGREJO",
   "DELFIN",
   "JIRAFA",
   "ZAPATO",

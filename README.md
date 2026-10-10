@@ -4,26 +4,40 @@ Un cuaderno para pintar letras en el móvil. Eliges una palabra sencilla (GATO, 
 
 Se juega en el navegador. En el iPhone, con Safari, se puede añadir a la pantalla de inicio y se abre a pantalla completa. En una tablet la cuadrícula crece y ocupa la pantalla.
 
-![Una palabra completada en 12×12, con pista, raya y mensaje](docs/captura-movil.png)
+![CANGREJO en modo dibujo dentro, con el cangrejo a medio pintar](docs/captura-movil.png)
 
 ## Cómo jugar
 
-1. Elige el tamaño: **8×8**, **8×10**, **10×10**, **10×12** o **12×12**. El primer número son columnas y el segundo, filas.
-2. Elige la palabra en la lista. Van sin acento y en mayúsculas: LEON, no LEÓN.
-3. Elige un color de la paleta (o la goma, el último botón).
-4. Pinta con el dedo **dentro** de las letras. El trazo no se sale de la letra.
-5. Cuando una letra está pintada al 60 %, cuenta. Si todavía no cierra una palabra, se ve un puntito muy pequeño.
-6. Si pintas todas las letras de una aparición, el contador sube (`LEON 3/12` en la cuadrícula grande). Una raya del color que más usaste cruza por el centro de las letras, de la primera a la última, también en diagonal. Arriba sale un mensaje grande, con chispas. Si el teléfono lo permite, vibra un momento.
-7. **Pista** hace brillar unos segundos la primera letra de una palabra que aún no has encontrado.
-8. Pintar otras letras no resta ni suma: pintar es libre.
-9. Al completarlas todas, el mensaje de arriba es el de victoria.
-10. **Nueva** arma otro tablero de la misma palabra y el mismo tamaño. El número de abajo («Tablero 42») es la semilla. También puedes abrir `?semilla=42&palabra=LEON&tamano=12`.
+1. Elige el modo: **Dibujo dentro** o **Dibujo al final**.
+2. Elige el tamaño: **8×8**, **8×10**, **10×10**, **10×12** o **12×12**. El primer número son columnas y el segundo, filas.
+3. Elige la palabra en la lista. Van sin acento y en mayúsculas: LEON, no LEÓN.
+4. Elige un color de la paleta (o la goma, el último botón).
+5. Pinta con el dedo **dentro** de las letras. El trazo no se sale de la letra.
+6. Cuando una letra está pintada al 60 %, cuenta. Si todavía no cierra una palabra, se ve un puntito muy pequeño.
+7. Si pintas todas las letras de una aparición, el contador sube (`LEON 3/12` en la cuadrícula grande). Una raya del color que más usaste cruza por el centro de las letras, de la primera a la última, también en diagonal. Arriba sale un mensaje grande, con chispas. Si el teléfono lo permite, vibra un momento.
+8. **Pista** hace brillar unos segundos la primera letra de una palabra que aún no has encontrado.
+9. Pintar otras letras no resta ni suma: pintar es libre.
+10. Al completarlas todas, el mensaje de arriba es el de victoria.
+11. **Nueva** arma otro tablero de la misma palabra, el mismo tamaño y el mismo modo. El número de abajo («Tablero 42») es la semilla. También puedes abrir `?semilla=42&palabra=CANGREJO&tamano=10&modo=dentro`.
 
 Cuántas veces aparece la palabra depende del tamaño: 6 en 8×8, 8 en 8×10, 10 en 10×10, 10 en 10×12 y 12 en 12×12. Siempre son exactamente esas, ni una más.
 
 En el móvil vertical, lo que Mario llamó 10×8 se juega como **8 columnas y 10 filas** (y 12×10 como 10 columnas y 12 filas). Así la cuadrícula es más alta que ancha, igual que el teléfono, y las letras no se quedan minúsculas. En 12×12, dentro de un iPhone de 390 px, cada casilla ocupa casi todo el ancho: es el tamaño más justo, pero se puede pintar porque el color no se sale de la letra.
 
-Una palabra ya completada se queda contada. Sus letras se pueden seguir rellenando **solo con el mismo color** con el que se pintaron, para terminar el hueco. Otro color o la goma no hacen nada ahí.
+## Los dos modos
+
+Arriba del tamaño hay dos botones, para comparar.
+
+- **Dibujo dentro.** Si la palabra tiene dibujo, un recuadro de la esquina de abajo a la derecha se queda sin letras y ahí está el dibujo (el cangrejo, el león, el gato…). Se pinta con los mismos rotuladores. Cada zona cerrada se colorea aparte: el color no salta de la pinza al cuerpo. Las palabras se colocan alrededor, las mismas de siempre (6, 8, 10, 10 o 12).
+- **Dibujo al final.** La cuadrícula va completa, como hasta ahora. Cuando pintas todas las apariciones, el dibujo sale grande, encima del tablero, y se colorea antes de pulsar **Nueva**. La paleta sigue abajo.
+
+![El cangrejo grande, a medio pintar, cuando ya están las diez](docs/captura-final.png)
+
+En 8×8 el recuadro es de 3×3 casillas. En 8×10 también es de 3×3. En 10×10 y 10×12 es de 4×4. En 12×12 es de 5×5. En el teléfono se ve un poco justo, pero se puede pintar.
+
+Estos dibujos funcionan en los dos modos: **LEON**, **GATO**, **PEZ**, **CANGREJO**, **FLOR**, **SOL** y **CASA**. El resto de palabras se juega igual y el texto de abajo avisa de que todavía no tienen dibujo.
+
+Una palabra ya completada se queda contada. Sus letras se pueden seguir rellenando **solo con el mismo color** con el que se pintaron, para terminar la letra. Otro color o la goma no hacen nada ahí.
 
 Si otra aparición todavía sin terminar comparte una letra, esa letra **ya cuenta** para la otra y se queda con el color de la primera palabra que se completó. Se puede seguir rellenando con ese color, no con uno nuevo. No hay que volver a pintarla para que la segunda palabra cuente: solo faltan las letras que aún no están.
 
@@ -93,3 +107,9 @@ export const grids = [
 ```
 
 El generador admite una sola palabra por cuadrícula: la coloca en las 8 direcciones, rellena el resto solo con sus letras y comprueba que no haya aparecido ninguna de más. Así el contador no miente.
+
+## Añadir un dibujo
+
+Los dibujos están en `src/drawings.js`. Cada uno lleva el nombre de la palabra (`CANGREJO`), un `label` («el cangrejo») y varias zonas cerradas (`regions`). Una zona es un trazado que empieza en `M` y acaba en `Z`, dentro de un recuadro de 0 a 100. Las zonas pequeñas van primero: así un ojo se pinta aparte del cuerpo. `lines` son rayas que no se rellenan, como las patas.
+
+La palabra tiene que estar también en `words` de `src/levels.js`. Si no hay dibujo con ese nombre, los dos modos juegan solo con las letras.

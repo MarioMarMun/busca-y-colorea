@@ -186,7 +186,12 @@ function emptyGrid(rows, cols) {
   return Array.from({ length: rows }, () => Array(cols).fill(null));
 }
 
-function candidateSlots(rows, cols, chars) {
+export function cellInHole(cell, hole) {
+  if (!hole) return false;
+  return cell.r >= hole.r && cell.c >= hole.c && cell.r < hole.r + hole.rows && cell.c < hole.c + hole.cols;
+}
+
+function candidateSlots(rows, cols, chars, hole) {
   const length = chars.length;
   const slots = [];
 
@@ -197,9 +202,13 @@ function candidateSlots(rows, cols, chars) {
         const endC = c + dc * (length - 1);
         if (!inBounds(endR, endC, rows, cols)) continue;
         const cells = [];
+        let blocked = false;
         for (let i = 0; i < length; i += 1) {
-          cells.push({ r: r + dr * i, c: c + dc * i, letter: chars[i] });
+          const cell = { r: r + dr * i, c: c + dc * i, letter: chars[i] };
+          if (cellInHole(cell, hole)) blocked = true;
+          cells.push(cell);
         }
+        if (blocked) continue;
         slots.push({ cells, key: occKey(cells) });
       }
     }
@@ -250,10 +259,10 @@ function restoreSlot(grid, slot, previous) {
   });
 }
 
-function tryPlaceWords(rows, cols, chars, count, rng, { mixDirections }) {
+function tryPlaceWords(rows, cols, chars, count, rng, { mixDirections, hole }) {
   const target = chars.join("");
   const reversed = chars.slice().reverse().join("");
-  const base = candidateSlots(rows, cols, chars);
+  const base = candidateSlots(rows, cols, chars, hole);
   const slots = mixDirections ? interleave(base, rng) : shuffle(base, rng);
   const grid = emptyGrid(rows, cols);
   const placed = [];
@@ -332,18 +341,24 @@ function repair(grid, frozen, word, allowedKeys, rng) {
   return false;
 }
 
-function fillAndRepair(grid, placed, word, rng) {
+function fillAndRepair(grid, placed, word, rng, hole) {
   const { rows, cols } = dimensions(grid);
   const alphabet = uniqueLetters(word);
   const frozen = Array.from({ length: rows }, () => Array(cols).fill(false));
   for (const slot of placed) {
     for (const { r, c } of slot.cells) frozen[r][c] = true;
   }
+  if (hole) {
+    for (let r = hole.r; r < hole.r + hole.rows; r += 1) {
+      for (let c = hole.c; c < hole.c + hole.cols; c += 1) frozen[r][c] = true;
+    }
+  }
   const allowedKeys = new Set(placed.map((slot) => slot.key));
   const empties = [];
 
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
+      if (cellInHole({ r, c }, hole)) continue;
       if (!grid[r][c]) empties.push({ r, c });
     }
   }
@@ -362,7 +377,7 @@ function fillAndRepair(grid, placed, word, rng) {
  * @param {{ size?: number, rows?: number, cols?: number, word: string, count: number, seed: number }} options
  * `size` arma una cuadrícula cuadrada. `rows` son las filas y `cols` las columnas.
  */
-export function generateWordSearch({ size, rows, cols, word, count, seed }) {
+export function generateWordSearch({ size, rows, cols, word, count, seed, hole = null }) {
   const normalized = normalizeWord(word);
   const chars = lettersOf(normalized);
   const height = rows ?? size;
@@ -380,24 +395,39 @@ export function generateWordSearch({ size, rows, cols, word, count, seed }) {
   if (!Number.isInteger(count) || count < 1) {
     throw new Error("El número de apariciones debe ser positivo");
   }
+  if (hole) {
+    const fits =
+      hole.r >= 0 &&
+      hole.c >= 0 &&
+      hole.rows >= 1 &&
+      hole.cols >= 1 &&
+      hole.r + hole.rows <= height &&
+      hole.c + hole.cols <= width;
+    if (!fits) throw new Error("El hueco del dibujo no cabe en la cuadrícula");
+  }
 
   const rng = mulberry32(seed >>> 0);
   const maxAttempts = 240;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const mixDirections = attempt < 160;
-    const placedResult = tryPlaceWords(height, width, chars, count, rng, { mixDirections });
+    const placedResult = tryPlaceWords(height, width, chars, count, rng, { mixDirections, hole });
     if (!placedResult) continue;
 
     const { grid, placed } = placedResult;
-    if (!fillAndRepair(grid, placed, normalized, rng)) continue;
+    if (!fillAndRepair(grid, placed, normalized, rng, hole)) continue;
 
     const found = listOccurrences(grid, normalized);
     if (found.length !== count) continue;
 
     const alphabet = new Set(chars);
-    for (const row of grid) {
-      for (const letter of row) {
+    for (let r = 0; r < height; r += 1) {
+      for (let c = 0; c < width; c += 1) {
+        const letter = grid[r][c];
+        if (cellInHole({ r, c }, hole)) {
+          if (letter) throw new Error("El hueco del dibujo tiene una letra");
+          continue;
+        }
         if (!alphabet.has(letter)) {
           throw new Error("Hay una letra que no pertenece a la palabra");
         }
@@ -415,6 +445,7 @@ export function generateWordSearch({ size, rows, cols, word, count, seed }) {
       count,
       rows: height,
       cols: width,
+      hole,
       seed: seed >>> 0,
     };
   }

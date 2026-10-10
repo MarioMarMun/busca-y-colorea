@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { drawingFor, drawingWords, holeForGrid } from "../src/drawings.js";
 import {
+  cellInHole,
   countOccurrences,
   directionFamily,
   generateWordSearch,
@@ -242,6 +244,73 @@ describe("generador", () => {
         assert.equal(countOccurrences(puzzle.grid, name), grid.count);
         assert.equal(bruteCount(puzzle.grid, name), grid.count);
         assert.ok(name.length <= Math.max(grid.rows, grid.cols));
+      }
+    }
+  });
+});
+
+describe("dibujos", () => {
+  const scenes = ["LEON", "GATO", "PEZ", "CANGREJO", "FLOR", "SOL", "CASA"];
+
+  it("tiene los escenarios pedidos y deja el resto sin dibujo", () => {
+    assert.ok(drawingWords().length >= 5);
+    for (const name of scenes) {
+      assert.ok(words.includes(name), name);
+      const drawing = drawingFor(name);
+      assert.ok(drawing.regions.length >= 3, name);
+      assert.ok(drawing.label.includes(" "), drawing.label);
+      for (const region of drawing.regions) {
+        assert.match(region.d, /^M /);
+        assert.equal(region.d.trimEnd().endsWith("Z"), true);
+      }
+    }
+    assert.equal(drawingFor("PAN"), null);
+    assert.equal(drawingFor("leon"), drawingFor("LEON"));
+  });
+
+  it("reserva un hueco proporcional abajo a la derecha", () => {
+    assert.deepEqual(holeForGrid(8, 8), { r: 5, c: 5, rows: 3, cols: 3 });
+    assert.deepEqual(holeForGrid(10, 8), { r: 7, c: 5, rows: 3, cols: 3 });
+    assert.deepEqual(holeForGrid(10, 10), { r: 6, c: 6, rows: 4, cols: 4 });
+    assert.deepEqual(holeForGrid(12, 10), { r: 8, c: 6, rows: 4, cols: 4 });
+    assert.deepEqual(holeForGrid(12, 12), { r: 7, c: 7, rows: 5, cols: 5 });
+    assert.equal(holeForGrid(6, 6), null);
+  });
+
+  it("coloca exactamente N alrededor del dibujo", () => {
+    const seeds = [1, 42, 99];
+    for (const grid of grids) {
+      const hole = holeForGrid(grid.rows, grid.cols);
+      for (const name of drawingWords()) {
+        for (const seed of seeds) {
+          const puzzle = generateWordSearch({
+            rows: grid.rows,
+            cols: grid.cols,
+            word: name,
+            count: grid.count,
+            seed,
+            hole,
+          });
+          assert.equal(puzzle.hole.rows, hole.rows);
+          assert.equal(countOccurrences(puzzle.grid, name), grid.count);
+          assert.equal(bruteCount(puzzle.grid, name), grid.count);
+          let blanks = 0;
+          for (let r = 0; r < grid.rows; r += 1) {
+            for (let c = 0; c < grid.cols; c += 1) {
+              const letter = puzzle.grid[r][c];
+              if (cellInHole({ r, c }, hole)) {
+                assert.equal(letter, null);
+                blanks += 1;
+              } else {
+                assert.equal(typeof letter, "string");
+              }
+            }
+          }
+          assert.equal(blanks, hole.rows * hole.cols);
+          for (const occurrence of puzzle.occurrences) {
+            assert.ok(occurrence.cells.every((cell) => !cellInHole(cell, hole)));
+          }
+        }
       }
     }
   });
