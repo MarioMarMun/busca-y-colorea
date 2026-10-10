@@ -1,10 +1,19 @@
 import { generateFromLevel } from "./generator.js";
 import { MARKERS } from "./palette.js";
-import { PAINT_RATIO, cellKey, claimCoveredOccurrences, isCovered } from "./progress.js";
+import {
+  cellKey,
+  cheerMessage,
+  claimCoveredOccurrences,
+  dominantColor,
+  isCovered,
+  lineThrough,
+  lockCells,
+  nearestMarker,
+} from "./progress.js";
 
 const SIZE = 96;
-const FONT_PX = Math.round(SIZE * 0.66);
-const STROKE_PX = Math.round(SIZE * 0.062);
+const FONT_PX = Math.round(SIZE * 0.9);
+const STROKE_PX = 2.25;
 const BRUSH_PX = Math.round(SIZE * 0.16);
 const ERASER_PX = Math.round(SIZE * 0.22);
 const INK = "#2c241c";
@@ -49,7 +58,7 @@ function glyphContext(canvas) {
 }
 
 function drawGlyph(ctx, letter, mode) {
-  const y = SIZE * 0.54;
+  const y = SIZE * 0.605;
   if (mode === "fill") {
     ctx.fillStyle = "#000";
     ctx.fillText(letter, SIZE / 2, y);
@@ -191,11 +200,12 @@ export function createGame(root, { level, homeSeed }) {
     </div>
     <footer class="bottom">
       <div id="palette" class="palette" role="radiogroup" aria-label="Rotuladores"></div>
-      <p id="hint" class="hint">Pinta el hueco de las letras. Al 60&nbsp;% cuentan.</p>
+      <p id="hint" class="hint">Pinta el hueco. Al completar una palabra, se marca.</p>
       <button type="button" id="new-grid" class="stamp">Nueva cuadrícula</button>
       <p class="seed-line">Tablero <span id="seed"></span></p>
     </footer>
-    <div id="toast" class="toast" hidden></div>
+    <canvas id="fx" class="fx" aria-hidden="true"></canvas>
+    <p id="cheer" class="cheer" hidden></p>
     <div id="win" class="win" hidden>
       <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="win-title">
         <p class="eyebrow">Cuaderno completo</p>
@@ -218,7 +228,8 @@ export function createGame(root, { level, homeSeed }) {
     palette: root.querySelector("#palette"),
     hint: root.querySelector("#hint"),
     seed: root.querySelector("#seed"),
-    toast: root.querySelector("#toast"),
+    fx: root.querySelector("#fx"),
+    cheer: root.querySelector("#cheer"),
     win: root.querySelector("#win"),
     winCopy: root.querySelector("#win-copy"),
     newGrid: root.querySelector("#new-grid"),
@@ -270,13 +281,19 @@ export function createGame(root, { level, homeSeed }) {
 
   let puzzle = null;
   let surfaces = new Map();
+  let marks = null;
   let found = 0;
   let foundColors = [];
+  let locked = new Set();
+  let lastCheer = "";
   let stroke = null;
   let winTimer = 0;
-  let toastTimer = 0;
+  let cheerTimer = 0;
   let measureTimer = 0;
   let renderFrame = 0;
+  let fxFrame = 0;
+  let fxStamp = 0;
+  const particles = [];
   const dirty = new Set();
   const pending = new Set();
 
@@ -322,17 +339,126 @@ export function createGame(root, { level, homeSeed }) {
     return coverage;
   }
 
-  function showToast(message) {
-    window.clearTimeout(toastTimer);
-    els.toast.hidden = false;
-    els.toast.textContent = message;
-    els.toast.classList.remove("show");
-    void els.toast.offsetWidth;
-    els.toast.classList.add("show");
-    toastTimer = window.setTimeout(() => {
-      els.toast.hidden = true;
-      els.toast.classList.remove("show");
-    }, 1100);
+  function buzz(pattern) {
+    const vibrate = navigator.vibrate?.bind(navigator);
+    if (!vibrate) return;
+    try {
+      vibrate(pattern);
+    } catch {
+      /* Algunos navegadores lo rechazan fuera de un gesto. */
+    }
+  }
+
+  function showCheer(message, color, victory) {
+    window.clearTimeout(cheerTimer);
+    els.cheer.hidden = false;
+    els.cheer.textContent = message;
+    els.cheer.style.setProperty("--cheer", color || MARKERS[0].color);
+    els.cheer.classList.toggle("victory", Boolean(victory));
+    els.cheer.classList.remove("show");
+    void els.cheer.offsetWidth;
+    els.cheer.classList.add("show");
+    cheerTimer = window.setTimeout(() => {
+      els.cheer.hidden = true;
+      els.cheer.classList.remove("show", "victory");
+    }, victory ? 1500 : 1150);
+  }
+
+  function ensureFx() {
+    const canvas = els.fx;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    return dpr;
+  }
+
+  function burst(clientX, clientY, colors, count, power) {
+    const canvas = els.fx;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = ensureFx();
+    const x = (clientX - rect.left) * dpr;
+    const y = (clientY - rect.top) * dpr;
+    const ink = colors.length ? colors : [MARKERS[0].color];
+    for (let index = 0; index < count; index += 1) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.35;
+      const speed = (power * 0.45 + Math.random() * power) * dpr;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: (4 + Math.random() * 7) * dpr,
+        color: ink[index % ink.length],
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 12,
+        life: 0.7 + Math.random() * 0.45,
+        age: 0,
+        shape: index % 3,
+      });
+    }
+    if (!fxFrame) {
+      fxStamp = 0;
+      fxFrame = requestAnimationFrame(drawFx);
+    }
+  }
+
+  function drawFx(now) {
+    const canvas = els.fx;
+    const ctx = canvas.getContext("2d");
+    const previous = fxStamp || now;
+    const dt = Math.min(0.034, (now - previous) / 1000);
+    fxStamp = now;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let index = particles.length - 1; index >= 0; index -= 1) {
+      const speck = particles[index];
+      speck.age += dt;
+      if (speck.age >= speck.life) {
+        particles.splice(index, 1);
+        continue;
+      }
+      speck.vy += 980 * dt * (canvas.width / Math.max(canvas.clientWidth, 1));
+      speck.x += speck.vx * dt;
+      speck.y += speck.vy * dt;
+      speck.rot += speck.vr * dt;
+      const fade = 1 - speck.age / speck.life;
+      ctx.save();
+      ctx.translate(speck.x, speck.y);
+      ctx.rotate(speck.rot);
+      ctx.globalAlpha = Math.max(0, fade);
+      ctx.fillStyle = speck.color;
+      if (speck.shape === 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, speck.size * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (speck.shape === 1) {
+        ctx.fillRect(-speck.size * 0.45, -speck.size * 0.22, speck.size, speck.size * 0.45);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, -speck.size * 0.55);
+        ctx.lineTo(speck.size * 0.2, 0);
+        ctx.lineTo(0, speck.size * 0.55);
+        ctx.lineTo(-speck.size * 0.2, 0);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (particles.length) fxFrame = requestAnimationFrame(drawFx);
+    else {
+      fxFrame = 0;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  function clearFx() {
+    particles.length = 0;
+    if (fxFrame) cancelAnimationFrame(fxFrame);
+    fxFrame = 0;
+    const ctx = els.fx.getContext("2d");
+    ctx?.clearRect(0, 0, els.fx.width, els.fx.height);
   }
 
   function bumpCounter() {
@@ -344,6 +470,10 @@ export function createGame(root, { level, homeSeed }) {
   function syncLetter(state) {
     const node = cellElement(state.r, state.c);
     if (!node) return;
+    if (state.locked) {
+      node.classList.remove("listo", "just-listo");
+      return;
+    }
     const wasReady = node.classList.contains("listo");
     node.dataset.ratio = state.ratio.toFixed(3);
     if (isCovered(state.ratio)) {
@@ -357,32 +487,108 @@ export function createGame(root, { level, homeSeed }) {
     }
   }
 
+  function tallyColor(state, weights) {
+    const pixels = state.bufferCtx.getImageData(0, 0, SIZE, SIZE).data;
+    const step = 3;
+    for (let y = 0; y < SIZE; y += step) {
+      for (let x = 0; x < SIZE; x += step) {
+        const index = y * SIZE + x;
+        if (!state.maskAlpha?.[index]) continue;
+        const offset = index * 4;
+        if (pixels[offset + 3] < 80) continue;
+        const color = nearestMarker(pixels[offset], pixels[offset + 1], pixels[offset + 2], MARKERS);
+        weights.set(color, (weights.get(color) ?? 0) + 1);
+      }
+    }
+  }
+
+  function paintColor(occurrence) {
+    const weights = new Map();
+    for (const cell of occurrence.cells) {
+      const state = surfaces.get(cellKey(cell));
+      if (state) tallyColor(state, weights);
+    }
+    return dominantColor(weights) || (tool.type === "color" ? tool.color : MARKERS[0].color);
+  }
+
+  function strikeWord(occurrence, color) {
+    const ends = lineThrough(occurrence.cells);
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", String(ends.x1));
+    line.setAttribute("y1", String(ends.y1));
+    line.setAttribute("x2", String(ends.x2));
+    line.setAttribute("y2", String(ends.y2));
+    line.setAttribute("stroke", color);
+    marks?.append(line);
+    for (const cell of occurrence.cells) {
+      const node = cellElement(cell.r, cell.c);
+      const state = surfaces.get(cellKey(cell));
+      if (state) state.locked = true;
+      node?.classList.add("sellada");
+      node?.classList.remove("listo", "just-listo");
+      node?.classList.add("just-found");
+      window.setTimeout(() => node?.classList.remove("just-found"), 420);
+    }
+    lockCells(locked, occurrence.cells);
+  }
+
+  function wordPoint(cells) {
+    const metrics = gridMetrics();
+    if (!metrics || !cells.length) return null;
+    let x = 0;
+    let y = 0;
+    for (const cell of cells) {
+      x += metrics.left + (cell.c + 0.5) * metrics.stepX;
+      y += metrics.top + (cell.r + 0.5) * metrics.stepY;
+    }
+    return { x: x / cells.length, y: y / cells.length };
+  }
+
+  function celebrate(fresh) {
+    const colors = [];
+    for (const occurrence of fresh) {
+      const color = paintColor(occurrence);
+      occurrence.ink = color;
+      colors.push(color);
+      foundColors.push(color);
+      strikeWord(occurrence, color);
+      found += 1;
+    }
+    updateStatus();
+    bumpCounter();
+    const victory = found === puzzle.count;
+    const color = colors[0] || MARKERS[0].color;
+    const message = victory ? "¡Las pintaste todas!" : cheerMessage(fresh.length, lastCheer);
+    if (!victory) lastCheer = message;
+    showCheer(message, color, victory);
+    const origin = wordPoint(fresh[0].cells);
+    const box = els.stage.getBoundingClientRect();
+    const x = origin?.x ?? box.left + box.width / 2;
+    const y = origin?.y ?? box.top + box.height / 2;
+    if (victory) {
+      const palette = foundColors.length ? foundColors : colors;
+      burst(x, y, palette, 88, 460);
+      burst(x - 70, y + 30, palette, 36, 320);
+      burst(x + 70, y + 16, palette, 36, 320);
+      buzz([16, 36, 14, 36, 24]);
+      if (els.win.hidden) {
+        window.clearTimeout(winTimer);
+        winTimer = window.setTimeout(openWin, 1480);
+      }
+      return;
+    }
+    burst(x, y, colors, 34, 260);
+    buzz(12);
+  }
+
   function measureDirty() {
     for (const state of dirty) {
       state.ratio = measureRatio(state);
       syncLetter(state);
     }
     dirty.clear();
-    const fresh = claimCoveredOccurrences(puzzle.occurrences, coverageMap());
-    if (!fresh.length) return;
-
-    const color = tool.type === "color" ? tool.color : (MARKERS[found % MARKERS.length].color);
-    for (const occurrence of fresh) {
-      foundColors.push(color);
-      found += 1;
-      for (const cell of occurrence.cells) {
-        const node = cellElement(cell.r, cell.c);
-        node?.classList.add("just-found");
-        window.setTimeout(() => node?.classList.remove("just-found"), 420);
-      }
-    }
-    updateStatus();
-    bumpCounter();
-    showToast(fresh.length === 1 ? "¡Una más!" : `¡${fresh.length} más!`);
-    if (found === puzzle.count && els.win.hidden) {
-      window.clearTimeout(winTimer);
-      winTimer = window.setTimeout(openWin, 520);
-    }
+    const fresh = claimCoveredOccurrences(puzzle.occurrences, coverageMap(), { locked });
+    if (fresh.length) celebrate(fresh);
   }
 
   function scheduleMeasure() {
@@ -421,11 +627,19 @@ export function createGame(root, { level, homeSeed }) {
         cell.className = "cell";
         cell.dataset.r = String(r);
         cell.dataset.c = String(c);
+        cell.dataset.letter = letter;
         cell.append(state.view);
         els.cells.append(cell);
         surfaces.set(cellKey({ r, c }), state);
       }
     }
+
+    marks = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    marks.setAttribute("class", "word-lines");
+    marks.setAttribute("aria-hidden", "true");
+    marks.setAttribute("viewBox", `0 0 ${size} ${size}`);
+    marks.setAttribute("preserveAspectRatio", "none");
+    els.cells.append(marks);
 
     els.seed.textContent = String(puzzle.seed);
     els.seed.dataset.seed = String(puzzle.seed);
@@ -457,11 +671,16 @@ export function createGame(root, { level, homeSeed }) {
   async function start(seed) {
     window.clearTimeout(winTimer);
     window.clearTimeout(measureTimer);
+    window.clearTimeout(cheerTimer);
     els.win.hidden = true;
-    els.toast.hidden = true;
+    els.cheer.hidden = true;
+    els.cheer.classList.remove("show", "victory");
     stroke = null;
     dirty.clear();
     pending.clear();
+    locked = new Set();
+    lastCheer = "";
+    clearFx();
     try {
       puzzle = generateFromLevel(level, seed);
     } catch (error) {
@@ -472,7 +691,7 @@ export function createGame(root, { level, homeSeed }) {
     for (const occurrence of puzzle.occurrences) occurrence.found = false;
     found = 0;
     foundColors = [];
-    els.hint.textContent = "Pinta el hueco de las letras. Al 60 % cuentan.";
+    els.hint.textContent = "Pinta el hueco. Al completar una palabra, se marca.";
     renderGrid();
     updateStatus();
     rememberSeed(puzzle.seed);
@@ -508,7 +727,7 @@ export function createGame(root, { level, homeSeed }) {
     const hit = cellFromPoint(clientX, clientY, metrics);
     if (!hit) return;
     const state = surfaces.get(cellKey(hit));
-    if (!state?.maskAlpha) return;
+    if (!state?.maskAlpha || state.locked) return;
     const left = metrics.left + hit.c * metrics.stepX;
     const top = metrics.top + hit.r * metrics.stepY;
     const x = ((clientX - left) / metrics.stepX) * SIZE;

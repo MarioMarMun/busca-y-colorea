@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { PAINT_RATIO, cellKey, claimCoveredOccurrences, isCovered } from "../src/progress.js";
+import { MARKERS } from "../src/palette.js";
+import {
+  PAINT_RATIO,
+  cellKey,
+  cheerMessage,
+  claimCoveredOccurrences,
+  dominantColor,
+  isCovered,
+  isReady,
+  lineThrough,
+  lockCells,
+  nearestMarker,
+} from "../src/progress.js";
 
 function occurrence(cells) {
   return { found: false, cells };
@@ -82,5 +94,82 @@ describe("pintura", () => {
     assert.equal(horizontal.found, true);
     assert.equal(vertical.found, true);
     assert.equal(isCovered(coverage.get("0,3")), false);
+  });
+
+  it("al completar, la letra compartida queda bloqueada y ya cuenta para la otra", () => {
+    const horizontal = occurrence([
+      { r: 0, c: 0 },
+      { r: 0, c: 1 },
+      { r: 0, c: 2 },
+      { r: 0, c: 3 },
+    ]);
+    const vertical = occurrence([
+      { r: 0, c: 3 },
+      { r: 1, c: 3 },
+      { r: 2, c: 3 },
+      { r: 3, c: 3 },
+    ]);
+    const coverage = new Map();
+    for (const cell of horizontal.cells) coverage.set(cellKey(cell), 0.8);
+    const locked = new Set();
+    const first = claimCoveredOccurrences([horizontal, vertical], coverage, { locked });
+    assert.deepEqual(first, [horizontal]);
+    lockCells(locked, horizontal.cells);
+
+    coverage.set("0,3", 0);
+    assert.equal(isReady({ r: 0, c: 3 }, coverage, locked), true);
+    assert.equal(isReady({ r: 1, c: 3 }, coverage, locked), false);
+    assert.deepEqual(claimCoveredOccurrences([horizontal, vertical], coverage, { locked }), []);
+
+    for (const cell of vertical.cells) {
+      if (!locked.has(cellKey(cell))) coverage.set(cellKey(cell), 0.7);
+    }
+    const second = claimCoveredOccurrences([horizontal, vertical], coverage, { locked });
+    assert.deepEqual(second, [vertical]);
+    assert.equal(horizontal.found, true);
+  });
+
+  it("la raya une la primera letra con la última, también en diagonal", () => {
+    assert.deepEqual(
+      lineThrough([
+        { r: 1, c: 1 },
+        { r: 1, c: 2 },
+        { r: 1, c: 3 },
+        { r: 1, c: 4 },
+      ]),
+      { x1: 1.5, y1: 1.5, x2: 4.5, y2: 1.5 },
+    );
+    assert.deepEqual(
+      lineThrough([
+        { r: 6, c: 7 },
+        { r: 5, c: 6 },
+        { r: 4, c: 5 },
+        { r: 3, c: 4 },
+      ]),
+      { x1: 7.5, y1: 6.5, x2: 4.5, y2: 3.5 },
+    );
+  });
+
+  it("el color de la raya es el que más tinta tiene", () => {
+    assert.equal(
+      dominantColor(
+        new Map([
+          ["#e07a5f", 12],
+          ["#6aa4b0", 40],
+        ]),
+      ),
+      "#6aa4b0",
+    );
+    assert.equal(dominantColor(new Map()), null);
+    assert.equal(nearestMarker(224, 122, 95, MARKERS), "#e07a5f");
+    assert.equal(nearestMarker(230, 140, 110, MARKERS), "#e07a5f");
+  });
+
+  it("los ánimos cambian y no repiten el anterior", () => {
+    const first = cheerMessage(1, null, () => 0);
+    const second = cheerMessage(1, first, () => 0);
+    assert.notEqual(first, second);
+    assert.equal(cheerMessage(2, first, () => 0), "¡Dos de golpe!");
+    assert.equal(cheerMessage(3, first, () => 0), "¡3 de golpe!");
   });
 });
