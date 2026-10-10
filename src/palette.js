@@ -64,6 +64,34 @@ export const PALETTES = [
       marker("sandia", "Sandía", "#d46a6a"),
     ],
   },
+  {
+    id: "neon",
+    name: "Neón",
+    colors: [
+      marker("neon-rosa", "Rosa", "#ff4f93"),
+      marker("neon-cielo", "Cielo", "#3ce0ff"),
+      marker("neon-lima", "Lima", "#c6f542"),
+      marker("neon-violeta", "Violeta", "#b388ff"),
+      marker("neon-sol", "Sol", "#ffe14a"),
+      marker("neon-naranja", "Naranja", "#ff7a3c"),
+      marker("neon-azul", "Azul", "#4d7cff"),
+      marker("neon-menta", "Menta", "#5dffc0"),
+    ],
+  },
+  {
+    id: "purpurina",
+    name: "Purpurina",
+    colors: [
+      marker("pur-oro", "Oro", "#e7c56a"),
+      marker("pur-rosa", "Rosa", "#f0b7cf"),
+      marker("pur-lila", "Lila", "#d7c4f2"),
+      marker("pur-plata", "Plata", "#d5dde6"),
+      marker("pur-melocoton", "Melocotón", "#f3c7a8"),
+      marker("pur-agua", "Agua", "#bfe7ea"),
+      marker("pur-perla", "Perla", "#f7efe4"),
+      marker("pur-uva", "Uva", "#c9a6d8"),
+    ],
+  },
 ];
 
 export const PALETTE_IDS = PALETTES.map((palette) => palette.id);

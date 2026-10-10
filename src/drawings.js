@@ -1,3 +1,5 @@
+import { EXTRA_DRAWINGS } from "./extra-drawings.js";
+
 /**
  * Dibujos para colorear. La clave es la palabra, en mayúsculas y sin acento.
  *
@@ -189,6 +191,8 @@ export const DRAWINGS = {
   },
 };
 
+Object.assign(DRAWINGS, EXTRA_DRAWINGS);
+
 export function drawingFor(word) {
   const key = String(word || "").normalize("NFC").toLocaleUpperCase("es-ES");
   return DRAWINGS[key] ?? null;
@@ -196,6 +200,25 @@ export function drawingFor(word) {
 
 export function drawingWords() {
   return Object.keys(DRAWINGS);
+}
+
+/** Vista pequeña de línea, el cuerpo detrás y los detalles delante. */
+export function drawingMarkup(drawing) {
+  if (!drawing) return "";
+  const regions = [...drawing.regions]
+    .reverse()
+    .map(
+      (region) =>
+        `<path d="${region.d}" fill="#fffdf8" stroke="#2c241c" stroke-width="2.4" stroke-linejoin="round"/>`,
+    )
+    .join("");
+  const lines = (drawing.lines || [])
+    .map(
+      (d) =>
+        `<path d="${d}" fill="none" stroke="#2c241c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`,
+    )
+    .join("");
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${regions}${lines}</svg>`;
 }
 
 /**

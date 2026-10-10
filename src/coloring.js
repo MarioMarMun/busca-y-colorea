@@ -65,7 +65,7 @@ export function createColoring(canvas, drawing) {
     };
   }
 
-  function dab(clientX, clientY, radius, color, erasing) {
+  function dab(clientX, clientY, radius, color, erasing, brush) {
     const local = localFromClient(clientX, clientY);
     if (!local) return false;
     const region = hitRegion(local.x, local.y);
@@ -74,7 +74,7 @@ export function createColoring(canvas, drawing) {
     const px = (local.x / 100) * RES;
     const py = (local.y / 100) * RES;
     const pr = Math.max(1.5, (radius / 100) * RES);
-    stampMarker(ctx, px, py, pr, color || INK, Boolean(erasing));
+    stampMarker(ctx, px, py, pr, color || INK, Boolean(erasing), brush || "rotulador");
     return true;
   }
 

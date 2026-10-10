@@ -3,6 +3,7 @@
  * Se guardan en el navegador. Si no se puede, se usan los valores de siempre.
  */
 
+import { BRUSH_IDS } from "./brush.js";
 import { PALETTE_IDS } from "./palette.js";
 
 export const SETTINGS_KEY = "busca-ajustes";
@@ -13,6 +14,8 @@ export const defaultSettings = {
   vibrate: true,
   volume: 0.6,
   palette: "pastel",
+  drawMode: "dentro",
+  brush: "rotulador",
 };
 
 export function normalizeSettings(raw) {
@@ -25,6 +28,8 @@ export function normalizeSettings(raw) {
     settings.volume = Math.min(1, Math.max(0, raw.volume));
   }
   if (PALETTE_IDS.includes(raw.palette)) settings.palette = raw.palette;
+  if (raw.drawMode === "final" || raw.drawMode === "dentro") settings.drawMode = raw.drawMode;
+  if (BRUSH_IDS.includes(raw.brush)) settings.brush = raw.brush;
   return settings;
 }
 

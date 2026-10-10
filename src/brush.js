@@ -57,8 +57,32 @@ export function smoothPoint(previous, point, follow = 0.62) {
   };
 }
 
-export function stampMarker(ctx, x, y, radius, color, erasing) {
+export const BRUSHES = [
+  { id: "rotulador", name: "Rotulador" },
+  { id: "acuarela", name: "Acuarela" },
+  { id: "purpurina", name: "Purpurina" },
+  { id: "neon", name: "Neón" },
+];
+
+export const BRUSH_IDS = BRUSHES.map((brush) => brush.id);
+
+function lighten(hex) {
+  const value = String(hex || "#000").replace("#", "");
+  const mix = (channel) => Math.round(channel + (255 - channel) * 0.55);
+  const r = mix(Number.parseInt(value.slice(0, 2), 16));
+  const g = mix(Number.parseInt(value.slice(2, 4), 16));
+  const b = mix(Number.parseInt(value.slice(4, 6), 16));
+  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function brushStyle(brush) {
+  if (brush === "acuarela" || brush === "neon" || brush === "purpurina") return brush;
+  return "rotulador";
+}
+
+export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulador") {
   if (!ctx || !(radius > 0)) return;
+  const style = brushStyle(brush);
   ctx.save();
   if (erasing) {
     ctx.globalCompositeOperation = "destination-out";
@@ -74,26 +98,70 @@ export function stampMarker(ctx, x, y, radius, color, erasing) {
     return;
   }
 
+  if (style === "neon") {
+    const glow = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius);
+    glow.addColorStop(0, withAlpha(lighten(color), 0.35));
+    glow.addColorStop(1, withAlpha(color, 0));
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const stops =
+    style === "acuarela"
+      ? [
+          [0.02, 0.55],
+          [0.5, 0.24],
+          [0.84, 0.08],
+          [1, 0],
+        ]
+      : style === "neon"
+        ? [
+            [0.02, 0.86],
+            [0.4, 0.42],
+            [0.76, 0.16],
+            [1, 0],
+          ]
+        : [
+            [0.04, 0.7],
+            [0.42, 0.4],
+            [0.78, 0.14],
+            [1, 0],
+          ];
   const gradient = ctx.createRadialGradient(x, y, radius * 0.04, x, y, radius);
-  gradient.addColorStop(0, withAlpha(color, 0.7));
-  gradient.addColorStop(0.42, withAlpha(color, 0.4));
-  gradient.addColorStop(0.78, withAlpha(color, 0.14));
-  gradient.addColorStop(1, withAlpha(color, 0));
+  for (const [offset, alpha] of stops) gradient.addColorStop(offset, withAlpha(color, alpha));
   ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate((((Math.floor(x) * 13 + Math.floor(y) * 7) % 360) * Math.PI) / 180);
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.globalAlpha = 0.22;
-  ctx.drawImage(fiberTip(), -radius, -radius, radius * 2, radius * 2);
-  ctx.restore();
+  if (style !== "acuarela") {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((((Math.floor(x) * 13 + Math.floor(y) * 7) % 360) * Math.PI) / 180);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.globalAlpha = style === "neon" ? 0.12 : 0.22;
+    ctx.drawImage(fiberTip(), -radius, -radius, radius * 2, radius * 2);
+    ctx.restore();
+  }
+
+  if (style === "purpurina") {
+    ctx.globalCompositeOperation = "source-over";
+    for (let index = 0; index < 5; index += 1) {
+      const spin = ((Math.floor(x) * 17 + Math.floor(y) * 13 + index * 29) % 100) / 100;
+      const angle = spin * Math.PI * 2;
+      const dist = spin * radius * 0.62;
+      ctx.fillStyle = withAlpha("#fffdf8", 0.9);
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(angle) * dist, y + Math.sin(angle) * dist, Math.max(0.7, radius * 0.07), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.restore();
 }

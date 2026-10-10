@@ -1,32 +1,56 @@
 # Busca y colorea
 
-Un cuaderno para pintar letras en el móvil. Eliges una palabra sencilla (GATO, PERRO, LEON, CASA…) y un tamaño de cuadrícula. Esa palabra está escondida varias veces, y el resto de casillas solo usa sus letras. No se tacha: se pinta por dentro, como un libro de colorear.
+Un cuaderno para pintar letras en el móvil. Al abrir sale la estantería: cuatro libros (Animales, Mar, Otoño y Navidad), el reto del día y la galería. Cada nivel es una palabra, su dibujo y una cuadrícula que va creciendo. La palabra está escondida varias veces y el resto de casillas solo usa sus letras. No se tacha: se pinta por dentro, como un libro de colorear.
 
-Se juega en el navegador. En el iPhone, con Safari, se puede añadir a la pantalla de inicio y se abre a pantalla completa. En una tablet la cuadrícula crece y ocupa la pantalla.
+Se juega en el navegador. En el iPhone, con Safari, se puede añadir a la pantalla de inicio y se abre a pantalla completa. En una tablet la cuadrícula crece y ocupa la pantalla. Todo el progreso se queda en el teléfono: no hay cuenta.
 
 ![CANGREJO en modo dibujo dentro, con el cangrejo a medio pintar](docs/captura-movil.png)
 
 ## Cómo jugar
 
-1. Elige el modo: **Dibujo dentro** o **Dibujo al final**.
-2. Elige el tamaño: **8×8**, **8×10**, **10×10**, **10×12** o **12×12**. El primer número son columnas y el segundo, filas.
-3. Elige la palabra en la lista. Van sin acento y en mayúsculas: LEON, no LEÓN.
-4. Elige una paleta (Pastel, Tropical, Otoño o Clásica) y un color, o la goma, el último botón.
-5. Pinta con el dedo **dentro** de las letras. El trazo es de rotulador: borde suave, un poco de textura, y si repasas se nota más. No se sale de la letra ni de la zona del dibujo.
-6. Cuando una letra está pintada al 60 %, cuenta. Si todavía no cierra una palabra, se ve un puntito muy pequeño.
-7. Si pintas todas las letras de una aparición, el contador sube (`LEON 3/12` en la cuadrícula grande). Una raya del color que más usaste cruza por el centro de las letras, de la primera a la última, también en diagonal. Arriba sale un mensaje grande, con chispas, y suena un tintineo. Si el teléfono lo permite, vibra un poco más fuerte.
-8. **Pista** hace brillar unos segundos la primera letra de una palabra que aún no has encontrado.
-9. Pintar otras letras no resta ni suma: pintar es libre.
-10. Al completarlas todas, el mensaje de arriba es el de victoria.
-11. **Nueva** arma otro tablero de la misma palabra, el mismo tamaño y el mismo modo. El número de abajo («Tablero 42») es la semilla. También puedes abrir `?semilla=42&palabra=CANGREJO&tamano=10&modo=dentro`.
+1. En la estantería, abre un libro y el primer nivel. El siguiente se abre al terminar el anterior. **Juego libre** sigue dejando elegir palabra y tamaño.
+2. El dibujo, en los niveles, empieza **dentro** de la cuadrícula. En el engranaje se puede pasar a **Al final**.
+3. Elige el tamaño, si estás en juego libre: **8×8**, **8×10**, **10×10**, **10×12** o **12×12**. El primer número son columnas y el segundo, filas.
+4. Elige la palabra en la lista, si estás en juego libre. Van sin acento y en mayúsculas: LEON, no LEÓN. Otoño usa BELLOTA, sin eñe.
+5. Elige una paleta y un color, o la goma, el último botón. Pastel, Tropical, Otoño y Clásica están desde el principio. Neón y Purpurina se abren pintando.
+6. Pinta con el dedo **dentro** de las letras. El trazo es de rotulador: borde suave, un poco de textura, y si repasas se nota más. No se sale de la letra ni de la zona del dibujo.
+7. Cuando una letra está pintada al 60 %, cuenta. Si todavía no cierra una palabra, se ve un puntito muy pequeño.
+8. Si pintas todas las letras de una aparición, el contador sube (`LEON 3/12` en la cuadrícula grande). Una raya del color que más usaste cruza por el centro de las letras, de la primera a la última, también en diagonal. Arriba sale un mensaje grande, con chispas, y suena un tintineo. Si el teléfono lo permite, vibra un poco más fuerte.
+9. **Pista** hace brillar unos segundos la primera letra de una palabra que aún no has encontrado.
+10. Pintar otras letras no resta ni suma: pintar es libre.
+11. Al completarlas todas, el mensaje de arriba es el de victoria. La página pasa al álbum.
+12. **Nueva**, en el juego libre, arma otro tablero de la misma palabra, el mismo tamaño y el mismo modo. En un nivel, **Otra vez** repite ese tablero. El número de abajo («Tablero 42») es la semilla. También puedes abrir `?semilla=42&palabra=CANGREJO&tamano=10&modo=dentro`, y caes en el juego libre.
 
 Cuántas veces aparece la palabra depende del tamaño: 6 en 8×8, 8 en 8×10, 10 en 10×10, 10 en 10×12 y 12 en 12×12. Siempre son exactamente esas, ni una más.
 
 En el móvil vertical, lo que Mario llamó 10×8 se juega como **8 columnas y 10 filas** (y 12×10 como 10 columnas y 12 filas). Así la cuadrícula es más alta que ancha, igual que el teléfono, y las letras no se quedan minúsculas. En 12×12, dentro de un iPhone de 390 px, cada casilla ocupa casi todo el ancho: es el tamaño más justo, pero se puede pintar porque el color no se sale de la letra.
 
+## Libros, reto y álbum
+
+Cada libro tiene entre 5 y 8 niveles. La cuadrícula pasa de 8×8 a 12×12. Al terminar un libro, sale de la lista y se queda en la estantería, con una portada hecha de lo que pintaste.
+
+- **Animales:** GATO, RANA, PATO, LEON, CONEJO, PERRO, ZORRO, CABALLO.
+- **Mar:** PEZ, CONCHA, PULPO, CANGREJO, FOCA, BALLENA.
+- **Otoño:** HOJA, SETA, BELLOTA, ARDILLA, MANZANA, CALABAZA.
+- **Navidad:** VELA, CAMPANA, REGALO, ESTRELLA, COPO, ARBOL.
+
+**Reto diario** usa la fecha de Europa/Madrid, así todo el mundo tiene el mismo tablero ese día. Una llama marca la racha de días seguidos, y un calendario pequeño enseña los días hechos. Si hoy todavía no está, la racha de ayer sigue en pie hasta que acabe el día.
+
+**Galería** guarda una miniatura al terminar la partida: la cuadrícula y el dibujo tal como quedaron. Se abre en grande. **Compartir** usa la hoja de compartir del teléfono si existe; si no, **Descargar** guarda la imagen.
+
+Algunos rotuladores y paletas se abren sin anuncios:
+
+- 3 niveles: rotulador acuarela.
+- 6 niveles: paleta Neón.
+- Racha de 3 días: rotulador purpurina.
+- 1 libro terminado: paleta Purpurina.
+- 2 libros terminados: rotulador neón.
+
+Al desbloquear sale un aviso, y debajo qué falta para el siguiente. Lo cerrado se puede tocar: dice lo que falta. El rotulador de siempre, la acuarela, la purpurina y el neón siguen recortados dentro de la letra, y el 60 % cuenta igual.
+
 ## Los dos modos
 
-Arriba del tamaño hay dos botones, para comparar.
+El modo vive en el engranaje, para no ocupar la partida.
 
 - **Dibujo dentro.** Si la palabra tiene dibujo, un recuadro de la esquina de abajo a la derecha se queda sin letras y ahí está el dibujo (el cangrejo, el león, el gato…). Se pinta con los mismos rotuladores. Cada zona cerrada se colorea aparte: el color no salta de la pinza al cuerpo. Las palabras se colocan alrededor, las mismas de siempre (6, 8, 10, 10 o 12).
 - **Dibujo al final.** La cuadrícula va completa, como hasta ahora. Cuando pintas todas las apariciones, el dibujo sale grande, encima del tablero, y se colorea antes de pulsar **Nueva**. La paleta sigue abajo.
@@ -35,11 +59,11 @@ Arriba del tamaño hay dos botones, para comparar.
 
 En 8×8 el recuadro es de 3×3 casillas. En 8×10 también es de 3×3. En 10×10 y 10×12 es de 4×4. En 12×12 es de 5×5. En el teléfono se ve un poco justo, pero se puede pintar.
 
-Estos dibujos funcionan en los dos modos: **LEON**, **GATO**, **PEZ**, **CANGREJO**, **FLOR**, **SOL** y **CASA**. El resto de palabras se juega igual y el texto de abajo avisa de que todavía no tienen dibujo.
+Los libros traen su dibujo (el cangrejo, la bellota, el árbol…). También siguen **FLOR**, **SOL** y **CASA**, para el juego libre. El resto de palabras se juega igual y el texto de abajo avisa de que todavía no tienen dibujo.
 
 ## Sonido y tacto
 
-El engranaje, arriba a la derecha, abre los ajustes: música, sonidos, vibración y el volumen de la música. Se recuerdan en el teléfono.
+El engranaje abre los ajustes: música, sonidos, vibración, el volumen, el modo de dibujo y el tipo de rotulador. Se recuerdan en el teléfono, igual que los niveles, la racha y el álbum.
 
 - Al pintar se oye un rotulador suave. Cambia un poco con la velocidad y no es un clic repetido.
 - Una letra al 60 % hace un tono corto. Una palabra, dos notas. La partida, una escala pequeña.

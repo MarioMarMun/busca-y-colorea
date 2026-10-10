@@ -25,9 +25,9 @@ describe("pincel", () => {
 
 describe("paletas", () => {
   it("ofrece cuatro paletas armónicas y conserva el coral clásico", () => {
-    assert.equal(PALETTES.length, 4);
+    assert.ok(PALETTES.length >= 4);
     assert.deepEqual(
-      PALETTES.map((palette) => palette.name),
+      PALETTES.slice(0, 4).map((palette) => palette.name),
       ["Pastel", "Tropical", "Otoño", "Clásica"],
     );
     for (const palette of PALETTES) {
@@ -60,7 +60,11 @@ describe("ajustes", () => {
       vibrate: false,
       volume: 1,
       palette: "otono",
+      drawMode: "dentro",
+      brush: "rotulador",
     });
+    assert.equal(normalizeSettings({ drawMode: "final", brush: "inventado" }).drawMode, "final");
+    assert.equal(normalizeSettings({ drawMode: "final", brush: "inventado" }).brush, "rotulador");
     assert.equal(normalizeSettings({ volume: -3, palette: "inventada" }).volume, 0);
     assert.equal(normalizeSettings({ volume: -3, palette: "inventada" }).palette, "pastel");
     storage.getItem = () => "{";
