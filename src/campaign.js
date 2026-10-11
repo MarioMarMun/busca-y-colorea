@@ -6,7 +6,7 @@
 export const CAMPAIGN_KEY = "busca-camino";
 
 export function emptyProgress() {
-  return { completed: [], daily: [], seen: [] };
+  return { completed: [], daily: [], seen: [], tutorial: false, tutorialDone: false, solved: false };
 }
 
 export function normalizeProgress(raw) {
@@ -21,6 +21,9 @@ export function normalizeProgress(raw) {
   if (Array.isArray(raw.seen)) {
     progress.seen = [...new Set(raw.seen.filter((id) => typeof id === "string"))];
   }
+  progress.tutorial = raw.tutorial === true;
+  progress.tutorialDone = raw.tutorialDone === true;
+  progress.solved = raw.solved === true;
   return progress;
 }
 
@@ -59,6 +62,26 @@ export function withDaily(progress, dateKey) {
     next.daily.push(dateKey);
     next.daily.sort();
   }
+  return next;
+}
+
+export function withTutorialDone(progress) {
+  const next = normalizeProgress(progress);
+  next.tutorial = true;
+  next.tutorialDone = true;
+  next.solved = true;
+  return next;
+}
+
+export function withSolved(progress) {
+  const next = normalizeProgress(progress);
+  next.solved = true;
+  return next;
+}
+
+export function withTutorial(progress, seen = true) {
+  const next = normalizeProgress(progress);
+  next.tutorial = Boolean(seen);
   return next;
 }
 

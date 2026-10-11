@@ -194,9 +194,11 @@ export function createColoring(canvas, drawing) {
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
+    const cssW = canvas.clientWidth || rect.width;
+    const cssH = canvas.clientHeight || rect.height;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.max(1, Math.round(rect.width * dpr));
-    const height = Math.max(1, Math.round(rect.height * dpr));
+    const width = Math.max(1, Math.round(cssW * dpr));
+    const height = Math.max(1, Math.round(cssH * dpr));
     if (width < 2 || height < 2) return;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;

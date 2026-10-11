@@ -1,5 +1,9 @@
 import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampMarker } from "./brush.js";
+import { mountMascot, setMascotPose } from "./mascot.js";
+import { haptic } from "./native/haptics.js";
+import { applyDocumentPrefs, prefersReducedMotion } from "./theme.js";
+import { coachCopy, poseForStep } from "./tutorial.js";
 import { createColoring } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { drawingFor, holeForGrid } from "./drawings.js";
@@ -197,7 +201,7 @@ export function createGame(root, options) {
       <div id="dots" class="dots"></div>
     </header>
     <div class="stage" id="stage">
-      <div class="board" id="board">
+        <div class="board" id="board" aria-label="Cuadrícula para pintar las letras">
         <div class="head-row">
           <span class="gutter"></span>
           <div class="colheads" id="colheads"></div>
@@ -207,31 +211,44 @@ export function createGame(root, options) {
           <div class="cells" id="cells"></div>
         </div>
       </div>
-      <div id="finale" class="finale" hidden>
+    </div>
+    <div id="finale" class="finale" hidden>
+      <div class="finale-copy">
+        <div id="finale-mascot"></div>
         <p id="finale-caption" class="finale-caption"></p>
-        <div class="finale-frame" id="finale-frame">
-          <canvas id="finale-canvas" aria-label="Dibujo para colorear"></canvas>
-        </div>
-        <button type="button" id="finale-done" class="stamp slim">Al álbum</button>
       </div>
+      <div class="finale-frame" id="finale-frame">
+        <canvas id="finale-canvas" aria-label="Dibujo para colorear"></canvas>
+      </div>
+      <button type="button" id="finale-done" class="stamp finale-go">Colorear el dibujo</button>
     </div>
     <footer class="bottom">
-      <div id="sizes" class="sizes" role="radiogroup" aria-label="Tamaño de la cuadrícula"></div>
-      <div class="controls">
+      <div id="palette-slot">
+        <div id="palette" class="palette" role="radiogroup" aria-label="Rotuladores"></div>
+      </div>
+      <div class="play-tools">
+        <button type="button" id="palette-toggle" class="stamp slim" aria-haspopup="listbox" aria-expanded="false">Paleta</button>
+        <div id="palettes" class="palette-picks" role="listbox" aria-label="Paleta" hidden></div>
+        <button type="button" id="hint-btn" class="stamp slim">Pista</button>
+        <button type="button" id="new-grid" class="stamp slim" aria-expanded="false">Nueva</button>
+      </div>
+      <div class="coach" id="coach">
+        <div id="mascot-slot"></div>
+        <p id="hint" class="hint" aria-live="polite">Pinta el hueco. Al completar una palabra, se marca.</p>
+      </div>
+      <div id="setup" class="setup" hidden>
+        <p class="setting-label" id="setup-title">Nueva partida</p>
         <label class="word-pick">
           <span class="visually-hidden">Palabra</span>
           <select id="word-select" aria-label="Palabra"></select>
         </label>
-        <button type="button" id="hint-btn" class="stamp slim">Pista</button>
-        <button type="button" id="new-grid" class="stamp slim" aria-label="Nueva cuadrícula">Nueva</button>
+        <div id="sizes" class="sizes" role="radiogroup" aria-label="Tamaño de la cuadrícula"></div>
+        <p class="seed-line">Tablero <span id="seed"></span></p>
+        <button type="button" id="setup-close" class="stamp">Empezar</button>
       </div>
-      <div id="palettes" class="palette-picks" role="radiogroup" aria-label="Paleta"></div>
-      <div id="palette" class="palette" role="radiogroup" aria-label="Rotuladores"></div>
-      <p id="hint" class="hint">Pinta el hueco. Al completar una palabra, se marca.</p>
-      <p class="seed-line">Tablero <span id="seed"></span></p>
     </footer>
     <canvas id="fx" class="fx" aria-hidden="true"></canvas>
-    <p id="cheer" class="cheer" hidden></p>
+    <p id="cheer" class="cheer" hidden aria-live="assertive"></p>
     <div id="settings" class="settings" hidden>
       <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <p class="eyebrow">Cuaderno</p>
@@ -281,11 +298,17 @@ export function createGame(root, options) {
     finaleFrame: root.querySelector("#finale-frame"),
     finaleCanvas: root.querySelector("#finale-canvas"),
     finaleDone: root.querySelector("#finale-done"),
+    finaleMascot: root.querySelector("#finale-mascot"),
     wordSelect: root.querySelector("#word-select"),
     hintBtn: root.querySelector("#hint-btn"),
     palette: root.querySelector("#palette"),
+    paletteSlot: root.querySelector("#palette-slot"),
+    paletteToggle: root.querySelector("#palette-toggle"),
     hint: root.querySelector("#hint"),
+    mascotSlot: root.querySelector("#mascot-slot"),
     seed: root.querySelector("#seed"),
+    setup: root.querySelector("#setup"),
+    setupClose: root.querySelector("#setup-close"),
     fx: root.querySelector("#fx"),
     cheer: root.querySelector("#cheer"),
     win: root.querySelector("#win"),
@@ -321,10 +344,21 @@ export function createGame(root, options) {
     if (words.includes(session.word)) currentWord = session.word;
     if (grids.some((grid) => grid.id === session.gridId)) currentGrid = gridById(session.gridId);
   }
+  if (session?.kind === "tutorial") {
+    currentWord = session.word;
+    currentGrid = {
+      id: "tutorial",
+      label: `${session.cols}×${session.rows}`,
+      cols: session.cols,
+      rows: session.rows,
+      count: session.count,
+    };
+  }
   let settings = loadSettings();
   if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "pastel" });
   if (!unlocks.brushes.includes(settings.brush)) settings = saveSettings({ ...settings, brush: "rotulador" });
   const audio = sharedAudio ?? createAudio(settings);
+  applyDocumentPrefs(settings);
   let mode = settings.drawMode === "final" ? "final" : "dentro";
   if (freePlay && (params.get("modo") === "final" || params.get("modo") === "dentro")) mode = params.get("modo");
   root.dataset.mode = mode;
@@ -350,12 +384,11 @@ export function createGame(root, options) {
     button.textContent = grid.label;
     button.dataset.size = grid.id;
     button.setAttribute("role", "radio");
-    button.setAttribute("aria-label", `${grid.cols} columnas por ${grid.rows} filas`);
+    button.setAttribute("aria-label", `${grid.label}, ${grid.cols} columnas por ${grid.rows} filas`);
     button.addEventListener("click", () => {
       if (currentGrid.id === grid.id) return;
       currentGrid = grid;
       markSizes();
-      start(puzzle?.seed ?? seedFromUrl(homeSeed));
     });
     els.sizes.append(button);
     sizeButtons.push(button);
@@ -371,12 +404,26 @@ export function createGame(root, options) {
 
   markSizes();
   if (guided) {
-    els.sizes.hidden = true;
-    els.wordSelect.closest(".word-pick").hidden = true;
+    els.setup.hidden = true;
     els.newGrid.textContent = "Otra vez";
+    els.newGrid.setAttribute("aria-label", "Otra vez");
+    if (session?.kind === "tutorial") els.newGrid.hidden = true;
   }
 
+  let finalePhase = "";
   let lastBuzz = 0;
+
+  function parkPalette() {
+    if (els.palette.parentElement !== els.paletteSlot) els.paletteSlot.append(els.palette);
+  }
+
+  function closeSetup() {
+    els.setup.hidden = true;
+    els.newGrid.setAttribute("aria-expanded", "false");
+  }
+  let coachStep = "start";
+  let coachTimer = 0;
+  mountMascot(els.mascotSlot, "wave", "Lila, el gatito del cuaderno");
   const paletteButtons = [];
 
   function activeMarkers() {
@@ -403,6 +450,16 @@ export function createGame(root, options) {
     const markers = activeMarkers();
     els.palette.replaceChildren();
     swatches = [];
+    const eraser = document.createElement("button");
+    eraser.type = "button";
+    eraser.className = "swatch eraser";
+    eraser.setAttribute("role", "radio");
+    eraser.setAttribute("aria-label", "Goma de borrar");
+    eraser.dataset.tool = "goma";
+    eraser.innerHTML = '<span class="eraser-tip" aria-hidden="true"></span>';
+    eraser.addEventListener("click", () => selectTool({ type: "erase", id: "goma" }));
+    els.palette.append(eraser);
+    swatches.push(eraser);
     for (const marker of markers) {
       const button = document.createElement("button");
       button.type = "button";
@@ -415,16 +472,6 @@ export function createGame(root, options) {
       els.palette.append(button);
       swatches.push(button);
     }
-    const eraser = document.createElement("button");
-    eraser.type = "button";
-    eraser.className = "swatch eraser";
-    eraser.setAttribute("role", "radio");
-    eraser.setAttribute("aria-label", "Goma de borrar");
-    eraser.dataset.tool = "goma";
-    eraser.innerHTML = '<span class="eraser-tip" aria-hidden="true"></span>';
-    eraser.addEventListener("click", () => selectTool({ type: "erase", id: "goma" }));
-    els.palette.append(eraser);
-    swatches.push(eraser);
     if (tool.type === "erase") {
       selectTool(tool);
       return;
@@ -438,6 +485,11 @@ export function createGame(root, options) {
       const on = button.dataset.palette === settings.palette;
       button.setAttribute("aria-checked", on ? "true" : "false");
       button.classList.toggle("is-selected", on);
+    }
+    const current = paletteById(settings.palette);
+    if (current && els.paletteToggle) {
+      els.paletteToggle.textContent = current.name;
+      els.paletteToggle.setAttribute("aria-label", `Paleta ${current.name}`);
     }
   }
 
@@ -465,6 +517,8 @@ export function createGame(root, options) {
         if (settings.palette === palette.id) return;
         applySettings({ palette: palette.id });
         renderSwatches();
+        els.palettes.hidden = true;
+        els.paletteToggle.setAttribute("aria-expanded", "false");
       });
       els.palettes.append(button);
       paletteButtons.push(button);
@@ -497,6 +551,7 @@ export function createGame(root, options) {
       root.dataset.mode = mode;
     }
     audio.apply(settings);
+    applyDocumentPrefs(settings);
     syncSettings();
     if (partial.drawMode && mode !== previousMode && puzzle) start(puzzle.seed);
   }
@@ -578,26 +633,74 @@ export function createGame(root, options) {
   }
 
   function playingHint() {
+    if (session?.kind === "tutorial") return coachCopy(coachStep === "hint" ? "start" : coachStep, "tutorial");
     const drawing = drawingFor(currentWord);
     if (!drawing) return "Esta palabra todavía no tiene dibujo. Pinta las letras.";
     if (mode === "dentro") return "El dibujo está en la esquina. Pinta las letras y también el dibujo.";
     return "Cuando las pintes todas, aparece el dibujo para colorearlo.";
   }
 
+  function speak(step) {
+    const kind = session?.kind || "free";
+    const tutorial = kind === "tutorial";
+    const line = coachCopy(step, kind);
+    if (line) els.hint.textContent = line;
+    setMascotPose(els.mascotSlot, poseForStep(step));
+    if (tutorial && step !== "hint") coachStep = step;
+    if (tutorial) {
+      root.dataset.coach = "on";
+      if (step !== "hint") return;
+      window.clearTimeout(coachTimer);
+      coachTimer = window.setTimeout(() => {
+        setMascotPose(els.mascotSlot, poseForStep(coachStep));
+        els.hint.textContent = playingHint();
+      }, 2200);
+      return;
+    }
+    if (step === "start") {
+      root.dataset.coach = "off";
+      return;
+    }
+    root.dataset.coach = "on";
+    window.clearTimeout(coachTimer);
+    coachTimer = window.setTimeout(() => {
+      root.dataset.coach = "off";
+    }, 2400);
+  }
+
   function fitFinale() {
-    const frame = els.finaleFrame.getBoundingClientRect();
+    const availW = els.finaleFrame.clientWidth;
+    const availH = els.finaleFrame.clientHeight;
+    if (availW < 8 || availH < 8) return;
     const drawing = drawingFor(word);
     const aspect = drawing?.width && drawing?.height ? drawing.width / drawing.height : 1;
-    let width = Math.floor(frame.width);
+    let width = Math.floor(availW);
     let height = Math.floor(width / aspect);
-    if (height > frame.height) {
-      height = Math.floor(frame.height);
+    if (height > availH) {
+      height = Math.floor(availH);
       width = Math.floor(height * aspect);
     }
     if (width < 8 || height < 8) return;
     els.finaleCanvas.style.width = `${width}px`;
     els.finaleCanvas.style.height = `${height}px`;
     finaleColoring?.resize();
+  }
+
+  function settleFinale() {
+    fitFinale();
+    requestAnimationFrame(() => {
+      fitFinale();
+      requestAnimationFrame(() => fitFinale());
+    });
+  }
+
+  function placeSouvenir() {
+    const rect = els.board.getBoundingClientRect();
+    const height = els.board.offsetHeight || rect.height || 1;
+    const scale = Math.min(0.42, 124 / height);
+    const shift = Math.max(0, rect.top - 14);
+    root.style.setProperty("--shrink", scale.toFixed(3));
+    root.style.setProperty("--board-shift", `${Math.round(shift)}px`);
   }
 
   function renderDots() {
@@ -627,13 +730,7 @@ export function createGame(root, options) {
 
   function buzz(pattern) {
     if (!settings.vibrate) return;
-    const vibrate = navigator.vibrate?.bind(navigator);
-    if (typeof vibrate !== "function") return;
-    try {
-      vibrate(pattern);
-    } catch {
-      /* En el iPhone no vibra, y algunos navegadores lo rechazan. */
-    }
+    haptic(pattern);
   }
 
   function buzzSpaced(pattern, gap) {
@@ -671,6 +768,7 @@ export function createGame(root, options) {
   }
 
   function burst(clientX, clientY, colors, count, power) {
+    if (prefersReducedMotion()) return;
     const canvas = els.fx;
     const rect = canvas.getBoundingClientRect();
     const dpr = ensureFx();
@@ -859,6 +957,7 @@ export function createGame(root, options) {
     const message = victory ? "¡Las pintaste todas!" : cheerMessage(fresh.length, lastCheer);
     if (!victory) lastCheer = message;
     showCheer(message, color, victory);
+    speak(victory ? "done" : "word");
     if (victory) audio.playWin();
     else audio.playWord();
     const origin = wordPoint(fresh[0].cells);
@@ -866,6 +965,7 @@ export function createGame(root, options) {
     const x = origin?.x ?? box.left + box.width / 2;
     const y = origin?.y ?? box.top + box.height / 2;
     if (victory) {
+      awaken();
       const palette = foundColors.length ? foundColors : colors;
       burst(x, y, palette, 88, 460);
       burst(x - 70, y + 30, palette, 36, 320);
@@ -900,6 +1000,7 @@ export function createGame(root, options) {
     if (newlyReady) {
       audio.playLetter();
       buzzSpaced(8, 140);
+      if (session?.kind === "tutorial") speak("letter");
     }
   }
 
@@ -1017,7 +1118,12 @@ export function createGame(root, options) {
     window.clearTimeout(hintTimer);
     els.win.hidden = true;
     els.finale.hidden = true;
-    els.finale.classList.remove("is-in");
+    els.finale.classList.remove("is-in", "is-coloring");
+    finalePhase = "";
+    delete root.dataset.phase;
+    root.style.removeProperty("--shrink");
+    root.style.removeProperty("--board-shift");
+    parkPalette();
     els.cheer.hidden = true;
     els.cheer.classList.remove("show", "victory");
     stroke = null;
@@ -1041,8 +1147,7 @@ export function createGame(root, options) {
         seed,
         hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols) : null,
       });
-    } catch (error) {
-      console.error(error);
+    } catch {
       showError();
       return;
     }
@@ -1059,6 +1164,17 @@ export function createGame(root, options) {
     updateStatus();
     rememberSeed(puzzle.seed);
     await prepareSurfaces();
+    if (session?.kind === "tutorial") glowTutorial();
+  }
+
+  function glowTutorial() {
+    coachStep = "start";
+    speak("start");
+    const occurrence = puzzle?.occurrences?.[0];
+    if (!occurrence) return;
+    const letters = occurrence.cells.map((cell) => puzzle.grid[cell.r][cell.c]);
+    const cell = firstLetterCell(occurrence.cells, letters, puzzle.word);
+    cellElement(cell.r, cell.c)?.classList.add("pista");
   }
 
   function gridMetrics() {
@@ -1086,11 +1202,31 @@ export function createGame(root, options) {
     };
   }
 
+  function markWet(node) {
+    if (!node) return;
+    node.classList.remove("is-wet");
+    void node.offsetWidth;
+    node.classList.add("is-wet");
+  }
+
+  function awaken() {
+    els.cells.querySelector("canvas.scene")?.classList.add("is-alive");
+    els.finaleFrame?.classList.add("is-alive");
+    if (!els.board.querySelector(".shine")) {
+      const shine = document.createElement("div");
+      shine.className = "shine";
+      shine.setAttribute("aria-hidden", "true");
+      els.board.append(shine);
+    }
+    setMascotPose(els.mascotSlot, "celebrate");
+  }
+
   function paintDrawingAt(coloring, clientX, clientY, radiusScale = 1) {
     if (!coloring) return;
     const radius = (tool.type === "erase" ? 12 : 8.2) * radiusScale;
     const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase", settings.brush);
     if (!painted) return;
+    markWet(coloring === finaleColoring ? els.finaleCanvas : els.cells.querySelector("canvas.scene"));
     dirtyColoring.add(coloring);
     if (!coloringFrame) {
       coloringFrame = requestAnimationFrame(() => {
@@ -1116,6 +1252,7 @@ export function createGame(root, options) {
     const y = ((clientY - top) / metrics.stepY) * SIZE;
     const radius = (tool.type === "erase" ? ERASER_PX : BRUSH_PX) * radiusScale;
     stampMarker(state.bufferCtx, x, y, radius, tool.color, tool.type === "erase", settings.brush);
+    markWet(cellElement(hit.r, hit.c));
     dirty.add(state);
     pending.add(state);
     if (!renderFrame) {
@@ -1149,7 +1286,7 @@ export function createGame(root, options) {
       const target = smoothPoint(stroke.smooth, point, 0.62);
       stroke.smooth = target;
       if (!previous) {
-        apply(target.x, target.y, markerRadius(1, 0));
+        apply(target.x, target.y, markerRadius(1, 0, point.pressure, point.tiltX, point.tiltY));
         previous = { x: target.x, y: target.y, t: point.t || 0 };
         continue;
       }
@@ -1163,13 +1300,14 @@ export function createGame(root, options) {
         stroke.travel = 0;
         buzzSpaced(7, 170);
       }
+      const scale = markerRadius(1, stroke.speed || 0, point.pressure, point.tiltX, point.tiltY);
       const steps = Math.max(1, Math.ceil(distance / gap));
       for (let step = 1; step <= steps; step += 1) {
         const t = step / steps;
         apply(
           previous.x + (target.x - previous.x) * t,
           previous.y + (target.y - previous.y) * t,
-          markerRadius(1, stroke.speed),
+          scale,
         );
       }
       previous = { x: target.x, y: target.y, t: point.t || 0 };
@@ -1185,6 +1323,9 @@ export function createGame(root, options) {
       x: item.clientX,
       y: item.clientY,
       t: item.timeStamp || event.timeStamp || 0,
+      pressure: item.pressure,
+      tiltX: item.tiltX || 0,
+      tiltY: item.tiltY || 0,
     }));
   }
 
@@ -1286,7 +1427,7 @@ export function createGame(root, options) {
       title: session?.galleryTitle || word,
       image,
     });
-    if (result && session?.kind === "daily") {
+    if (result && typeof result.then !== "function" && session?.kind === "daily") {
       if (Array.isArray(result.dates)) session.dates = result.dates;
       if (typeof result.streak === "number") session.streak = result.streak;
       renderDaily();
@@ -1331,31 +1472,73 @@ export function createGame(root, options) {
   }
 
   function showFinale(drawing) {
+    root.dataset.coach = "off";
+    void root.offsetWidth;
+    fitBoard();
+    placeSouvenir();
+    finalePhase = "reveal";
+    root.dataset.phase = "reveal";
+    closeSetup();
+    els.palettes.hidden = true;
     els.finale.hidden = false;
-    els.finale.classList.remove("is-in");
+    els.finale.classList.remove("is-in", "is-coloring");
     void els.finale.offsetWidth;
     els.finale.classList.add("is-in");
-    els.finaleCaption.textContent = `¡Las pintaste todas! Colorea ${drawing.label}.`;
+    els.finaleCaption.textContent = "¡Mira, el dibujo cobra vida!";
+    els.finaleDone.textContent = "Colorear el dibujo";
     els.finaleCanvas.setAttribute("aria-label", `Dibujo de ${drawing.label}`);
+    mountMascot(els.finaleMascot, "celebrate", "Lila celebra");
     finaleColoring = createColoring(els.finaleCanvas, drawing);
-    fitFinale();
+    settleFinale();
+    awaken();
+    window.clearTimeout(coachTimer);
+    const palette = foundColors.length ? foundColors : [inkFallback()];
+    const box = els.finaleFrame.getBoundingClientRect();
+    burst(box.left + box.width / 2, box.top + Math.min(box.height, 80) / 2, palette, 72, 440);
   }
 
-  function openWin() {
+  function enterColoring() {
+    finalePhase = "coloring";
+    root.dataset.phase = "coloring";
+    root.dataset.coach = "off";
+    els.finale.classList.add("is-coloring");
+    els.finaleDone.textContent = "Hecho";
+    els.finale.insertBefore(els.palette, els.finaleDone);
+    void els.finale.offsetWidth;
+    settleFinale();
+    els.finaleDone.focus();
+  }
+
+  async function openWin() {
     if (found !== total) return;
     const drawing = drawingFor(puzzle?.word);
-    if (mode === "final" && drawing && els.finale.hidden) {
+    const wantsFinale = (mode === "final" || session?.kind === "tutorial") && drawing && !finalePhase;
+    if (wantsFinale) {
       showFinale(drawing);
       return;
     }
-    reportSolved();
+    if (finalePhase === "reveal") {
+      enterColoring();
+      return;
+    }
+    const pending = reportSolved();
+    if (pending && typeof pending.then === "function") await pending;
+    finalePhase = "";
+    delete root.dataset.phase;
+    root.style.removeProperty("--shrink");
+    root.style.removeProperty("--board-shift");
+    parkPalette();
+    if (session?.kind === "tutorial") {
+      onExit?.();
+      return;
+    }
     labelWin();
     els.win.hidden = false;
     els.winNew.focus();
   }
 
   function onFinaleDown(event) {
-    if (els.finale.hidden || !finaleColoring) return;
+    if (finalePhase !== "coloring" || els.finale.hidden || !finaleColoring) return;
     if (event.button != null && event.button !== 0) return;
     const rect = els.finaleCanvas.getBoundingClientRect();
     if (
@@ -1409,23 +1592,34 @@ export function createGame(root, options) {
     const target = cellElement(cell.r, cell.c);
     if (!target) return;
     target.classList.add("pista");
-    els.hint.textContent = "Brilla la primera letra de una palabra.";
+    speak("hint");
     window.clearTimeout(hintTimer);
     hintTimer = window.setTimeout(() => {
       target.classList.remove("pista");
-      if (!els.win.hidden) return;
-      els.hint.textContent = playingHint();
     }, 2600);
   }
 
   els.hintBtn.addEventListener("click", showHint);
-  els.wordSelect.addEventListener("change", () => {
-    currentWord = wordByName(els.wordSelect.value);
-    start(puzzle?.seed ?? seedFromUrl(homeSeed));
+  els.paletteToggle.addEventListener("click", () => {
+    const open = els.palettes.hidden;
+    els.palettes.hidden = !open;
+    els.paletteToggle.setAttribute("aria-expanded", open ? "true" : "false");
   });
   els.newGrid.addEventListener("click", () => {
-    if (guided && Number.isFinite(session.seed)) start(session.seed);
-    else start(randomSeed());
+    if (guided) {
+      if (Number.isFinite(session.seed)) start(session.seed);
+      return;
+    }
+    const open = els.setup.hidden;
+    els.setup.hidden = !open;
+    els.newGrid.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) els.setupClose.focus();
+  });
+  els.setupClose.addEventListener("click", () => {
+    closeSetup();
+    const picked = els.wordSelect.value;
+    if (picked) currentWord = wordByName(picked);
+    start(randomSeed());
   });
   els.winNew.addEventListener("click", () => {
     if (session?.kind === "level" && session.hasNext) {
@@ -1467,6 +1661,7 @@ export function createGame(root, options) {
       window.clearTimeout(measureTimer);
       window.clearTimeout(cheerTimer);
       window.clearTimeout(hintTimer);
+      window.clearTimeout(coachTimer);
       if (renderFrame) cancelAnimationFrame(renderFrame);
       if (coloringFrame) cancelAnimationFrame(coloringFrame);
       if (fxFrame) cancelAnimationFrame(fxFrame);

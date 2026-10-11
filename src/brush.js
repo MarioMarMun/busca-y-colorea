@@ -40,11 +40,35 @@ function fiberTip() {
   return fibers;
 }
 
+/**
+ * La presión 0 o ausente se trata como 0,5: es lo que manda Pointer Events
+ * cuando el dispositivo no informa presión (un dedo o un ratón).
+ * Un Apple Pencil manda un valor entre 0 y 1.
+ */
+export function pointerPressure(pressure) {
+  if (typeof pressure !== "number" || !Number.isFinite(pressure) || pressure <= 0) return 0.5;
+  return clamp(pressure, 0.05, 1);
+}
+
+/** La tinta se suma: cada pasada tapa un poco más lo que aún está en blanco. */
+export function accumulateInk(current, stamp) {
+  const base = clamp(Number(current) || 0, 0, 1);
+  const add = clamp(Number(stamp) || 0, 0, 1);
+  return base + add * (1 - base);
+}
+
+/** Inclinar el lápiz ensancha la punta, como un rotulador de lado. */
+export function tiltWiden(tiltX = 0, tiltY = 0) {
+  const tilt = Math.min(90, Math.hypot(Number(tiltX) || 0, Number(tiltY) || 0));
+  return 1 + (tilt / 90) * 0.34;
+}
+
 /** `speedPxPerMs` es lo que avanza el dedo. Lento ensancha; rápido afina. */
-export function markerRadius(base, speedPxPerMs) {
+export function markerRadius(base, speedPxPerMs, pressure = 0.5, tiltX = 0, tiltY = 0) {
   const speed = Number.isFinite(speedPxPerMs) ? Math.max(0, speedPxPerMs) : 0;
   const scale = clamp(1.16 - speed * 0.42, 0.78, 1.16);
-  return base * scale;
+  const force = 0.72 + pointerPressure(pressure) * 0.56;
+  return base * scale * force * tiltWiden(tiltX, tiltY);
 }
 
 /** Acerca el trazo al dedo sin copiar cada temblor. */
@@ -66,13 +90,22 @@ export const BRUSHES = [
 
 export const BRUSH_IDS = BRUSHES.map((brush) => brush.id);
 
-function lighten(hex) {
-  const value = String(hex || "#000").replace("#", "");
-  const mix = (channel) => Math.round(channel + (255 - channel) * 0.55);
+function channelMix(hex, amount, toward) {
+  const value = String(hex || "#000000").replace("#", "");
+  const mix = (channel) => Math.round(channel + (toward - channel) * amount);
   const r = mix(Number.parseInt(value.slice(0, 2), 16));
   const g = mix(Number.parseInt(value.slice(2, 4), 16));
   const b = mix(Number.parseInt(value.slice(4, 6), 16));
   return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function lighten(hex) {
+  return channelMix(hex, 0.55, 255);
+}
+
+/** Borde más oscuro: es la tinta húmeda que luego queda como marea seca. */
+export function wetRim(hex) {
+  return channelMix(hex, 0.4, 0);
 }
 
 function brushStyle(brush) {
@@ -125,9 +158,9 @@ export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulado
             [1, 0],
           ]
         : [
-            [0.04, 0.7],
-            [0.42, 0.4],
-            [0.78, 0.14],
+            [0.04, 0.86],
+            [0.42, 0.5],
+            [0.78, 0.2],
             [1, 0],
           ];
   const gradient = ctx.createRadialGradient(x, y, radius * 0.04, x, y, radius);
@@ -150,6 +183,18 @@ export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulado
     ctx.drawImage(fiberTip(), -radius, -radius, radius * 2, radius * 2);
     ctx.restore();
   }
+
+  const rim = wetRim(color);
+  const edge = ctx.createRadialGradient(x, y, radius * 0.58, x, y, radius * 1.02);
+  const rimAlpha = style === "acuarela" ? 0.2 : 0.32;
+  edge.addColorStop(0, withAlpha(rim, 0));
+  edge.addColorStop(0.7, withAlpha(rim, rimAlpha));
+  edge.addColorStop(1, withAlpha(rim, 0));
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = edge;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 1.02, 0, Math.PI * 2);
+  ctx.fill();
 
   if (style === "purpurina") {
     ctx.globalCompositeOperation = "source-over";

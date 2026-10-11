@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BOOKS, bookProgress, isBookComplete, isLevelOpen, levelId, levelSeed } from "../src/books.js";
+import { MISSING_DRAWINGS } from "../src/missing-drawings.js";
 import { emptyProgress, loadProgress, normalizeProgress, saveProgress, withDaily, withLevel, withSeen } from "../src/campaign.js";
 import { dailySpec, madridDateKey, monthGrid, shiftDateKey, streakEnding, streakLabel } from "../src/daily.js";
 import { drawingFor } from "../src/drawings.js";
@@ -14,7 +15,7 @@ describe("libros", () => {
   it("agrupa cuatro temas, de 5 a 8 niveles, sin acentos y creciendo", () => {
     assert.deepEqual(
       BOOKS.map((book) => book.name),
-      ["Animales", "Mar", "Otoño", "Navidad"],
+      ["Animales", "Mar", "Otoño", "Navidad", "Halloween", "Primavera"],
     );
     const seen = new Set();
     for (const book of BOOKS) {
@@ -28,11 +29,17 @@ describe("libros", () => {
         assert.ok(AREA[level.grid] >= previous, `${book.name} ${level.word}`);
         previous = AREA[level.grid];
         const drawing = drawingFor(level.word);
-        assert.ok(drawing, level.word);
-        assert.ok(drawing.regionCount >= 3, level.word);
-        assert.equal(drawing.label.includes(" "), true, drawing.label);
-        assert.match(drawing.image, new RegExp(`${level.word}\\.png$`));
-        assert.match(drawing.zones, /\.zonas\.png$/);
+        if (drawing) {
+          assert.ok(drawing.regionCount >= 3, level.word);
+          assert.equal(drawing.label.includes(" "), true, drawing.label);
+          assert.match(drawing.image, new RegExp(`${level.word}\\.png$`));
+          assert.match(drawing.zones, /\.zonas\.png$/);
+        } else {
+          assert.ok(
+            MISSING_DRAWINGS.some((item) => item.word === level.word && item.file === `${level.word}.jpg`),
+            level.word,
+          );
+        }
         const key = `${book.id}:${level.word}`;
         assert.equal(seen.has(key), false);
         seen.add(key);

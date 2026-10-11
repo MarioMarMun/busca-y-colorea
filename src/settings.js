@@ -16,6 +16,8 @@ export const defaultSettings = {
   palette: "pastel",
   drawMode: "dentro",
   brush: "rotulador",
+  theme: "auto",
+  textSize: "normal",
 };
 
 export function normalizeSettings(raw) {
@@ -30,6 +32,10 @@ export function normalizeSettings(raw) {
   if (PALETTE_IDS.includes(raw.palette)) settings.palette = raw.palette;
   if (raw.drawMode === "final" || raw.drawMode === "dentro") settings.drawMode = raw.drawMode;
   if (BRUSH_IDS.includes(raw.brush)) settings.brush = raw.brush;
+  if (raw.theme === "auto" || raw.theme === "claro" || raw.theme === "oscuro") settings.theme = raw.theme;
+  if (raw.textSize === "pequeno" || raw.textSize === "normal" || raw.textSize === "grande") {
+    settings.textSize = raw.textSize;
+  }
   return settings;
 }
 

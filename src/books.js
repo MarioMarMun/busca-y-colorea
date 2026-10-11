@@ -1,6 +1,8 @@
 /**
- * Cuatro libros. Dentro de cada uno los niveles van en orden
+ * Libros. Dentro de cada uno los niveles van en orden
  * y la cuadrícula crece de poco en poco.
+ * Halloween y Primavera reutilizan dibujos que encajan.
+ * Las palabras sin dibujo están en missing-drawings.js.
  */
 
 export const BOOKS = [
@@ -60,6 +62,36 @@ export const BOOKS = [
       { word: "ESTRELLA", grid: "10" },
       { word: "COPO", grid: "10x12" },
       { word: "ARBOL", grid: "12" },
+    ],
+  },
+  {
+    id: "halloween",
+    name: "Halloween",
+    blurb: "Calabazas y fantasmas",
+    tint: "#f6d3a8",
+    season: true,
+    levels: [
+      { word: "GATO", grid: "8" },
+      { word: "VELA", grid: "8" },
+      { word: "LUNA", grid: "8x10" },
+      { word: "BRUJA", grid: "10" },
+      { word: "CALABAZA", grid: "10x12" },
+      { word: "FANTASMA", grid: "12" },
+    ],
+  },
+  {
+    id: "primavera",
+    name: "Primavera",
+    blurb: "Flores, sol y abejas",
+    tint: "#f8d5e2",
+    season: true,
+    levels: [
+      { word: "SOL", grid: "8" },
+      { word: "FLOR", grid: "8" },
+      { word: "PATO", grid: "8x10" },
+      { word: "CONEJO", grid: "10" },
+      { word: "ABEJA", grid: "10x12" },
+      { word: "MARIPOSA", grid: "12" },
     ],
   },
 ];

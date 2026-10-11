@@ -4,6 +4,7 @@
  */
 
 import { BOOKS } from "./books.js";
+import { drawingFor } from "./drawings.js";
 
 export function madridDateKey(date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -41,7 +42,9 @@ export function dailySpec(dateKey, books = BOOKS) {
       levels.push({ ...level, bookId: book.id, levelIndex: index });
     });
   }
-  const pick = levels[seed % levels.length];
+  const drawable = levels.filter((level) => drawingFor(level.word));
+  const pool = drawable.length ? drawable : levels;
+  const pick = pool[seed % pool.length];
   return { dateKey, seed, ...pick };
 }
 
@@ -77,4 +80,20 @@ export function streakLabel(count, todayDone) {
   if (!count) return "Hoy empieza la racha";
   const days = count === 1 ? "1 día" : `${count} días`;
   return todayDone ? `Racha de ${days}` : `Racha de ${days} · hoy pendiente`;
+}
+
+/** Horas que faltan para la medianoche de Madrid, cuando cambia el reto. */
+export function countdownLabel(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const hour = Number(parts.find((part) => part.type === "hour")?.value || 0);
+  const minute = Number(parts.find((part) => part.type === "minute")?.value || 0);
+  const left = 24 * 60 - (hour * 60 + minute);
+  const hours = Math.floor(left / 60);
+  if (hours <= 0) return `Quedan ${Math.max(1, left)} min`;
+  return `Quedan ${hours} h`;
 }

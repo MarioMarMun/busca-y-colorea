@@ -62,6 +62,8 @@ describe("ajustes", () => {
       palette: "otono",
       drawMode: "dentro",
       brush: "rotulador",
+      theme: "auto",
+      textSize: "normal",
     });
     assert.equal(normalizeSettings({ drawMode: "final", brush: "inventado" }).drawMode, "final");
     assert.equal(normalizeSettings({ drawMode: "final", brush: "inventado" }).brush, "rotulador");

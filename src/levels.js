@@ -20,6 +20,8 @@ export const words = [
   "CASA",
   "LUNA",
   "FLOR",
+  "BRUJA",
+  "ABEJA",
   "LEON",
   "TORO",
   "MESA",
@@ -66,6 +68,8 @@ export const words = [
   "MANZANA",
   "VENTANA",
   "BALLENA",
+  "FANTASMA",
+  "MARIPOSA",
 ];
 
 export const grids = [

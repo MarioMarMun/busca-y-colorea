@@ -12,15 +12,20 @@ import {
   levelId,
   levelSeed,
 } from "./books.js";
-import { loadProgress, saveProgress, withDaily, withLevel, withSeen } from "./campaign.js";
-import { dailySpec, flameMarkup, madridDateKey, streakEnding, streakLabel } from "./daily.js";
+import { loadProgress, saveProgress, withDaily, withLevel, withSeen, withSolved, withTutorial, withTutorialDone } from "./campaign.js";
+import { countdownLabel, dailySpec, flameMarkup, madridDateKey, streakEnding, streakLabel } from "./daily.js";
 import { drawingFor, drawingMarkup } from "./drawings.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
 import { gridById } from "./levels.js";
+import { mascotMarkup, mountMascot } from "./mascot.js";
+import { syncAchievements } from "./native/game-center.js";
+import { publishWidget } from "./native/widget.js";
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { mountSettingControls } from "./settings-panel.js";
+import { applyDocumentPrefs } from "./theme.js";
+import { TUTORIAL } from "./tutorial.js";
 
 const GEAR = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 8.4a3.6 3.6 0 1 0 .1 7.2 3.6 3.6 0 0 0-.1-7.2Zm7.8 2.5-.8-.2a6.4 6.4 0 0 0-.5-1.3l.5-.7a1 1 0 0 0-.1-1.3l-.8-.8a1 1 0 0 0-1.3-.1l-.7.5a6.4 6.4 0 0 0-1.3-.5l-.2-.8a1 1 0 0 0-1-.8h-1.1a1 1 0 0 0-1 .8l-.2.8a6.4 6.4 0 0 0-1.3.5l-.7-.5a1 1 0 0 0-1.3.1l-.8.8a1 1 0 0 0-.1 1.3l.5.7c-.2.4-.4.8-.5 1.3l-.8.2a1 1 0 0 0-.8 1v1.1c0 .5.3.9.8 1l.8.2c.1.5.3.9.5 1.3l-.5.7a1 1 0 0 0 .1 1.3l.8.8a1 1 0 0 0 1.3.1l.7-.5c.4.2.8.4 1.3.5l.2.8a1 1 0 0 0 1 .8h1.1a1 1 0 0 0 1-.8l.2-.8c.5-.1.9-.3 1.3-.5l.7.5a1 1 0 0 0 1.3-.1l.8-.8a1 1 0 0 0 .1-1.3l-.5-.7c.2-.4.4-.8.5-1.3l.8-.2a1 1 0 0 0 .8-1v-1.1a1 1 0 0 0-.8-1Z"/></svg>`;
 
@@ -33,10 +38,12 @@ function clearUrl() {
 
 export function createShell(root, { words, grids, homeSeed }) {
   root.innerHTML = `
+    <a class="skip" href="#contenido">Saltar al contenido</a>
     <div id="home-root"></div>
-    <div id="play-root" hidden></div>
+    <div id="play-root" class="play-host" hidden></div>
     <div id="note" class="note" hidden>
       <div class="note-card" role="dialog" aria-modal="true" aria-labelledby="note-title">
+        <div id="note-mascot"></div>
         <p class="eyebrow" id="note-kicker">Nuevo</p>
         <h2 id="note-title"></h2>
         <p id="note-copy"></p>
@@ -63,7 +70,8 @@ export function createShell(root, { words, grids, homeSeed }) {
           <span>Volumen de la música</span>
           <input id="home-volume" type="range" min="0" max="100" step="1" />
         </label>
-        <p class="hint">Dentro pone el dibujo en la esquina. Al final, sale cuando terminas las palabras.</p>
+        <p class="hint">Dentro pone el dibujo en la esquina. Al final, sale cuando terminas las palabras. El tema Auto sigue al teléfono.</p>
+        <button type="button" id="replay-tutorial" class="stamp ghost">Ver el tutorial</button>
         <button type="button" id="home-settings-close" class="stamp">Listo</button>
       </div>
     </div>
@@ -85,6 +93,8 @@ export function createShell(root, { words, grids, homeSeed }) {
   const homeSettings = root.querySelector("#home-settings");
   const homeVolume = root.querySelector("#home-volume");
   const homeSettingsClose = root.querySelector("#home-settings-close");
+  const replayTutorial = root.querySelector("#replay-tutorial");
+  const noteMascot = root.querySelector("#note-mascot");
 
   let settings = loadSettings();
   const audio = createAudio(settings);
@@ -105,6 +115,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "pastel" });
     if (!unlocks.brushes.includes(settings.brush)) settings = saveSettings({ ...settings, brush: "rotulador" });
     audio.apply(settings);
+    applyDocumentPrefs(settings);
     game?.refreshUnlocks();
   }
 
@@ -124,12 +135,20 @@ export function createShell(root, { words, grids, homeSeed }) {
     settings = saveSettings({ ...settings, ...partial });
     refreshUnlocks();
     syncHomeSettings();
+    applyDocumentPrefs(settings);
+  }
+
+  function syncNative() {
+    const today = todayKey();
+    publishWidget(progress, today);
+    return syncAchievements(progress, BOOKS, today);
   }
 
   function showNote(title, text, kicker = "Nuevo") {
     noteKicker.textContent = kicker;
     noteTitle.textContent = title;
     noteCopy.textContent = text;
+    mountMascot(noteMascot, kicker === "Logro" ? "hint" : "celebrate", "Lila celebra");
     note.hidden = false;
     note.classList.remove("is-in");
     void note.offsetWidth;
@@ -148,8 +167,20 @@ export function createShell(root, { words, grids, homeSeed }) {
     playRoot.hidden = true;
   }
 
+  function pointSkip(element) {
+    for (const node of root.querySelectorAll("#contenido")) {
+      if (node === element) continue;
+      node.removeAttribute("id");
+      if (node === playRoot) node.id = "play-root";
+    }
+    element.id = "contenido";
+  }
+
   function enterHome() {
     homeRoot.hidden = false;
+    const main = homeRoot.querySelector(".home");
+    main?.setAttribute("role", "main");
+    if (main) pointSkip(main);
     homeRoot.classList.remove("screen-in");
     void homeRoot.offsetWidth;
     homeRoot.classList.add("screen-in");
@@ -171,35 +202,43 @@ export function createShell(root, { words, grids, homeSeed }) {
     view.className = "home";
 
     const header = document.createElement("header");
-    header.className = "top home-top";
+    header.className = "top home-banner";
     header.innerHTML = `
-      <p class="eyebrow">Tu estantería</p>
-      <div class="hero">
-        <h1>Busca y colorea</h1>
-        <button type="button" id="home-gear" class="gear" aria-label="Ajustes">${GEAR}</button>
+      <button type="button" id="home-gear" class="gear" aria-label="Ajustes">${GEAR}</button>
+      <div class="banner-art">
+        ${mascotMarkup("wave", "Lila saluda")}
+        <div class="banner-copy">
+          <p class="eyebrow">Tu cuaderno</p>
+          <h1>Busca y colorea</h1>
+          <p class="hero-lead">Pinta las letras. El dibujo cobra vida.</p>
+        </div>
       </div>
     `;
     view.append(header);
 
-    const actions = document.createElement("div");
-    actions.className = "home-actions";
-
     const daily = document.createElement("button");
     daily.type = "button";
     daily.id = "daily-open";
-    daily.className = "action-card daily";
+    daily.className = "daily-hero";
     daily.innerHTML = `
-      <span class="flame-block">${flameMarkup()}<strong>Reto diario</strong></span>
-      <small id="streak-label">${streakLabel(streak, todayDone)}</small>
+      <span class="daily-flame">${flameMarkup()}</span>
+      <span class="daily-copy">
+        <strong>Reto diario</strong>
+        <span class="daily-streak">${streakLabel(streak, todayDone)}</span>
+        <span class="daily-count">${todayDone ? "Hecho hoy" : countdownLabel()}</span>
+      </span>
     `;
     daily.addEventListener("click", openDaily);
+
+    const actions = document.createElement("div");
+    actions.className = "home-actions";
 
     const gallery = document.createElement("button");
     gallery.type = "button";
     gallery.id = "gallery-open";
     gallery.className = "action-card";
     gallery.innerHTML = `<strong>Galería</strong><small>${pages.length ? `${pages.length} páginas` : "El álbum"}</small>`;
-    gallery.addEventListener("click", () => showGallery(pages));
+    gallery.addEventListener("click", () => showGallery());
 
     const free = document.createElement("button");
     free.type = "button";
@@ -208,38 +247,58 @@ export function createShell(root, { words, grids, homeSeed }) {
     free.innerHTML = `<strong>Juego libre</strong><small>Palabra y tamaño</small>`;
     free.addEventListener("click", openFree);
 
-    actions.append(daily, gallery, free);
+    actions.append(gallery, free);
+    view.append(daily);
+
+    const story = active.filter((book) => !book.season);
+    const season = active.filter((book) => book.season);
+
+    function appendBooks(title, books, id) {
+      if (!books.length && id !== "book-map") return;
+      const heading = document.createElement("h2");
+      heading.className = "section-title";
+      heading.id = `${id}-title`;
+      heading.textContent = title;
+      view.append(heading);
+      const map = document.createElement("div");
+      map.className = "book-map";
+      map.id = id;
+      map.setAttribute("aria-labelledby", heading.id);
+      if (!books.length) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = "Todos los libros están en la estantería.";
+        map.append(empty);
+      }
+      for (const book of books) {
+        const done = bookProgress(progress.completed, book);
+        const total = book.levels.length;
+        const pct = Math.round((done / total) * 100);
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "book-card tome";
+        card.style.setProperty("--tint", book.tint);
+        const art = drawingMarkup(drawingFor(book.levels[0].word));
+        card.innerHTML = `
+          <span class="spine" aria-hidden="true"></span>
+          <span class="tome-face">
+            <span class="book-art">${art || `<span class="book-missing" aria-hidden="true">○</span>`}</span>
+            <span class="book-name">${book.name}</span>
+            <span class="book-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="${done} de ${total}">
+              <span class="book-progress-fill" style="width:${pct}%"></span>
+            </span>
+            <span class="book-meta">${done} de ${total} · ${book.blurb}</span>
+          </span>
+        `;
+        card.addEventListener("click", () => showBook(book, pages));
+        map.append(card);
+      }
+      view.append(map);
+    }
+
+    appendBooks("Libros", story, "book-map");
+    appendBooks("De temporada", season, "season-map");
     view.append(actions);
-
-    const mapTitle = document.createElement("h2");
-    mapTitle.className = "section-title";
-    mapTitle.textContent = "Libros";
-    view.append(mapTitle);
-
-    const map = document.createElement("div");
-    map.className = "book-map";
-    map.id = "book-map";
-    if (!active.length) {
-      const empty = document.createElement("p");
-      empty.className = "hint";
-      empty.textContent = "Los cuatro libros están en la estantería.";
-      map.append(empty);
-    }
-    for (const book of active) {
-      const done = bookProgress(progress.completed, book);
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "book-card";
-      card.style.setProperty("--tint", book.tint);
-      card.innerHTML = `
-        <span class="book-art">${drawingMarkup(drawingFor(book.levels[0].word))}</span>
-        <span class="book-name">${book.name}</span>
-        <span class="book-meta">${done}/${book.levels.length} · ${book.blurb}</span>
-      `;
-      card.addEventListener("click", () => showBook(book, pages));
-      map.append(card);
-    }
-    view.append(map);
 
     const shelfTitle = document.createElement("h2");
     shelfTitle.className = "section-title";
@@ -341,7 +400,8 @@ export function createShell(root, { words, grids, homeSeed }) {
     enterHome();
   }
 
-  function showGallery(pages) {
+  async function showGallery() {
+    const pages = await listPages().catch(() => []);
     homeRoot.replaceChildren();
     const view = document.createElement("div");
     view.className = "home";
@@ -404,6 +464,8 @@ export function createShell(root, { words, grids, homeSeed }) {
     closeViewer();
     homeRoot.hidden = true;
     playRoot.hidden = false;
+    playRoot.setAttribute("role", "main");
+    pointSkip(playRoot);
     playRoot.replaceChildren();
     game = createGame(playRoot, {
       words,
@@ -413,6 +475,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       session,
       unlocked: unlocks,
       onExit: (result) => {
+        if (session.kind === "tutorial") progress = saveProgress(withTutorial(progress, true));
         if (result?.next && session.kind === "level") {
           const book = BOOKS.find((item) => item.id === session.bookId);
           if (book && session.levelIndex + 1 < book.levels.length) {
@@ -423,7 +486,9 @@ export function createShell(root, { words, grids, homeSeed }) {
         clearUrl();
         showHome();
       },
-      onSolved: (info) => {
+      onSolved: async (info) => {
+        if (info.kind === "tutorial") progress = withTutorialDone(progress);
+        else progress = withSolved(progress);
         if (info.kind === "level" && info.bookId) {
           progress = withLevel(progress, levelId(info.bookId, info.levelIndex));
         }
@@ -434,7 +499,7 @@ export function createShell(root, { words, grids, homeSeed }) {
         refreshUnlocks();
         if (info.image) {
           const title = info.kind === "free" ? `Juego libre · ${info.word}` : info.title || info.word;
-          savePage({
+          await savePage({
             id: `${Date.now()}-${info.kind}-${info.word}`,
             at: Date.now(),
             word: info.word,
@@ -446,16 +511,33 @@ export function createShell(root, { words, grids, homeSeed }) {
             image: info.image,
           }).catch(() => {});
         }
+        const logros = syncNative();
         if (fresh.length) {
           const stats = statsOf(progress, BOOKS, todayKey());
           const upcoming = nextReward(progress, BOOKS, todayKey());
           const names = fresh.map((reward) => reward.name).join(" y ");
           const more = upcoming ? `${gapText(upcoming, stats)} para ${upcoming.name}.` : "Por ahora no falta nada más.";
           showNote(`Desbloqueaste ${names}`, more, "Nuevo");
+        } else if (logros.length) {
+          showNote(logros[0].title, logros[0].detail, "Logro");
         }
         return { streak: streakEnding(progress.daily, todayKey()), dates: [...progress.daily] };
       },
       onNotice: (item) => showNote(item.title, item.text, "Cuaderno"),
+    });
+  }
+
+  function openTutorial() {
+    openPlay({
+      kind: "tutorial",
+      word: TUTORIAL.word,
+      gridId: "8",
+      rows: TUTORIAL.rows,
+      cols: TUTORIAL.cols,
+      count: TUTORIAL.count,
+      seed: TUTORIAL.seed,
+      eyebrow: "Tu primera página",
+      galleryTitle: "Tutorial · SOL",
     });
   }
 
@@ -497,6 +579,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   async function showHome() {
     destroyGame();
     closeViewer();
+    syncNative();
     const pages = await listPages().catch(() => []);
     renderHome(pages);
   }
@@ -529,10 +612,21 @@ export function createShell(root, { words, grids, homeSeed }) {
       homeSettings.classList.remove("is-in");
     }
   });
+  replayTutorial.addEventListener("click", () => {
+    homeSettings.hidden = true;
+    homeSettings.classList.remove("is-in");
+    openTutorial();
+  });
   root.addEventListener("pointerdown", () => audio.unlock());
 
   const params = new URLSearchParams(location.search);
+  if (params.get("tema") === "oscuro") settings = { ...settings, theme: "oscuro" };
+  if (params.get("tema") === "claro") settings = { ...settings, theme: "claro" };
+  applyDocumentPrefs(settings);
   const deepLink = params.get("palabra") || params.get("semilla") || params.get("tamano") || params.get("modo");
-  if (deepLink) openPlay({ kind: "free", eyebrow: "Juego libre" });
+  const fresh = !progress.tutorial && progress.completed.length === 0 && progress.daily.length === 0;
+  if (params.get("atajo") === "reto") openDaily();
+  else if (params.get("atajo") === "libre" || deepLink) openFree();
+  else if (params.get("tutorial") === "1" || (fresh && !deepLink)) openTutorial();
   else showHome();
 }

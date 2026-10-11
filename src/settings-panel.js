@@ -86,6 +86,43 @@ export function mountSettingControls(container, { onChange, onLocked }) {
   }
   container.append(brushes);
 
+  function choiceRow(label, aria, options, key) {
+    const title = document.createElement("p");
+    title.className = "setting-label";
+    title.textContent = label;
+    container.append(title);
+    const group = document.createElement("div");
+    group.className = "modes";
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", aria);
+    const buttons = [];
+    for (const option of options) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mode-chip";
+      button.dataset[key] = option.id;
+      button.textContent = option.label;
+      button.setAttribute("role", "radio");
+      button.addEventListener("click", () => onChange({ [key]: option.id }));
+      group.append(button);
+      buttons.push(button);
+    }
+    container.append(group);
+    return buttons;
+  }
+
+  const themeButtons = choiceRow("Tema", "Tema de color", [
+    { id: "auto", label: "Auto" },
+    { id: "claro", label: "Claro" },
+    { id: "oscuro", label: "Oscuro" },
+  ], "theme");
+
+  const textButtons = choiceRow("Texto", "Tamaño del texto", [
+    { id: "pequeno", label: "Pequeño" },
+    { id: "normal", label: "Normal" },
+    { id: "grande", label: "Grande" },
+  ], "textSize");
+
   function sync(settings, openBrushes = BRUSHES.map((brush) => brush.id), notes = {}) {
     for (const button of switches) {
       const on = Boolean(settings[button.dataset.setting]);
@@ -104,6 +141,16 @@ export function mountSettingControls(container, { onChange, onLocked }) {
       button.setAttribute("aria-checked", on ? "true" : "false");
       button.classList.toggle("is-selected", on);
       button.classList.toggle("is-locked", !open);
+    }
+    for (const button of themeButtons) {
+      const on = button.dataset.theme === settings.theme;
+      button.setAttribute("aria-checked", on ? "true" : "false");
+      button.classList.toggle("is-selected", on);
+    }
+    for (const button of textButtons) {
+      const on = button.dataset.textSize === settings.textSize;
+      button.setAttribute("aria-checked", on ? "true" : "false");
+      button.classList.toggle("is-selected", on);
     }
   }
 

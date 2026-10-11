@@ -1,15 +1,18 @@
 {
+  "id": "./",
   "name": "Busca y colorea",
   "short_name": "Colorea",
-  "description": "Sopa de letras para colorear en el móvil.",
+  "description": "Sopa de letras para pintar en un cuaderno. Libros, reto diario y galería, también sin conexión.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "browser"],
   "orientation": "portrait",
-  "background_color": "#fffdf8",
-  "theme_color": "#fffdf8",
+  "background_color": "#f4ecdf",
+  "theme_color": "#f4ecdf",
+  "categories": ["games", "entertainment"],
   "icons": [
     {
       "src": "favicon.svg",
@@ -34,6 +37,20 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Reto diario",
+      "short_name": "Reto",
+      "description": "El tablero de hoy",
+      "url": "./?atajo=reto"
+    },
+    {
+      "name": "Juego libre",
+      "short_name": "Libre",
+      "description": "Elige palabra y tamaño",
+      "url": "./?atajo=libre"
     }
   ]
 }
