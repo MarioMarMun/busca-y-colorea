@@ -6,7 +6,8 @@ import { dailySpec, madridDateKey, monthGrid, shiftDateKey, streakEnding, streak
 import { drawingFor } from "../src/drawings.js";
 import { trimOldest } from "../src/gallery.js";
 import { gridById, grids, words } from "../src/levels.js";
-import { FREE_BRUSHES, FREE_PALETTES, REWARDS, freshRewards, gapText, nextReward, openSets, statsOf } from "../src/rewards.js";
+import { loadPremium, PLANS, purchasePlan, restorePurchases, savePremium } from "../src/premium.js";
+import { FREE_BRUSHES, FREE_PALETTES, REWARDS, freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "../src/rewards.js";
 
 const AREA = { "8": 64, "8x10": 80, "10": 100, "10x12": 120, "12": 144 };
 
@@ -97,6 +98,10 @@ describe("desbloqueos", () => {
     assert.deepEqual(freshRewards(none, BOOKS, today), []);
     assert.deepEqual(openSets(none, BOOKS, today).palettes, FREE_PALETTES);
     assert.deepEqual(openSets(none, BOOKS, today).brushes, FREE_BRUSHES);
+    const premium = openSets(none, BOOKS, today, true);
+    assert.ok(premium.palettes.includes("neon"));
+    assert.ok(premium.palettes.includes("purpurina"));
+    assert.ok(premium.brushes.includes("neon"));
     const three = withLevel(withLevel(withLevel(none, "animales:0"), "animales:1"), "animales:2");
     assert.equal(freshRewards(three, BOOKS, today)[0].id, "pincel-acuarela");
     assert.ok(openSets(three, BOOKS, today).brushes.includes("acuarela"));
@@ -135,5 +140,31 @@ describe("guardado", () => {
     const rows = Array.from({ length: 5 }, (_, index) => ({ id: `p${index}`, at: index }));
     assert.deepEqual(trimOldest(rows, 3), ["p0", "p1"]);
     assert.deepEqual(trimOldest(rows, 48), []);
+  });
+});
+
+describe("premium de ejemplo", () => {
+  it("guarda la suscripción sin cobrar y restaurar no la inventa", async () => {
+    const memory = new Map();
+    const storage = {
+      getItem: (key) => memory.get(key) ?? null,
+      setItem: (key, value) => memory.set(key, value),
+      removeItem: (key) => memory.delete(key),
+    };
+    assert.equal(loadPremium(storage), false);
+    assert.equal((await restorePurchases(storage)).ok, false);
+    const bought = await purchasePlan("yearly", storage);
+    assert.equal(bought.ok, true);
+    assert.equal(bought.premium, true);
+    assert.equal(bought.source, "stub");
+    assert.equal(bought.planId, "yearly");
+    assert.equal(loadPremium(storage), true);
+    assert.equal((await restorePurchases(storage)).premium, true);
+    savePremium(false, storage);
+    assert.equal(loadPremium(storage), false);
+    assert.equal(PLANS[0].badge, "Ahorra 44 %");
+    assert.match(PLANS[0].price, /19,99/);
+    assert.match(PLANS[1].price, /2,99/);
+    assert.deepEqual(lockText(emptyProgress(), BOOKS, "2026-10-12", true), {});
   });
 });

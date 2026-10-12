@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import { BOOKS } from "../src/books.js";
 import { levelId } from "../src/books.js";
 import {
+  chapterPath,
   currentIndex,
+  layoutChapter,
   layoutTrail,
   nodeStatus,
   primaryCurrent,
@@ -12,6 +14,7 @@ import {
   stickerColor,
 } from "../src/map.js";
 import { sceneMarkup } from "../src/doodles.js";
+import { chapterOpen, nextStop, starsFor } from "../src/journey.js";
 
 describe("mapa del cuaderno", () => {
   it("serpentea por cada nivel, separado y lejos del borde", () => {
@@ -60,5 +63,38 @@ describe("mapa del cuaderno", () => {
     }
     assert.equal(roadPath([]), "");
     assert.equal(roadPath([{ x: 1, y: 2 }]), "M 1 2");
+  });
+
+  it("un capítulo cabe en la página y la fila de vuelta va al revés", () => {
+    const phone = layoutChapter(8, 3);
+    assert.equal(phone.nodes.length, 8);
+    assert.equal(phone.columns, 3);
+    assert.equal(phone.rows, 3);
+    assert.ok(phone.nodes[0].x < phone.nodes[1].x);
+    assert.ok(phone.nodes[3].x > phone.nodes[4].x);
+    assert.ok(phone.nodes[6].x < phone.nodes[7].x);
+    for (const node of phone.nodes) {
+      assert.ok(node.x > 8 && node.x < 92);
+      assert.ok(node.y > 8 && node.y < 92);
+    }
+    assert.equal(phone.road.startsWith("M "), true);
+    const tablet = layoutChapter(6, 4);
+    assert.equal(tablet.rows, 2);
+    assert.ok(tablet.nodes[0].x < tablet.nodes[3].x);
+    assert.ok(tablet.nodes[4].x > tablet.nodes[5].x);
+    assert.equal(chapterPath([]), "");
+    assert.equal(layoutChapter(0, 3).nodes.length, 0);
+  });
+
+  it("gratis es Animales; el siguiente capítulo abre el paywall", () => {
+    assert.equal(chapterOpen("animales", false), true);
+    assert.equal(chapterOpen("mar", false), false);
+    assert.equal(chapterOpen("mar", true), true);
+    assert.deepEqual(nextStop([], BOOKS, false), { kind: "level", bookId: "animales", index: 0 });
+    const animales = BOOKS[0].levels.map((_, index) => levelId("animales", index));
+    assert.equal(nextStop(animales, BOOKS, false).kind, "paywall");
+    assert.equal(nextStop(animales, BOOKS, false).bookId, "mar");
+    assert.deepEqual(nextStop(animales, BOOKS, true), { kind: "level", bookId: "mar", index: 0 });
+    assert.equal(starsFor([levelId("animales", 0), levelId("animales", 1)], BOOKS[0]), 6);
   });
 });

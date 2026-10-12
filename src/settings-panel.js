@@ -86,6 +86,34 @@ export function mountSettingControls(container, { onChange, onLocked }) {
   }
   container.append(brushes);
 
+  const trialLabel = document.createElement("p");
+  trialLabel.className = "setting-label";
+  trialLabel.textContent = "Pruebas";
+  container.append(trialLabel);
+
+  const debugButton = document.createElement("button");
+  debugButton.type = "button";
+  debugButton.className = "setting-row";
+  debugButton.dataset.setting = "debugGrid";
+  debugButton.setAttribute("role", "switch");
+  const debugName = document.createElement("span");
+  debugName.textContent = "Tamaños de la sopa";
+  const debugKnob = document.createElement("span");
+  debugKnob.className = "switch-ui";
+  debugKnob.setAttribute("aria-hidden", "true");
+  debugButton.append(debugName, debugKnob);
+  debugButton.addEventListener("click", () => {
+    const on = debugButton.getAttribute("aria-checked") === "true";
+    onChange({ debugGrid: !on });
+  });
+  container.append(debugButton);
+  switches.push(debugButton);
+
+  const trialNote = document.createElement("p");
+  trialNote.className = "hint";
+  trialNote.textContent = "Cada nivel ya trae su tamaño. Esto solo sirve para probar.";
+  container.append(trialNote);
+
   function sync(settings, openBrushes = BRUSHES.map((brush) => brush.id), notes = {}) {
     for (const button of switches) {
       const on = Boolean(settings[button.dataset.setting]);

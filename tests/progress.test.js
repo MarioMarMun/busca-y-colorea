@@ -3,10 +3,12 @@ import { describe, it } from "node:test";
 import { MARKERS } from "../src/palette.js";
 import {
   PAINT_RATIO,
+  brushForWord,
   canRetouch,
   cellKey,
   cheerMessage,
   claimCoveredOccurrences,
+  claimWordInk,
   dominantColor,
   firstLetterCell,
   isCovered,
@@ -15,6 +17,7 @@ import {
   lineThrough,
   lockCells,
   nearestMarker,
+  wordInkAt,
 } from "../src/progress.js";
 
 function occurrence(cells) {
@@ -188,6 +191,38 @@ describe("pintura", () => {
     ];
     assert.deepEqual(firstLetterCell(cells, ["L", "E", "O", "N"], "LEON"), cells[0]);
     assert.deepEqual(firstLetterCell(cells, ["N", "O", "E", "L"], "LEON"), cells[3]);
+  });
+
+  it("el 60 % no elige el color: la primera tinta de la palabra se queda", () => {
+    const across = occurrence([
+      { r: 0, c: 0 },
+      { r: 0, c: 1 },
+      { r: 0, c: 2 },
+    ]);
+    const down = occurrence([
+      { r: 0, c: 2 },
+      { r: 1, c: 2 },
+      { r: 2, c: 2 },
+    ]);
+    const words = [across, down];
+    assert.equal(wordInkAt(words, { r: 0, c: 0 }), null);
+    assert.equal(claimWordInk(words, { r: 0, c: 0 }, "#F4826C"), "#F4826C");
+    assert.equal(across.ink, "#F4826C");
+    assert.equal(down.ink, undefined);
+    assert.equal(claimWordInk(words, { r: 0, c: 1 }, "#6FCBAE"), "#F4826C");
+    assert.equal(across.ink, "#F4826C");
+    assert.equal(claimWordInk(words, { r: 0, c: 2 }, "#6FCBAE"), "#F4826C");
+    assert.equal(down.ink, "#F4826C");
+    assert.equal(wordInkAt(words, { r: 2, c: 2 }), "#F4826C");
+    assert.deepEqual(brushForWord("#F4826C", { type: "color", color: "#6FCBAE", id: "menta" }), {
+      type: "color",
+      color: "#F4826C",
+      snapped: true,
+    });
+    assert.equal(brushForWord("#F4826C", { type: "erase", id: "goma" }).type, "erase");
+    assert.equal(brushForWord("#F4826C", { type: "erase", id: "goma" }).snapped, false);
+    assert.equal(brushForWord(null, { type: "color", color: "#6FCBAE" }).snapped, false);
+    assert.equal(brushForWord("#f4826c", { type: "color", color: "#F4826C" }).snapped, false);
   });
 
   it("los ánimos cambian y no repiten el anterior", () => {

@@ -93,6 +93,57 @@ export function layoutTrail(count, phase = 0) {
   };
 }
 
+/** Curva de un camino que cabe en la página: rectas suaves y giros al borde. */
+export function chapterPath(nodes, width = 100) {
+  if (!nodes?.length) return "";
+  let path = `M ${nodes[0].x} ${nodes[0].y}`;
+  for (let index = 1; index < nodes.length; index += 1) {
+    const previous = nodes[index - 1];
+    const next = nodes[index];
+    if (Math.abs(next.y - previous.y) < 1) {
+      const mid = (previous.x + next.x) / 2;
+      const lift = previous.x < next.x ? -3.2 : 3.2;
+      path += ` Q ${round(mid)} ${round(previous.y + lift)} ${next.x} ${next.y}`;
+    } else {
+      const side = previous.x > width / 2 ? 1 : -1;
+      const bow = width * 0.1 * side;
+      path += ` C ${round(previous.x + bow)} ${previous.y} ${round(next.x + bow)} ${next.y} ${next.x} ${next.y}`;
+    }
+  }
+  return path;
+}
+
+/**
+ * Un capítulo entero en la página, sin bajar.
+ * Las filas van y vuelven. `columns` es 3 en el teléfono y 4 en la tablet.
+ */
+export function layoutChapter(count, columns) {
+  const cols = Math.max(1, columns | 0);
+  const total = Math.max(0, count | 0);
+  const rows = Math.max(1, Math.ceil(total / cols) || 1);
+  const width = 100;
+  const height = 100;
+  const mx = cols >= 4 ? 14 : 17;
+  const my = rows <= 2 ? 14 : 16;
+  const nodes = [];
+  for (let index = 0; index < total; index += 1) {
+    const row = Math.floor(index / cols);
+    const col = index % cols;
+    const visualCol = row % 2 === 0 ? col : cols - 1 - col;
+    const x = cols === 1 ? 50 : mx + (visualCol * (width - 2 * mx)) / (cols - 1);
+    const y = rows === 1 ? 50 : my + (row * (height - 2 * my)) / (rows - 1);
+    nodes.push({ index, x: round(x), y: round(y) });
+  }
+  return {
+    width,
+    height,
+    columns: cols,
+    rows,
+    nodes,
+    road: chapterPath(nodes, width),
+  };
+}
+
 function doneSet(completed) {
   return completed instanceof Set ? completed : new Set(completed || []);
 }

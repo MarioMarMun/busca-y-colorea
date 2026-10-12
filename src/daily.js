@@ -45,6 +45,17 @@ export function dailySpec(dateKey, books = BOOKS) {
   return { dateKey, seed, ...pick };
 }
 
+export function longDate(dateKey) {
+  const [year, month, day] = String(dateKey).split("-").map(Number);
+  const formatted = new Intl.DateTimeFormat("es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+  return formatted.charAt(0).toLocaleUpperCase("es-ES") + formatted.slice(1);
+}
+
 export function monthTitle(dateKey) {
   const [year, month] = String(dateKey).split("-").map(Number);
   const name = new Intl.DateTimeFormat("es-ES", {

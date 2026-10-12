@@ -69,6 +69,52 @@ export function keepLockColor(current, incoming) {
   return current || incoming || null;
 }
 
+function ownsCell(occurrence, cell) {
+  return occurrence?.cells?.some((item) => item.r === cell.r && item.c === cell.c);
+}
+
+/**
+ * Color ya usado en alguna aparición que pasa por esta casilla.
+ * La primera tinta gana, también si la letra es de dos palabras.
+ */
+export function wordInkAt(occurrences, cell) {
+  let ink = null;
+  for (const occurrence of occurrences || []) {
+    if (!occurrence?.ink || !ownsCell(occurrence, cell)) continue;
+    ink = keepLockColor(ink, occurrence.ink);
+  }
+  return ink;
+}
+
+/** Fija ese color en las apariciones de la casilla que todavía no tenían tinta. */
+export function claimWordInk(occurrences, cell, color) {
+  const ink = wordInkAt(occurrences, cell) || color || null;
+  if (!ink) return null;
+  for (const occurrence of occurrences || []) {
+    if (occurrence.ink || !ownsCell(occurrence, cell)) continue;
+    occurrence.ink = ink;
+  }
+  return ink;
+}
+
+/**
+ * Mientras la palabra tiene color, otro rotulador se cambia a esa tinta.
+ * La goma sigue en la mano hasta que la palabra queda sellada.
+ */
+export function brushForWord(ink, tool) {
+  const current = tool || { type: "color", color: null };
+  if (!ink) return { ...current, snapped: false };
+  if (current.type === "erase") return { ...current, snapped: false };
+  if (
+    current.type === "color" &&
+    current.color &&
+    current.color.toLowerCase() === String(ink).toLowerCase()
+  ) {
+    return { ...current, snapped: false };
+  }
+  return { type: "color", color: ink, snapped: true };
+}
+
 /** La primera letra de la palabra, aunque la aparición esté escrita al revés. */
 export function firstLetterCell(cells, letters, word) {
   const text = letters.join("");

@@ -9,10 +9,12 @@ import { PALETTES, paletteById } from "./palette.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { mountSettingControls } from "./settings-panel.js";
 import {
+  brushForWord,
   canRetouch,
   cellKey,
   cheerMessage,
   claimCoveredOccurrences,
+  claimWordInk,
   dominantColor,
   firstLetterCell,
   isCovered,
@@ -20,6 +22,7 @@ import {
   lineThrough,
   lockCells,
   nearestMarker,
+  wordInkAt,
 } from "./progress.js";
 
 const SIZE = 128;
@@ -224,24 +227,6 @@ function renderSurface(state) {
   ctx.globalAlpha = 1;
 }
 
-/** Cuando la letra pasa el 60 %, el interior entero queda de un solo color. */
-function fillLetter(state, color) {
-  const ctx = state.bufferCtx;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "source-over";
-  ctx.clearRect(0, 0, SIZE, SIZE);
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.globalCompositeOperation = "destination-in";
-  ctx.drawImage(state.mask, 0, 0);
-  ctx.restore();
-  state.flat = true;
-  state.ratio = 1;
-  state.lastFlat = null;
-}
-
 function measureRatio(state) {
   if (!state.interior) return 0;
   const pixels = state.bufferCtx.getImageData(0, 0, SIZE, SIZE).data;
@@ -269,6 +254,7 @@ export function createGame(root, options) {
     onExit = null,
     onSolved = null,
     onNotice = null,
+    onHintGate = null,
     unlocked = null,
   } = options;
   if (!words?.length || !grids?.length) {
@@ -377,7 +363,7 @@ export function createGame(root, options) {
           <p id="win-copy"></p>
           <div class="win-actions">
             <button type="button" id="win-new" class="stamp">Nueva cuadrícula</button>
-            <button type="button" id="win-home" class="stamp slim ghost">Estantería</button>
+            <button type="button" id="win-home" class="stamp slim ghost">Inicio</button>
           </div>
         </div>
       </div>
@@ -505,13 +491,20 @@ export function createGame(root, options) {
 
   markSizes();
   if (guided) {
-    els.sizes.hidden = true;
-    if (els.sizes.previousElementSibling) els.sizes.previousElementSibling.hidden = true;
     const pick = els.wordSelect.closest(".word-pick");
     pick.hidden = true;
     if (pick.previousElementSibling) pick.previousElementSibling.hidden = true;
     els.newGrid.textContent = "Otra vez";
   }
+
+  function syncSizeTools() {
+    const showSizes = !guided || settings.debugGrid;
+    els.sizes.hidden = !showSizes;
+    const sizeLabel = els.sizes.previousElementSibling;
+    if (sizeLabel?.classList.contains("setting-label")) sizeLabel.hidden = !showSizes;
+  }
+
+  syncSizeTools();
 
   function renderLevelLabel() {
     const diff = difficultyLabel(currentGrid);
@@ -671,6 +664,7 @@ export function createGame(root, options) {
     }
     audio.apply(settings);
     syncSettings();
+    syncSizeTools();
     if (partial.drawMode && mode !== previousMode && puzzle) start(puzzle.seed);
   }
 
@@ -1167,11 +1161,7 @@ export function createGame(root, options) {
     let newlyReady = 0;
     for (const state of dirty) {
       const before = state.ratio;
-      state.ratio = state.flat ? 1 : measureRatio(state);
-      if (!state.flat && isCovered(state.ratio) && tool.type === "color" && tool.color) {
-        fillLetter(state, tool.color);
-        renderSurface(state);
-      }
+      state.ratio = measureRatio(state);
       if (!state.locked && !isCovered(before) && isCovered(state.ratio)) newlyReady += 1;
       syncLetter(state);
     }
@@ -1393,13 +1383,25 @@ export function createGame(root, options) {
       return;
     }
     const state = surfaces.get(cellKey(hit));
-    if (!state?.maskAlpha || !canRetouch(state.lockColor, tool)) return;
+    if (!state?.maskAlpha) return;
+    const ink = wordInkAt(puzzle.occurrences, hit) || state.lockColor || null;
+    let paintTool = brushForWord(ink, tool);
+    if (paintTool.snapped) {
+      const marker = activeMarkers().find(
+        (item) => item.color.toLowerCase() === String(paintTool.color).toLowerCase(),
+      );
+      if (marker) {
+        paintTool = { type: "color", color: marker.color, id: marker.id };
+        if (tool.id !== marker.id) selectTool(paintTool);
+      }
+    }
+    if (!canRetouch(state.lockColor, paintTool)) return;
     const rect = state.view.getBoundingClientRect();
     const point = paintPoint(clientX, clientY, rect, SIZE);
     if (!point) return;
-    const erasing = tool.type === "erase";
-    const color = tool.color;
-    if (erasing) state.flat = false;
+    const erasing = paintTool.type === "erase";
+    const color = paintTool.color;
+    if (!erasing && !state.lockColor) claimWordInk(puzzle.occurrences, hit, color);
     const from =
       state.lastFlat && state.lastFlat.erase === erasing && state.lastFlat.color === color ? state.lastFlat : null;
     const radius = (erasing ? ERASER_PX : BRUSH_PX) * radiusScale;
@@ -1618,12 +1620,11 @@ export function createGame(root, options) {
   }
 
   function labelWin() {
-    const nextLevel = session?.kind === "level" && session.hasNext;
-    if (nextLevel) els.winNew.textContent = "Siguiente";
-    else if (session?.kind === "daily") els.winNew.textContent = "Otra vez";
-    else if (guided) els.winNew.textContent = "Estantería";
+    if (session?.kind === "daily") els.winNew.textContent = "Otra vez";
+    else if (session?.kind === "level") els.winNew.textContent = "Capítulo";
     else els.winNew.textContent = "Nueva cuadrícula";
-    els.winHome.hidden = guided && !nextLevel && session?.kind !== "daily";
+    els.winHome.textContent = "Inicio";
+    els.winHome.hidden = !guided;
   }
 
   function renderDaily() {
@@ -1745,7 +1746,13 @@ export function createGame(root, options) {
     }, 2600);
   }
 
-  els.hintBtn.addEventListener("click", showHint);
+  els.hintBtn.addEventListener("click", () => {
+    if (session?.hints === "gated") {
+      onHintGate?.();
+      return;
+    }
+    showHint();
+  });
   els.wordSelect.addEventListener("change", () => {
     currentWord = wordByName(els.wordSelect.value);
     start(puzzle?.seed ?? seedFromUrl(homeSeed));
@@ -1755,8 +1762,8 @@ export function createGame(root, options) {
     else start(randomSeed());
   });
   els.winNew.addEventListener("click", () => {
-    if (session?.kind === "level" && session.hasNext) {
-      onExit?.({ next: true });
+    if (session?.kind === "level") {
+      onExit?.({ chapter: true });
       return;
     }
     if (guided && session?.kind !== "daily") {
@@ -1769,7 +1776,7 @@ export function createGame(root, options) {
     }
     start(randomSeed());
   });
-  els.winHome.addEventListener("click", () => onExit?.());
+  els.winHome.addEventListener("click", () => onExit?.({ home: true }));
   els.back.addEventListener("click", () => onExit?.());
   els.finaleDone.addEventListener("click", () => openWin());
 
@@ -1804,5 +1811,6 @@ export function createGame(root, options) {
       renderPalettePicks();
       syncSettings();
     },
+    showHint,
   };
 }
