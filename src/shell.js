@@ -5,14 +5,25 @@
 
 import { createAudio } from "./audio.js";
 import { BOOKS, bookById, bookProgress, levelId, levelSeed } from "./books.js";
-import { loadProgress, saveProgress, withDaily, withLevel, withSeen } from "./campaign.js";
-import { dailySpec, longDate, madridDateKey, streakEnding } from "./daily.js";
+import { loadProgress, saveProgress, withDaily, withLevel, withSeen, withStars } from "./campaign.js";
+import {
+  countdownLabel,
+  dailySpec,
+  flameMarkup,
+  longDate,
+  madridDateKey,
+  msUntilNextMadridDay,
+  streakEnding,
+  streakLabel,
+  weekStrip,
+} from "./daily.js";
+import { chapterScene, pathDecor } from "./doodles.js";
 import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
-import { nextStop, starsFor, chapterOpen } from "./journey.js";
+import { nextStop, starsFor, starsOn, chapterOpen } from "./journey.js";
 import { gridById } from "./levels.js";
-import { layoutChapter, nodeStatus, stickerColor } from "./map.js";
+import { layoutChapter, nodeStatus, roadColor, stickerColor } from "./map.js";
 import { loadPremium, planById, PLANS, purchasePlan, restorePurchases } from "./premium.js";
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
 import { loadSettings, saveSettings } from "./settings.js";
@@ -28,7 +39,6 @@ const CHEV_L = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5
 const CHEV_R = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5Z" fill="#fff"/></svg>`;
 const BULB = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V17h5v-1.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z" fill="#FFE29A" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.8 20h4.4M10.5 17v-3.2M13.5 17v-3.2" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/></svg>`;
-const CAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" fill="#fff" stroke="${INK}" stroke-width="1.7"/><path d="M3.5 10h17" stroke="${INK}" stroke-width="1.7"/><path d="M8 3v4M16 3v4" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/><path d="M3.5 10V8a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v2Z" fill="#F4826C" stroke="${INK}" stroke-width="1.7"/></svg>`;
 const LOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.6" fill="#F6D58A" stroke="${INK}" stroke-width="1.8"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="${INK}" stroke-width="1.8"/><circle cx="12" cy="15.4" r="1.4" fill="${INK}"/></svg>`;
 const CLOSE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 const STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
@@ -98,6 +108,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     <div id="home-root" class="is-fit"></div>
     <div id="play-root" hidden></div>
     <div id="paywall" class="sheet-layer" hidden></div>
+    <div id="ceremony" class="sheet-layer" hidden></div>
     <div id="hint-gate" class="sheet-layer" hidden></div>
     <div id="ad-sim" class="sheet-layer" hidden></div>
     <div id="note" class="note" hidden>
@@ -128,7 +139,7 @@ export function createShell(root, { words, grids, homeSeed }) {
           <span>Volumen de la música</span>
           <input id="home-volume" type="range" min="0" max="100" step="1" />
         </label>
-        <p class="hint">Dentro pone el dibujo en la esquina. Al final, sale cuando terminas las palabras.</p>
+        <p class="hint">Dentro deja el dibujo en el tablero, en un sitio distinto según el nivel. Al final, sale cuando terminas las palabras.</p>
         <button type="button" id="home-settings-close" class="stamp">Listo</button>
       </div>
     </div>
@@ -137,6 +148,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   const homeRoot = root.querySelector("#home-root");
   const playRoot = root.querySelector("#play-root");
   const paywall = root.querySelector("#paywall");
+  const ceremony = root.querySelector("#ceremony");
   const hintGate = root.querySelector("#hint-gate");
   const adSim = root.querySelector("#ad-sim");
   const note = root.querySelector("#note");
@@ -170,6 +182,8 @@ export function createShell(root, { words, grids, homeSeed }) {
   let hintAfterPremium = false;
   let adTimer = 0;
   let adGrant = false;
+  let dailyTimer = 0;
+  let celeTimers = [];
   const unlocks = { palettes: [], brushes: [], text: {} };
 
   function todayKey() {
@@ -267,8 +281,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     const grid = gridById(level.grid);
     const today = todayKey();
     const spec = dailySpec(today);
-    const dailyGrid = gridById(spec.grid);
-    const dayNum = Number(today.slice(-2));
     const src = artSrc(level.word) || artSrc("GATO");
 
     homeRoot.replaceChildren();
@@ -286,10 +298,8 @@ export function createShell(root, { words, grids, homeSeed }) {
     album.addEventListener("click", () => showAlbum());
     header.append(gear, logo, album);
 
-    const journal = document.createElement("button");
-    journal.type = "button";
+    const journal = document.createElement("div");
     journal.className = "sheet flow-journal";
-    journal.setAttribute("aria-label", `Capítulo ${book.name}`);
     const tapeL = document.createElement("i");
     tapeL.className = "tape tape-l";
     const tapeR = document.createElement("i");
@@ -298,10 +308,10 @@ export function createShell(root, { words, grids, homeSeed }) {
     left.className = "jr-left";
     const kick = document.createElement("p");
     kick.className = "kick";
-    kick.textContent = `Capítulo ${BOOKS.indexOf(book) + 1} · ${book.name}`;
+    kick.textContent = `Capítulo ${BOOKS.indexOf(book) + 1}`;
     const title = document.createElement("p");
     title.className = "jr-title";
-    title.textContent = "Tu diario";
+    title.textContent = book.name;
     const art = document.createElement("div");
     art.className = "jr-art";
     if (src) {
@@ -321,19 +331,30 @@ export function createShell(root, { words, grids, homeSeed }) {
     const count = document.createElement("span");
     count.textContent = `${done} de ${total}`;
     prog.append(bar, count);
-    const stars = document.createElement("div");
-    stars.className = "jr-stars";
-    stars.setAttribute("aria-hidden", "true");
-    book.levels.forEach((_, item) => {
-      stars.append(starIcon(progress.completed.includes(levelId(book.id, item))));
+    const earnedStars = starsFor(progress.completed, book, progress.stars);
+    const maxStars = total * 3;
+    const score = document.createElement("p");
+    score.className = "jr-score";
+    score.append(starIcon(earnedStars > 0));
+    const scoreText = document.createElement("span");
+    scoreText.textContent = `${earnedStars} / ${maxStars}`;
+    score.append(scoreText);
+    score.title = "Una por terminar, otra sin pista y otra si cada letra queda llena.";
+    const mapBtn = document.createElement("button");
+    mapBtn.type = "button";
+    mapBtn.className = "jr-map";
+    mapBtn.textContent = "Ver el mapa";
+    mapBtn.addEventListener("click", () => {
+      audio.unlock();
+      showChapter(Math.max(0, BOOKS.indexOf(book)));
     });
-    left.append(kick, title, art, prog, stars);
+    left.append(kick, title, art, prog, score, mapBtn);
 
     const right = document.createElement("div");
     right.className = "jr-right";
     const nextKick = document.createElement("p");
     nextKick.className = "kick";
-    nextKick.textContent = "Siguiente";
+    nextKick.textContent = "Vista previa";
     const nextTitle = document.createElement("p");
     nextTitle.className = "jr-title";
     const big = bubble(level.word, "word-bub");
@@ -354,7 +375,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     preview.append(big);
     right.append(nextKick, nextTitle, preview, noteLine);
     journal.append(tapeL, tapeR, left, right);
-    journal.addEventListener("click", () => showChapter(Math.max(0, BOOKS.indexOf(book))));
 
     const play = document.createElement("button");
     play.type = "button";
@@ -379,38 +399,71 @@ export function createShell(root, { words, grids, homeSeed }) {
       else openLevel(book, index);
     });
 
+    const dailyDone = progress.daily.includes(today);
+    const dailyStreak = streakEnding(progress.daily, today);
+    const dailyArt = artSrc(spec.word) || artSrc("GATO");
     const daily = document.createElement("button");
     daily.type = "button";
-    daily.className = "sheet flow-daily";
+    daily.className = dailyDone ? "sheet flow-daily is-done" : "sheet flow-daily";
+    daily.setAttribute("aria-label", dailyDone ? "Reto de hoy, hecho" : "Jugar el reto de hoy");
     const dailyTape = document.createElement("i");
     dailyTape.className = "tape tape-mid";
-    const cal = document.createElement("span");
-    cal.className = "cal-badge";
-    cal.innerHTML = CAL;
-    const calNum = document.createElement("b");
-    calNum.textContent = String(dayNum);
-    cal.append(calNum);
+    const main = document.createElement("span");
+    main.className = "daily-main";
+    const artBox = document.createElement("span");
+    artBox.className = "daily-art";
+    if (dailyArt) {
+      const img = document.createElement("img");
+      img.src = dailyArt;
+      img.alt = "";
+      img.draggable = false;
+      artBox.append(img);
+    }
     const dailyCopy = document.createElement("span");
     dailyCopy.className = "daily-copy";
     const dailyKick = document.createElement("span");
     dailyKick.className = "kick kick-coral";
-    dailyKick.textContent = "Reto diario";
+    dailyKick.textContent = "Reto de hoy";
     const dailyDate = document.createElement("span");
     dailyDate.className = "daily-date";
-    dailyDate.textContent = longDate(today);
+    dailyDate.textContent = titleWord(spec.word);
     const dailyMeta = document.createElement("span");
     dailyMeta.className = "daily-meta";
     const chip = document.createElement("span");
-    chip.className = "free-chip";
-    chip.textContent = "Gratis";
-    const specLine = document.createElement("span");
-    specLine.textContent = `«${spec.word}» · ${dailyGrid.label}`;
-    dailyMeta.append(chip, specLine);
-    dailyCopy.append(dailyKick, dailyDate, dailyMeta);
+    chip.className = dailyDone ? "free-chip is-done" : "free-chip";
+    chip.textContent = dailyDone ? "Hecho" : "Gratis";
+    const when = document.createElement("span");
+    when.className = "daily-when";
+    when.textContent = longDate(today);
+    dailyMeta.append(chip, when);
+    const streak = document.createElement("span");
+    streak.className = "daily-streak";
+    streak.innerHTML = flameMarkup();
+    const streakText = document.createElement("span");
+    streakText.textContent = streakLabel(dailyStreak, dailyDone);
+    streak.append(streakText);
+    const clock = document.createElement("span");
+    clock.className = "daily-clock";
+    clock.dataset.countdown = "1";
+    clock.textContent = countdownLabel(msUntilNextMadridDay());
+    dailyCopy.append(dailyKick, dailyDate, dailyMeta, streak, clock);
+    main.append(artBox, dailyCopy);
+    const week = document.createElement("span");
+    week.className = "week-strip";
+    week.setAttribute("aria-hidden", "true");
+    for (const day of weekStrip(progress.daily, today)) {
+      const dot = document.createElement("i");
+      dot.className = ["week-dot", day.done ? "is-done" : "", day.today ? "is-today" : ""].filter(Boolean).join(" ");
+      dot.textContent = day.label;
+      week.append(dot);
+    }
     const go = document.createElement("span");
     go.className = "daily-go";
     go.innerHTML = CHEV_R;
-    daily.append(dailyTape, cal, dailyCopy, go);
+    const top = document.createElement("span");
+    top.className = "daily-top";
+    top.append(main, go);
+    daily.append(dailyTape, top, week);
     daily.addEventListener("click", () => {
       audio.unlock();
       openDaily();
@@ -418,6 +471,7 @@ export function createShell(root, { words, grids, homeSeed }) {
 
     view.append(header, journal, play, daily);
     homeRoot.append(view);
+    armDailyClock();
     enterHome();
   }
 
@@ -461,9 +515,11 @@ export function createShell(root, { words, grids, homeSeed }) {
       disc.textContent = String(index + 1);
       button.append(disc);
       if (status === "done") {
+        const earned = starsOn(progress.stars, levelId(book.id, index), progress.completed);
         const row = document.createElement("span");
         row.className = "lvl-stars";
-        for (let star = 0; star < 3; star += 1) row.append(starIcon(true));
+        row.setAttribute("aria-label", earned === 1 ? "1 estrella" : `${earned} estrellas`);
+        for (let star = 0; star < 3; star += 1) row.append(starIcon(star < earned));
         button.append(row);
       }
       const name = document.createElement("span");
@@ -483,11 +539,35 @@ export function createShell(root, { words, grids, homeSeed }) {
     });
   }
 
-  function pathSvg(layout) {
+  function placeScene(board, bookId) {
+    const layer = document.createElement("div");
+    layer.className = "chapter-scene";
+    layer.innerHTML = chapterScene(bookId);
+    layer.setAttribute("aria-hidden", "true");
+    board.append(layer);
+  }
+
+  function placeDecor(board, bookId, columns) {
+    for (const bit of pathDecor(bookId, columns)) {
+      const el = document.createElement("span");
+      el.className = "scene-bit drift";
+      el.style.left = `${bit.x}%`;
+      el.style.top = `${bit.y}%`;
+      el.style.animationDelay = `${bit.delay || 0}s`;
+      if (bit.size) el.style.setProperty("--bit", `${bit.size}px`);
+      el.innerHTML = bit.markup;
+      el.setAttribute("aria-hidden", "true");
+      board.append(el);
+    }
+  }
+
+  function pathSvg(layout, bookId) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "chapter-road");
     svg.setAttribute("viewBox", "0 0 100 100");
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
+    svg.style.setProperty("--road", roadColor(bookId));
     for (const [className, width] of [
       ["road-bed", "16"],
       ["road-dash", "3"],
@@ -508,10 +588,10 @@ export function createShell(root, { words, grids, homeSeed }) {
     chapterIndex = Math.max(0, Math.min(BOOKS.length - 1, index));
     const book = BOOKS[chapterIndex];
     const done = bookProgress(progress.completed, book);
-    const stars = starsFor(progress.completed, book);
+    const stars = starsFor(progress.completed, book, progress.stars);
     const maxStars = book.levels.length * 3;
-    const phone = layoutChapter(book.levels.length, 3);
-    const tablet = layoutChapter(book.levels.length, 4);
+    const phone = layoutChapter(book.levels.length, 3, book.id);
+    const tablet = layoutChapter(book.levels.length, 4, book.id);
 
     homeRoot.replaceChildren();
     const view = document.createElement("div");
@@ -532,7 +612,8 @@ export function createShell(root, { words, grids, homeSeed }) {
     heading.append(kick, name);
     const badge = document.createElement("div");
     badge.className = "star-badge";
-    badge.append(starIcon(true));
+    badge.append(starIcon(stars > 0));
+    badge.title = "Una por terminar, otra sin pista y otra si cada letra queda llena.";
     const badgeNum = document.createElement("b");
     badgeNum.textContent = String(stars);
     badge.append(badgeNum);
@@ -540,15 +621,20 @@ export function createShell(root, { words, grids, homeSeed }) {
 
     const paper = document.createElement("div");
     paper.className = "sheet flow-chapter";
+    paper.dataset.book = book.id;
     const tape = document.createElement("i");
     tape.className = "tape tape-l";
     const phoneBoard = document.createElement("div");
     phoneBoard.className = "chapter-board is-phone";
-    phoneBoard.append(pathSvg(phone));
+    placeScene(phoneBoard, book.id);
+    phoneBoard.append(pathSvg(phone, book.id));
+    placeDecor(phoneBoard, book.id, 3);
     chapterNodes(book, phone, phoneBoard);
     const tabletBoard = document.createElement("div");
     tabletBoard.className = "chapter-board is-tablet";
-    tabletBoard.append(pathSvg(tablet));
+    placeScene(tabletBoard, book.id);
+    tabletBoard.append(pathSvg(tablet, book.id));
+    placeDecor(tabletBoard, book.id, 4);
     chapterNodes(book, tablet, tabletBoard);
     const foot = document.createElement("div");
     foot.className = "chapter-foot";
@@ -673,7 +759,12 @@ export function createShell(root, { words, grids, homeSeed }) {
         const caption = document.createElement("b");
         caption.textContent = titleWord(page.word) || page.title || "Dibujo";
         const small = document.createElement("small");
-        small.textContent = page.kind === "level" ? "3 estrellas" : page.title || "Reto";
+        const stored =
+          page.kind === "level"
+            ? starsOn(progress.stars, levelId(page.bookId, page.levelIndex), progress.completed) || page.stars || 1
+            : 0;
+        small.textContent =
+          page.kind === "level" ? (stored === 1 ? "1 estrella" : `${stored} estrellas`) : page.title || "Reto";
         button.append(photo, caption, small);
         button.addEventListener("click", () => openViewer(page));
         grid.append(button);
@@ -999,6 +1090,9 @@ export function createShell(root, { words, grids, homeSeed }) {
     closeViewer();
     closePaywall();
     closeHint();
+    stopDailyClock();
+    clearCeleTimers();
+    ceremony.hidden = true;
     homeRoot.hidden = true;
     playRoot.hidden = false;
     playRoot.replaceChildren();
@@ -1013,12 +1107,20 @@ export function createShell(root, { words, grids, homeSeed }) {
       onHintGate: () => openHintSheet(),
       onExit: (result) => {
         clearUrl();
-        if (liveSession?.kind === "level" && !result?.home) showChapter(BOOKS.findIndex((item) => item.id === liveSession.bookId));
-        else showHome();
+        if (result?.ceremony) {
+          showCeremony(result);
+          return;
+        }
+        const bookId = liveSession?.bookId;
+        if (liveSession?.kind === "level" && !result?.home) {
+          showChapter(Math.max(0, BOOKS.findIndex((item) => item.id === bookId)));
+        } else showHome();
       },
       onSolved: (info) => {
         if (info.kind === "level" && info.bookId) {
-          progress = withLevel(progress, levelId(info.bookId, info.levelIndex));
+          const id = levelId(info.bookId, info.levelIndex);
+          progress = withLevel(progress, id);
+          progress = withStars(progress, id, info.stars || 1);
         }
         if (info.kind === "daily" && info.dateKey) progress = withDaily(progress, info.dateKey);
         const fresh = freshRewards(progress, BOOKS, todayKey());
@@ -1036,6 +1138,7 @@ export function createShell(root, { words, grids, homeSeed }) {
             bookId: info.bookId || "",
             levelIndex: info.levelIndex,
             dateKey: info.dateKey || "",
+            stars: info.stars || 0,
             image: info.image,
           }).catch(() => {});
         }
@@ -1057,6 +1160,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       openPaywall();
       return;
     }
+    audio.scene(book.id);
     const level = book.levels[index];
     openPlay({
       kind: "level",
@@ -1073,6 +1177,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function openDaily() {
+    audio.scene("diario");
     const spec = dailySpec(todayKey());
     openPlay({
       kind: "daily",
@@ -1087,27 +1192,144 @@ export function createShell(root, { words, grids, homeSeed }) {
     });
   }
 
+  function stopDailyClock() {
+    window.clearInterval(dailyTimer);
+    dailyTimer = 0;
+  }
+
+  function armDailyClock() {
+    stopDailyClock();
+    const tick = () => {
+      const label = homeRoot.querySelector("[data-countdown]");
+      if (!label) {
+        stopDailyClock();
+        return;
+      }
+      label.textContent = countdownLabel(msUntilNextMadridDay());
+    };
+    tick();
+    dailyTimer = window.setInterval(tick, 30000);
+  }
+
+  function clearCeleTimers() {
+    for (const id of celeTimers) window.clearTimeout(id);
+    celeTimers = [];
+  }
+
+  function showCeremony(result) {
+    clearCeleTimers();
+    stopDailyClock();
+    const bookId = result.bookId;
+    const stars = Math.max(1, Math.min(3, Number(result.stars) || 1));
+    destroyGame();
+    closeViewer();
+    closePaywall();
+    closeHint();
+    homeRoot.hidden = true;
+    ceremony.replaceChildren();
+    ceremony.hidden = false;
+    const card = document.createElement("div");
+    card.className = "sheet cele-card";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
+    card.setAttribute("aria-labelledby", "cele-title");
+    const tape = document.createElement("i");
+    tape.className = "tape tape-mid";
+    const kicker = document.createElement("p");
+    kicker.className = "kick";
+    kicker.textContent = "Nivel listo";
+    const title = document.createElement("h2");
+    title.id = "cele-title";
+    title.textContent = titleWord(result.word) || "Qué bien";
+    const polaroid = document.createElement("div");
+    polaroid.className = "cele-polaroid";
+    const photo = document.createElement("span");
+    photo.className = "polaroid-photo";
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = result.image || artSrc(result.word) || artSrc("GATO");
+    photo.append(img);
+    polaroid.append(photo);
+    const row = document.createElement("div");
+    row.className = "cele-stars";
+    row.setAttribute("aria-label", stars === 1 ? "1 estrella" : `${stars} estrellas`);
+    const names = ["Hecho", "Sin pista", "Lleno"];
+    const starNodes = names.map((name) => {
+      const item = document.createElement("span");
+      item.className = "cele-slot";
+      const icon = starIcon(false);
+      icon.classList.add("cele-star");
+      const caption = document.createElement("small");
+      caption.textContent = name;
+      item.append(icon, caption);
+      row.append(item);
+      return icon;
+    });
+    const rule = document.createElement("p");
+    rule.className = "cele-rule";
+    rule.textContent = "Una por terminar · otra sin pista · la tercera si cada letra queda llena.";
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "stamp";
+    next.textContent = "Continuar";
+    next.addEventListener("click", () => {
+      clearCeleTimers();
+      ceremony.hidden = true;
+      ceremony.replaceChildren();
+      showChapter(Math.max(0, BOOKS.findIndex((item) => item.id === bookId)));
+    });
+    card.append(tape, kicker, title, polaroid, row, rule, next);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (let spark = 0; spark < 5; spark += 1) {
+        const bit = document.createElement("i");
+        bit.className = "cele-spark";
+        bit.style.left = `${18 + spark * 15}%`;
+        bit.style.animationDelay = `${spark * 0.18}s`;
+        card.append(bit);
+      }
+    }
+    ceremony.append(card);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    starNodes.forEach((node, index) => {
+      if (index >= stars) return;
+      const light = () => {
+        node.classList.add("is-lit");
+        node.querySelector("path")?.setAttribute("fill", "#F6C55A");
+      };
+      if (reduce) light();
+      else celeTimers.push(window.setTimeout(light, 280 + index * 420));
+    });
+    next.focus();
+  }
+
   function showHome() {
     destroyGame();
     closeViewer();
     closePaywall();
     closeHint();
+    ceremony.hidden = true;
     homeMode = "home";
     renderHome();
+    audio.scene("menu");
     flushNote();
   }
 
   function showChapter(index) {
     destroyGame();
     closeViewer();
+    stopDailyClock();
+    ceremony.hidden = true;
     homeMode = "chapter";
     renderChapter(index);
+    audio.scene(BOOKS[Math.max(0, Math.min(BOOKS.length - 1, index))]?.id || "menu");
     flushNote();
   }
 
   async function showAlbum() {
     destroyGame();
     closeViewer();
+    stopDailyClock();
+    ceremony.hidden = true;
     homeMode = "album";
     const pages = await listPages().catch(() => []);
     renderAlbum(pages);

@@ -98,21 +98,28 @@ export function claimWordInk(occurrences, cell, color) {
 }
 
 /**
- * Mientras la palabra tiene color, otro rotulador se cambia a esa tinta.
- * La goma sigue en la mano hasta que la palabra queda sellada.
+ * El rotulador no cambia solo. `ink` se queda en la firma para no
+ * mover la mano del jugador aunque la palabra ya tenga color.
  */
-export function brushForWord(ink, tool) {
+export function brushForWord(_ink, tool) {
   const current = tool || { type: "color", color: null };
-  if (!ink) return { ...current, snapped: false };
-  if (current.type === "erase") return { ...current, snapped: false };
+  return { ...current, snapped: false };
+}
+
+/**
+ * Una palabra cerrada solo acepta su color. Otro rotulador, o la goma,
+ * no pintan. El botón del color bueno puede palpitar, sin seleccionarse.
+ */
+export function sealedPaint(lockColor, tool) {
+  if (!lockColor) return "open";
   if (
-    current.type === "color" &&
-    current.color &&
-    current.color.toLowerCase() === String(ink).toLowerCase()
+    tool?.type === "color" &&
+    tool.color &&
+    tool.color.toLowerCase() === String(lockColor).toLowerCase()
   ) {
-    return { ...current, snapped: false };
+    return "ok";
   }
-  return { type: "color", color: ink, snapped: true };
+  return "block";
 }
 
 /** La primera letra de la palabra, aunque la aparición esté escrita al revés. */

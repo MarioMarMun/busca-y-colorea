@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { drawingFor, drawingWords, holeForGrid } from "../src/drawings.js";
+import { drawingFor, drawingWords, holeForGrid, holeSlot } from "../src/drawings.js";
 import {
   cellInHole,
   countOccurrences,
@@ -402,6 +402,28 @@ describe("dibujos", () => {
     const hole = holeForGrid(10, 10);
     assert.ok(hole.cols > hole.rows);
     assert.equal(hole.cols / hole.rows, 5 / 3);
+    const places = new Set();
+    for (const book of ["GATO", "RANA", "PEZ", "HOJA", "VELA", "SETA", "CASA", "SOL", "BALLENA"]) {
+      const spot = holeForGrid(8, 8, book);
+      assert.equal(holeSlot(book), holeSlot(book));
+      assert.ok(spot.r >= 0 && spot.c >= 0);
+      assert.ok(spot.r + spot.rows <= 8);
+      assert.ok(spot.c + spot.cols <= 8);
+      places.add(`${spot.r},${spot.c}`);
+    }
+    assert.ok(places.size >= 4, [...places].join(" "));
+    const moved = holeForGrid(8, 8, "GATO");
+    const puzzle = generateWordSearch({
+      rows: 8,
+      cols: 8,
+      word: "GATO",
+      count: 6,
+      seed: 3,
+      hole: moved,
+    });
+    assert.equal(puzzle.hole.r, moved.r);
+    assert.equal(puzzle.hole.c, moved.c);
+    assert.equal(countOccurrences(puzzle.grid, "GATO"), 6);
   });
 
   it("coloca exactamente N alrededor del dibujo", () => {

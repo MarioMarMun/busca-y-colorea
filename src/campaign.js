@@ -6,7 +6,17 @@
 export const CAMPAIGN_KEY = "busca-camino";
 
 export function emptyProgress() {
-  return { completed: [], daily: [], seen: [] };
+  return { completed: [], daily: [], seen: [], stars: {} };
+}
+
+function cleanStars(raw) {
+  const stars = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return stars;
+  for (const [key, value] of Object.entries(raw)) {
+    const count = Math.round(Number(value));
+    if (typeof key === "string" && key.includes(":") && count >= 1 && count <= 3) stars[key] = count;
+  }
+  return stars;
 }
 
 export function normalizeProgress(raw) {
@@ -21,6 +31,7 @@ export function normalizeProgress(raw) {
   if (Array.isArray(raw.seen)) {
     progress.seen = [...new Set(raw.seen.filter((id) => typeof id === "string"))];
   }
+  progress.stars = cleanStars(raw.stars);
   return progress;
 }
 
@@ -59,6 +70,16 @@ export function withDaily(progress, dateKey) {
     next.daily.push(dateKey);
     next.daily.sort();
   }
+  return next;
+}
+
+/** Se queda con la mejor puntuación. Repetir un nivel no baja las estrellas. */
+export function withStars(progress, id, count) {
+  const next = normalizeProgress(progress);
+  const value = Math.max(0, Math.min(3, Math.round(Number(count) || 0)));
+  if (typeof id !== "string" || !id.includes(":") || value < 1) return next;
+  const prev = Number(next.stars[id]) || 0;
+  next.stars[id] = Math.max(prev, value);
   return next;
 }
 

@@ -8,9 +8,10 @@ import { defaultGridId, defaultWord, difficultyLabel, gridById, wordByName } fro
 import { PALETTES, paletteById } from "./palette.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { mountSettingControls } from "./settings-panel.js";
+import { FULL_RATIO, starsEarned } from "./journey.js";
 import {
-  brushForWord,
   canRetouch,
+  sealedPaint,
   cellKey,
   cheerMessage,
   claimCoveredOccurrences,
@@ -135,23 +136,61 @@ function svgText(letter, className) {
   return node;
 }
 
+let ringSerial = 0;
+
+function letterSvg(className) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", className);
+  svg.setAttribute("viewBox", `0 0 ${GLYPH_VB} ${GLYPH_VB}`);
+  svg.setAttribute("aria-hidden", "true");
+  return svg;
+}
+
+/**
+ * El anillo negro va encima del color. La máscara enseña solo el filo
+ * (trazo exterior menos el interior) para que el relleno pueda meterse
+ * debajo sin tapar el hueco de la letra.
+ */
+function ringLayer(letter) {
+  const id = `glyph-ring-${(ringSerial += 1)}`;
+  const svg = letterSvg("letter-svg is-line");
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  const mask = document.createElementNS("http://www.w3.org/2000/svg", "mask");
+  mask.setAttribute("id", id);
+  mask.setAttribute("maskUnits", "userSpaceOnUse");
+  mask.setAttribute("maskContentUnits", "userSpaceOnUse");
+  mask.setAttribute("x", "-20");
+  mask.setAttribute("y", "-20");
+  mask.setAttribute("width", "140");
+  mask.setAttribute("height", "140");
+  const maskShow = svgText(letter, "L mask-show");
+  maskShow.setAttribute("fill", "#fff");
+  maskShow.setAttribute("stroke", "#fff");
+  const maskHide = svgText(letter, "L mask-hide");
+  maskHide.setAttribute("fill", "#000");
+  maskHide.setAttribute("stroke", "#000");
+  mask.append(maskShow, maskHide);
+  defs.append(mask);
+  const out = svgText(letter, "L out");
+  out.setAttribute("mask", `url(#${id})`);
+  svg.append(defs, out);
+  return { svg, out, maskShow, maskHide };
+}
+
 function createSurface(letter) {
   const glyph = document.createElement("div");
   glyph.className = "glyph";
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "letter-svg");
-  svg.setAttribute("viewBox", `0 0 ${GLYPH_VB} ${GLYPH_VB}`);
-  svg.setAttribute("aria-hidden", "true");
-  const out = svgText(letter, "L out");
+  const fill = letterSvg("letter-svg is-fill");
   const inn = svgText(letter, "L in");
-  svg.append(out, inn);
+  fill.append(inn);
 
   const view = document.createElement("canvas");
   view.className = "letter-canvas";
   view.width = SIZE;
   view.height = SIZE;
   const ctx = view.getContext("2d", { alpha: true });
-  glyph.append(svg, view);
+  const ring = ringLayer(letter);
+  glyph.append(fill, view, ring.svg);
 
   const mask = document.createElement("canvas");
   mask.width = SIZE;
@@ -166,8 +205,10 @@ function createSurface(letter) {
   return {
     letter,
     glyph,
-    out,
+    out: ring.out,
     inn,
+    maskShow: ring.maskShow,
+    maskHide: ring.maskHide,
     view,
     ctx,
     mask,
@@ -178,6 +219,38 @@ function createSurface(letter) {
     interior: 0,
     ratio: 0,
   };
+}
+
+/** Lo que el color puede cubrir: el blanco de la letra y un poco del filo. */
+export function maskReach(inner, tuck) {
+  return Math.max(0, inner) + Math.max(0, tuck) * 0.85;
+}
+
+function dilateAlpha(alpha, radius) {
+  if (radius <= 0) return alpha;
+  const next = new Uint8Array(alpha.length);
+  const r2 = radius * radius;
+  for (let y = 0; y < SIZE; y += 1) {
+    for (let x = 0; x < SIZE; x += 1) {
+      let on = 0;
+      for (let dy = -radius; dy <= radius && !on; dy += 1) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= SIZE) continue;
+        const row = yy * SIZE;
+        for (let dx = -radius; dx <= radius; dx += 1) {
+          if (dx * dx + dy * dy > r2) continue;
+          const xx = x + dx;
+          if (xx < 0 || xx >= SIZE) continue;
+          if (alpha[row + xx]) {
+            on = 1;
+            break;
+          }
+        }
+      }
+      next[y * SIZE + x] = on;
+    }
+  }
+  return next;
 }
 
 function drawInterior(ctx, letter, innerUser) {
@@ -200,17 +273,29 @@ function buildMask(state) {
   maskCtx.globalCompositeOperation = "source-over";
   maskCtx.globalAlpha = 1;
   maskCtx.clearRect(0, 0, SIZE, SIZE);
-  drawInterior(maskCtx, letter, state.innerUser ?? 3);
+  drawInterior(maskCtx, letter, maskReach(state.innerUser ?? 3, state.tuckUser ?? 0));
 
   const pixels = maskCtx.getImageData(0, 0, SIZE, SIZE).data;
   const alpha = new Uint8Array(SIZE * SIZE);
-  let interior = 0;
   for (let index = 0, pixel = 3; index < alpha.length; index += 1, pixel += 4) {
-    const on = pixels[pixel] > 140 ? 1 : 0;
-    alpha[index] = on;
-    interior += on;
+    alpha[index] = pixels[pixel] > 140 ? 1 : 0;
   }
-  state.maskAlpha = alpha;
+  const solid = dilateAlpha(alpha, 1);
+  const image = maskCtx.createImageData(SIZE, SIZE);
+  const data = image.data;
+  let interior = 0;
+  for (let index = 0; index < solid.length; index += 1) {
+    if (!solid[index]) continue;
+    interior += 1;
+    const offset = index * 4;
+    data[offset] = 255;
+    data[offset + 1] = 255;
+    data[offset + 2] = 255;
+    data[offset + 3] = 255;
+  }
+  maskCtx.clearRect(0, 0, SIZE, SIZE);
+  maskCtx.putImageData(image, 0, 0);
+  state.maskAlpha = solid;
   state.interior = interior;
 }
 
@@ -554,6 +639,7 @@ export function createGame(root, options) {
       button.setAttribute("role", "radio");
       button.setAttribute("aria-label", marker.name);
       button.dataset.tool = marker.id;
+      button.dataset.ink = marker.color;
       button.addEventListener("click", () => selectTool({ type: "color", color: marker.color, id: marker.id }));
       els.palette.append(button);
       swatches.push(button);
@@ -718,6 +804,7 @@ export function createGame(root, options) {
   let winTimer = 0;
   let cheerTimer = 0;
   let hintTimer = 0;
+  let hintsUsed = false;
   let measureTimer = 0;
   let renderFrame = 0;
   let coloringFrame = 0;
@@ -807,10 +894,14 @@ export function createGame(root, options) {
       const outer = stroke.outer.toFixed(2);
       const inner = stroke.inner.toFixed(2);
       state.out.setAttribute("stroke-width", outer);
+      state.maskShow.setAttribute("stroke-width", outer);
       state.inn.setAttribute("stroke-width", inner);
+      state.maskHide.setAttribute("stroke-width", inner);
       const nextInner = Number(inner);
-      if (!state.maskAlpha || state.innerUser !== nextInner) {
+      const nextTuck = Number(stroke.t.toFixed(2));
+      if (!state.maskAlpha || state.innerUser !== nextInner || state.tuckUser !== nextTuck) {
         state.innerUser = nextInner;
+        state.tuckUser = nextTuck;
         buildMask(state);
       }
       renderSurface(state);
@@ -1294,6 +1385,7 @@ export function createGame(root, options) {
     els.cheer.classList.remove("show", "victory");
     stroke = null;
     solvedOnce = false;
+    hintsUsed = false;
     dirty.clear();
     pending.clear();
     dirtyColoring.clear();
@@ -1311,7 +1403,7 @@ export function createGame(root, options) {
         word: currentWord,
         count: currentGrid.count,
         seed,
-        hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols) : null,
+        hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols, currentWord) : null,
       });
     } catch (error) {
       console.error(error);
@@ -1375,6 +1467,21 @@ export function createGame(root, options) {
     }
   }
 
+  let pulseAt = 0;
+
+  function pulseSwatch(color) {
+    const now = performance.now();
+    if (now - pulseAt < 700) return;
+    pulseAt = now;
+    const wanted = String(color || "").toLowerCase();
+    const button = swatches.find((node) => String(node.dataset.ink || "").toLowerCase() === wanted);
+    if (!button) return;
+    button.classList.remove("is-pulse");
+    void button.offsetWidth;
+    button.classList.add("is-pulse");
+    window.setTimeout(() => button.classList.remove("is-pulse"), 900);
+  }
+
   function dab(clientX, clientY, metrics, radiusScale = 1) {
     const hit = cellFromPoint(clientX, clientY, metrics);
     if (!hit) return;
@@ -1384,17 +1491,11 @@ export function createGame(root, options) {
     }
     const state = surfaces.get(cellKey(hit));
     if (!state?.maskAlpha) return;
-    const ink = wordInkAt(puzzle.occurrences, hit) || state.lockColor || null;
-    let paintTool = brushForWord(ink, tool);
-    if (paintTool.snapped) {
-      const marker = activeMarkers().find(
-        (item) => item.color.toLowerCase() === String(paintTool.color).toLowerCase(),
-      );
-      if (marker) {
-        paintTool = { type: "color", color: marker.color, id: marker.id };
-        if (tool.id !== marker.id) selectTool(paintTool);
-      }
+    if (sealedPaint(state.lockColor, tool) === "block") {
+      pulseSwatch(state.lockColor);
+      return;
     }
+    const paintTool = tool;
     if (!canRetouch(state.lockColor, paintTool)) return;
     const rect = state.view.getBoundingClientRect();
     const point = paintPoint(clientX, clientY, rect, SIZE);
@@ -1505,6 +1606,8 @@ export function createGame(root, options) {
     if (!stroke || (event?.pointerId !== undefined && event.pointerId !== stroke.pointerId)) return;
     audio.markerEnd();
     stroke = null;
+    sceneColoring?.endStroke?.();
+    finaleColoring?.endStroke?.();
     for (const state of surfaces.values()) state.lastFlat = null;
     window.clearTimeout(measureTimer);
     flushPaint();
@@ -1592,9 +1695,32 @@ export function createGame(root, options) {
     return out.toDataURL("image/jpeg", 0.72);
   }
 
+  function lettersAreFull() {
+    if (!puzzle?.occurrences?.length) return false;
+    for (const occurrence of puzzle.occurrences) {
+      for (const cell of occurrence.cells) {
+        const state = surfaces.get(cellKey(cell));
+        if (!state) return false;
+        const ratio = measureRatio(state);
+        state.ratio = ratio;
+        if (ratio < FULL_RATIO) return false;
+      }
+    }
+    return true;
+  }
+
+  function earnedStars() {
+    return starsEarned({
+      completed: total > 0 && found === total,
+      hintsUsed,
+      lettersFull: lettersAreFull(),
+    });
+  }
+
   function reportSolved() {
     if (solvedOnce || !puzzle || found !== total) return null;
     solvedOnce = true;
+    const stars = earnedStars();
     let image = "";
     try {
       image = snapshotPage();
@@ -1610,13 +1736,15 @@ export function createGame(root, options) {
       dateKey: session?.dateKey || "",
       title: session?.galleryTitle || word,
       image,
+      stars,
+      hintsUsed,
     });
     if (result && session?.kind === "daily") {
       if (Array.isArray(result.dates)) session.dates = result.dates;
       if (typeof result.streak === "number") session.streak = result.streak;
       renderDaily();
     }
-    return result;
+    return { ...(result || {}), stars, image };
   }
 
   function labelWin() {
@@ -1672,9 +1800,16 @@ export function createGame(root, options) {
       showFinale(drawing);
       return;
     }
-    reportSolved();
+    const solved = reportSolved();
     if (session?.kind === "level") {
-      onExit?.({ ceremony: true });
+      onExit?.({
+        ceremony: true,
+        stars: solved?.stars || 1,
+        word,
+        bookId: session.bookId,
+        levelIndex: session.levelIndex,
+        image: solved?.image || "",
+      });
       return;
     }
     labelWin();
@@ -1736,6 +1871,7 @@ export function createGame(root, options) {
     for (const node of els.cells.querySelectorAll(".pista")) node.classList.remove("pista");
     const target = cellElement(cell.r, cell.c);
     if (!target) return;
+    hintsUsed = true;
     target.classList.add("pista");
     els.hint.textContent = "Brilla la primera letra de una palabra.";
     window.clearTimeout(hintTimer);

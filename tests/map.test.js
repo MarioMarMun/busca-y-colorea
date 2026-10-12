@@ -13,8 +13,8 @@ import {
   roadPath,
   stickerColor,
 } from "../src/map.js";
-import { sceneMarkup } from "../src/doodles.js";
-import { chapterOpen, nextStop, starsFor } from "../src/journey.js";
+import { pathDecor, sceneMarkup } from "../src/doodles.js";
+import { chapterOpen, nextStop, starsEarned, starsFor, starsOn } from "../src/journey.js";
 
 describe("mapa del cuaderno", () => {
   it("serpentea por cada nivel, separado y lejos del borde", () => {
@@ -60,7 +60,19 @@ describe("mapa del cuaderno", () => {
       assert.match(scene, /class="doodle"/);
       assert.equal(scene.includes("mascot"), false);
       assert.equal(scene.includes("lila"), false);
+      const decor = pathDecor(book.id).map((bit) => bit.markup).join("");
+      assert.match(decor, /<svg/);
+      assert.equal(/gato|mascot/i.test(decor), false);
     }
+    const marBits = pathDecor("mar");
+    const mar = marBits.map((bit) => bit.markup).join("");
+    assert.match(mar, /class="wave"/);
+    assert.match(mar, /class="boat"/);
+    assert.equal(mar.includes('class="leaf"'), false);
+    assert.ok(marBits.length >= 6);
+    assert.match(pathDecor("animales").map((bit) => bit.markup).join(""), /class="paw"/);
+    assert.match(pathDecor("otono").map((bit) => bit.markup).join(""), /class="mushroom"/);
+    assert.match(pathDecor("navidad").map((bit) => bit.markup).join(""), /class="gift"/);
     assert.equal(roadPath([]), "");
     assert.equal(roadPath([{ x: 1, y: 2 }]), "M 1 2");
   });
@@ -84,6 +96,14 @@ describe("mapa del cuaderno", () => {
     assert.ok(tablet.nodes[4].x > tablet.nodes[5].x);
     assert.equal(chapterPath([]), "");
     assert.equal(layoutChapter(0, 3).nodes.length, 0);
+    assert.notEqual(layoutChapter(6, 3, "mar").road, layoutChapter(6, 3, "otono").road);
+    assert.notEqual(layoutChapter(6, 3, "otono").road, layoutChapter(6, 3, "navidad").road);
+    assert.notEqual(layoutChapter(6, 3, "mar").road, layoutChapter(6, 3, "animales").road);
+    for (const book of BOOKS) {
+      const page = layoutChapter(book.levels.length, 3, book.id);
+      assert.equal(page.road.startsWith("M "), true);
+      assert.ok(page.nodes[0].x < page.nodes[1].x);
+    }
   });
 
   it("gratis es Animales; el siguiente capítulo abre el paywall", () => {
@@ -95,6 +115,15 @@ describe("mapa del cuaderno", () => {
     assert.equal(nextStop(animales, BOOKS, false).kind, "paywall");
     assert.equal(nextStop(animales, BOOKS, false).bookId, "mar");
     assert.deepEqual(nextStop(animales, BOOKS, true), { kind: "level", bookId: "mar", index: 0 });
-    assert.equal(starsFor([levelId("animales", 0), levelId("animales", 1)], BOOKS[0]), 6);
+    const done = [levelId("animales", 0), levelId("animales", 1)];
+    assert.equal(starsFor(done, BOOKS[0]), 2);
+    assert.equal(starsFor(done, BOOKS[0], { "animales:0": 3, "animales:1": 2 }), 5);
+    assert.equal(starsOn({}, "animales:0", done), 1);
+    assert.equal(starsOn({ "animales:0": 2 }, "animales:0", done), 2);
+    assert.equal(starsOn({ "animales:0": 3 }, "animales:3", done), 0);
+    assert.equal(starsEarned({ completed: false, hintsUsed: false, lettersFull: true }), 0);
+    assert.equal(starsEarned({ completed: true, hintsUsed: true, lettersFull: false }), 1);
+    assert.equal(starsEarned({ completed: true, hintsUsed: false, lettersFull: false }), 2);
+    assert.equal(starsEarned({ completed: true, hintsUsed: false, lettersFull: true }), 3);
   });
 });

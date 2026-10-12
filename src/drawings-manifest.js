@@ -6,7 +6,7 @@ export const DRAWINGS = {
     "zones": "dibujos/ARBOL.zonas.png",
     "width": 748,
     "height": 960,
-    "regionCount": 104
+    "regionCount": 99
   },
   "ARDILLA": {
     "label": "la ardilla",
@@ -30,7 +30,7 @@ export const DRAWINGS = {
     "zones": "dibujos/BELLOTA.zonas.png",
     "width": 960,
     "height": 859,
-    "regionCount": 82
+    "regionCount": 66
   },
   "CABALLO": {
     "label": "el caballo",
@@ -38,7 +38,7 @@ export const DRAWINGS = {
     "zones": "dibujos/CABALLO.zonas.png",
     "width": 941,
     "height": 960,
-    "regionCount": 29
+    "regionCount": 30
   },
   "CALABAZA": {
     "label": "la calabaza",
@@ -46,7 +46,7 @@ export const DRAWINGS = {
     "zones": "dibujos/CALABAZA.zonas.png",
     "width": 960,
     "height": 863,
-    "regionCount": 22
+    "regionCount": 14
   },
   "CAMPANA": {
     "label": "la campana",
@@ -54,7 +54,7 @@ export const DRAWINGS = {
     "zones": "dibujos/CAMPANA.zonas.png",
     "width": 960,
     "height": 724,
-    "regionCount": 78
+    "regionCount": 66
   },
   "CANGREJO": {
     "label": "el cangrejo",
@@ -78,7 +78,7 @@ export const DRAWINGS = {
     "zones": "dibujos/CONCHA.zonas.png",
     "width": 960,
     "height": 743,
-    "regionCount": 31
+    "regionCount": 24
   },
   "CONEJO": {
     "label": "el conejo",
@@ -86,7 +86,7 @@ export const DRAWINGS = {
     "zones": "dibujos/CONEJO.zonas.png",
     "width": 596,
     "height": 960,
-    "regionCount": 18
+    "regionCount": 16
   },
   "COPO": {
     "label": "el copo",
@@ -94,7 +94,7 @@ export const DRAWINGS = {
     "zones": "dibujos/COPO.zonas.png",
     "width": 960,
     "height": 602,
-    "regionCount": 45
+    "regionCount": 37
   },
   "ESTRELLA": {
     "label": "la estrella",
@@ -102,7 +102,7 @@ export const DRAWINGS = {
     "zones": "dibujos/ESTRELLA.zonas.png",
     "width": 960,
     "height": 575,
-    "regionCount": 22
+    "regionCount": 14
   },
   "FLOR": {
     "label": "la flor",
@@ -110,7 +110,7 @@ export const DRAWINGS = {
     "zones": "dibujos/FLOR.zonas.png",
     "width": 948,
     "height": 960,
-    "regionCount": 45
+    "regionCount": 37
   },
   "FOCA": {
     "label": "la foca",
@@ -118,7 +118,7 @@ export const DRAWINGS = {
     "zones": "dibujos/FOCA.zonas.png",
     "width": 960,
     "height": 652,
-    "regionCount": 25
+    "regionCount": 22
   },
   "GATO": {
     "label": "el gato",
@@ -134,7 +134,7 @@ export const DRAWINGS = {
     "zones": "dibujos/HOJA.zonas.png",
     "width": 960,
     "height": 704,
-    "regionCount": 15
+    "regionCount": 9
   },
   "LEON": {
     "label": "el león",
@@ -142,7 +142,7 @@ export const DRAWINGS = {
     "zones": "dibujos/LEON.zonas.png",
     "width": 881,
     "height": 960,
-    "regionCount": 18
+    "regionCount": 17
   },
   "MANZANA": {
     "label": "la manzana",
@@ -150,7 +150,7 @@ export const DRAWINGS = {
     "zones": "dibujos/MANZANA.zonas.png",
     "width": 846,
     "height": 960,
-    "regionCount": 33
+    "regionCount": 21
   },
   "PATO": {
     "label": "el pato",
@@ -158,7 +158,7 @@ export const DRAWINGS = {
     "zones": "dibujos/PATO.zonas.png",
     "width": 960,
     "height": 667,
-    "regionCount": 18
+    "regionCount": 17
   },
   "PERRO": {
     "label": "el perro",
@@ -174,7 +174,7 @@ export const DRAWINGS = {
     "zones": "dibujos/PEZ.zonas.png",
     "width": 960,
     "height": 746,
-    "regionCount": 20
+    "regionCount": 19
   },
   "PULPO": {
     "label": "el pulpo",
@@ -182,7 +182,7 @@ export const DRAWINGS = {
     "zones": "dibujos/PULPO.zonas.png",
     "width": 960,
     "height": 839,
-    "regionCount": 82
+    "regionCount": 81
   },
   "RANA": {
     "label": "la rana",
@@ -198,7 +198,7 @@ export const DRAWINGS = {
     "zones": "dibujos/REGALO.zonas.png",
     "width": 741,
     "height": 960,
-    "regionCount": 80
+    "regionCount": 73
   },
   "SETA": {
     "label": "la seta",
@@ -206,7 +206,7 @@ export const DRAWINGS = {
     "zones": "dibujos/SETA.zonas.png",
     "width": 960,
     "height": 530,
-    "regionCount": 25
+    "regionCount": 23
   },
   "SOL": {
     "label": "el sol",
@@ -214,7 +214,7 @@ export const DRAWINGS = {
     "zones": "dibujos/SOL.zonas.png",
     "width": 960,
     "height": 689,
-    "regionCount": 9
+    "regionCount": 3
   },
   "VELA": {
     "label": "la vela",
@@ -222,7 +222,7 @@ export const DRAWINGS = {
     "zones": "dibujos/VELA.zonas.png",
     "width": 960,
     "height": 829,
-    "regionCount": 39
+    "regionCount": 31
   },
   "ZORRO": {
     "label": "el zorro",
@@ -230,6 +230,6 @@ export const DRAWINGS = {
     "zones": "dibujos/ZORRO.zonas.png",
     "width": 857,
     "height": 960,
-    "regionCount": 17
+    "regionCount": 16
   }
 };

@@ -93,21 +93,38 @@ export function layoutTrail(count, phase = 0) {
   };
 }
 
+const PATH_STYLE = {
+  animales: { lift: 6.4, bow: 0.26, drop: 0.42, ripple: 2.4, freq: 1.15, phase: 0.4 },
+  mar: { lift: -8.2, bow: 0.4, drop: 0.7, ripple: 4.6, freq: 0.9, phase: 0.15 },
+  otono: { lift: 9.2, bow: 0.2, drop: 0.3, ripple: 3.6, freq: 1.45, phase: 1.2 },
+  navidad: { lift: 5.4, bow: 0.34, drop: 0.55, ripple: 2.8, freq: 0.72, phase: 2.1 },
+};
+
+export function pathStyle(bookId) {
+  return PATH_STYLE[bookId] || PATH_STYLE.animales;
+}
+
 /** Curva de un camino que cabe en la página: rectas suaves y giros al borde. */
-export function chapterPath(nodes, width = 100) {
+export function chapterPath(nodes, width = 100, style = PATH_STYLE.animales) {
   if (!nodes?.length) return "";
+  const liftAmount = style?.lift ?? PATH_STYLE.animales.lift;
+  const bowAmount = style?.bow ?? PATH_STYLE.animales.bow;
   let path = `M ${nodes[0].x} ${nodes[0].y}`;
   for (let index = 1; index < nodes.length; index += 1) {
     const previous = nodes[index - 1];
     const next = nodes[index];
-    if (Math.abs(next.y - previous.y) < 1) {
+    if (Math.abs(next.y - previous.y) < 8) {
       const mid = (previous.x + next.x) / 2;
-      const lift = previous.x < next.x ? -3.2 : 3.2;
+      const lift = (previous.x < next.x ? -1 : 1) * liftAmount;
       path += ` Q ${round(mid)} ${round(previous.y + lift)} ${next.x} ${next.y}`;
     } else {
-      const side = previous.x > width / 2 ? 1 : -1;
-      const bow = width * 0.1 * side;
-      path += ` C ${round(previous.x + bow)} ${previous.y} ${round(next.x + bow)} ${next.y} ${next.x} ${next.y}`;
+      const inward = previous.x > width / 2 ? -1 : 1;
+      const bow = width * bowAmount * inward;
+      const drop = style?.drop ?? 0.4;
+      const midY = (previous.y + next.y) / 2;
+      const c1y = previous.y + (midY - previous.y) * drop;
+      const c2y = next.y + (midY - next.y) * drop;
+      path += ` C ${round(previous.x + bow)} ${round(c1y)} ${round(next.x + bow)} ${round(c2y)} ${next.x} ${next.y}`;
     }
   }
   return path;
@@ -117,30 +134,35 @@ export function chapterPath(nodes, width = 100) {
  * Un capítulo entero en la página, sin bajar.
  * Las filas van y vuelven. `columns` es 3 en el teléfono y 4 en la tablet.
  */
-export function layoutChapter(count, columns) {
+export function layoutChapter(count, columns, bookId = "animales") {
   const cols = Math.max(1, columns | 0);
   const total = Math.max(0, count | 0);
   const rows = Math.max(1, Math.ceil(total / cols) || 1);
   const width = 100;
   const height = 100;
-  const mx = cols >= 4 ? 14 : 17;
-  const my = rows <= 2 ? 14 : 16;
-  const nodes = [];
-  for (let index = 0; index < total; index += 1) {
-    const row = Math.floor(index / cols);
-    const col = index % cols;
-    const visualCol = row % 2 === 0 ? col : cols - 1 - col;
-    const x = cols === 1 ? 50 : mx + (visualCol * (width - 2 * mx)) / (cols - 1);
-    const y = rows === 1 ? 50 : my + (row * (height - 2 * my)) / (rows - 1);
-    nodes.push({ index, x: round(x), y: round(y) });
-  }
+    const mx = cols >= 4 ? 14 : 17;
+    const style = pathStyle(bookId);
+    const my = rows <= 2 ? 30 : 18;
+    const span = rows <= 2 ? 40 : 64;
+    const nodes = [];
+    for (let index = 0; index < total; index += 1) {
+      const row = Math.floor(index / cols);
+      const col = index % cols;
+      const visualCol = row % 2 === 0 ? col : cols - 1 - col;
+      const x = cols === 1 ? 50 : mx + (visualCol * (width - 2 * mx)) / (cols - 1);
+      const baseY = rows === 1 ? 50 : my + (row * span) / Math.max(rows - 1, 1);
+      const wave = Math.sin(visualCol * style.freq + style.phase + row) * style.ripple;
+      const y = Math.min(88, Math.max(12, baseY + wave));
+      nodes.push({ index, x: round(x), y: round(y) });
+    }
   return {
     width,
     height,
     columns: cols,
     rows,
     nodes,
-    road: chapterPath(nodes, width),
+    road: chapterPath(nodes, width, pathStyle(bookId)),
+    bookId,
   };
 }
 

@@ -164,17 +164,43 @@ export function createColoring(canvas, drawing) {
     }
   }
 
+  let strokeId = null;
+
+  function nearRegion(x, y, id) {
+    const px = Math.min(zoneW - 1, Math.max(0, Math.round((x / 100) * zoneW)));
+    const py = Math.min(zoneH - 1, Math.max(0, Math.round((y / 100) * zoneH)));
+    const r2 = STROKE_SLOP * STROKE_SLOP;
+    for (let dy = -STROKE_SLOP; dy <= STROKE_SLOP; dy += 1) {
+      const yy = py + dy;
+      if (yy < 0 || yy >= zoneH) continue;
+      const row = yy * zoneW;
+      for (let dx = -STROKE_SLOP; dx <= STROKE_SLOP; dx += 1) {
+        if (dx * dx + dy * dy > r2) continue;
+        const xx = px + dx;
+        if (xx < 0 || xx >= zoneW) continue;
+        if (labels[row + xx] === id) return true;
+      }
+    }
+    return false;
+  }
+
   function dab(clientX, clientY, radius, color, erasing, brush) {
     if (!ready) return false;
     const local = localFromClient(clientX, clientY);
     if (!local) return false;
-    const id = hitRegion(local.x, local.y);
+    const hit = hitRegion(local.x, local.y);
+    const id = strokeRegion(strokeId, hit, strokeId ? nearRegion(local.x, local.y, strokeId) : false);
     if (!id) return false;
+    if (!strokeId) strokeId = id;
     const px = (local.x / 100) * zoneW;
     const py = (local.y / 100) * zoneH;
     const pr = (radius / 100) * Math.min(zoneW, zoneH);
     blendStamp(id, px, py, pr, color, Boolean(erasing), brush);
     return true;
+  }
+
+  function endStroke() {
+    strokeId = null;
   }
 
   function render() {
@@ -209,5 +235,18 @@ export function createColoring(canvas, drawing) {
     render();
   }
 
-  return { dab, render, resize, hitRegion, localFromClient };
+  return { dab, render, resize, hitRegion, localFromClient, endStroke };
+}
+
+/** Píxeles de zona en los que el dedo aún cuenta como la zona de partida. */
+export const STROKE_SLOP = 12;
+
+/**
+ * El trazo se queda en la zona donde empezó.
+ * Si el dedo se va más allá de la tolerancia, no salta a la zona de al lado.
+ */
+export function strokeRegion(locked, hit, near) {
+  if (!locked) return hit || null;
+  if (hit === locked || near) return locked;
+  return null;
 }

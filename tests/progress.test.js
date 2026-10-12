@@ -4,6 +4,7 @@ import { MARKERS } from "../src/palette.js";
 import {
   PAINT_RATIO,
   brushForWord,
+  sealedPaint,
   canRetouch,
   cellKey,
   cheerMessage,
@@ -214,15 +215,15 @@ describe("pintura", () => {
     assert.equal(claimWordInk(words, { r: 0, c: 2 }, "#6FCBAE"), "#F4826C");
     assert.equal(down.ink, "#F4826C");
     assert.equal(wordInkAt(words, { r: 2, c: 2 }), "#F4826C");
-    assert.deepEqual(brushForWord("#F4826C", { type: "color", color: "#6FCBAE", id: "menta" }), {
-      type: "color",
-      color: "#F4826C",
-      snapped: true,
-    });
+    const other = brushForWord("#F4826C", { type: "color", color: "#6FCBAE", id: "menta" });
+    assert.equal(other.snapped, false);
+    assert.equal(other.color, "#6FCBAE");
     assert.equal(brushForWord("#F4826C", { type: "erase", id: "goma" }).type, "erase");
-    assert.equal(brushForWord("#F4826C", { type: "erase", id: "goma" }).snapped, false);
-    assert.equal(brushForWord(null, { type: "color", color: "#6FCBAE" }).snapped, false);
-    assert.equal(brushForWord("#f4826c", { type: "color", color: "#F4826C" }).snapped, false);
+    assert.equal(sealedPaint(null, { type: "color", color: "#6FCBAE" }), "open");
+    assert.equal(sealedPaint("#F4826C", { type: "color", color: "#F4826C" }), "ok");
+    assert.equal(sealedPaint("#f4826c", { type: "color", color: "#F4826C" }), "ok");
+    assert.equal(sealedPaint("#F4826C", { type: "color", color: "#6FCBAE" }), "block");
+    assert.equal(sealedPaint("#F4826C", { type: "erase", id: "goma" }), "block");
   });
 
   it("los ánimos cambian y no repiten el anterior", () => {

@@ -89,3 +89,55 @@ export function streakLabel(count, todayDone) {
   const days = count === 1 ? "1 día" : `${count} días`;
   return todayDone ? `Racha de ${days}` : `Racha de ${days} · hoy pendiente`;
 }
+
+/** Reloj de Europa/Madrid: hora, minuto y segundo. */
+export function madridClock(date = new Date()) {
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = Object.fromEntries(
+    fmt
+      .formatToParts(date)
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    hour: Number(parts.hour) % 24,
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
+/** Milisegundos hasta la próxima medianoche en Europa/Madrid. */
+export function msUntilNextMadridDay(date = new Date()) {
+  const { hour, minute, second } = madridClock(date);
+  const elapsed = hour * 3600 + minute * 60 + second;
+  return (24 * 3600 - elapsed) * 1000;
+}
+
+export function countdownLabel(ms) {
+  const total = Math.max(0, Math.floor(Number(ms) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const hh = String(hours).padStart(2, "0");
+  const mm = String(minutes).padStart(2, "0");
+  return `Nuevo reto en ${hh}:${mm}`;
+}
+
+const WEEK = ["L", "M", "X", "J", "V", "S", "D"];
+
+/** Lunes a domingo de la semana de `today`, en claves de fecha. */
+export function weekStrip(dates, today) {
+  const [year, month, day] = String(today).split("-").map(Number);
+  const weekday = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+  const monday = shiftDateKey(today, -weekday);
+  const done = new Set(dates || []);
+  return WEEK.map((label, index) => {
+    const key = shiftDateKey(monday, index);
+    return { key, label, done: done.has(key), today: key === today };
+  });
+}

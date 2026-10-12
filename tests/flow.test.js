@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { maskReach } from "../src/game.js";
 
 const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
 const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
@@ -22,5 +23,8 @@ describe("pista y relleno", () => {
     assert.equal(game.includes("fillLetter"), false);
     assert.equal(game.includes("state.flat"), false);
     assert.match(game, /state\.ratio = measureRatio\(state\)/);
+    assert.match(game, /is-line/);
+    assert.ok(maskReach(3.5, 4) > 3.5);
+    assert.ok(maskReach(3.5, 4) < 3.5 + 4);
   });
 });
