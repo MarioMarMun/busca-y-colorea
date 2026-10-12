@@ -42,6 +42,50 @@ export function glyphStroke(cellCss, viewportWidth = 390) {
   return { outlinePx, t, f, outer: f + 2 * t, inner: f };
 }
 
+/**
+ * Cuadrado de la letra dentro de la casilla. En el teléfono la casilla es
+ * más alta que ancha y la letra queda centrada; el dedo se mide contra este
+ * cuadrado, en píxeles CSS (clientX / getBoundingClientRect), sin devicePixelRatio.
+ */
+export function glyphBox(cellLeft, cellTop, cellW, cellH) {
+  const side = Math.min(cellW, cellH);
+  const left = cellLeft + (cellW - side) / 2;
+  const top = cellTop + (cellH - side) / 2;
+  return { left, top, width: side, height: side, right: left + side, bottom: top + side };
+}
+
+/** null si el dedo cae en el hueco de la casilla, fuera de la letra. */
+export function paintPoint(clientX, clientY, box, size) {
+  if (!box || !(box.width > 0) || !(box.height > 0)) return null;
+  if (clientX < box.left || clientY < box.top || clientX > box.right || clientY > box.bottom) return null;
+  return {
+    x: ((clientX - box.left) / box.width) * size,
+    y: ((clientY - box.top) / box.height) * size,
+  };
+}
+
+/** Extremos de la raya en píxeles CSS del tablero, centrados en cada casilla. */
+export function lineEndsInPixels(ends, cols, rows, width, height) {
+  const cw = width / cols;
+  const ch = height / rows;
+  return {
+    x1: ends.x1 * cw,
+    y1: ends.y1 * ch,
+    x2: ends.x2 * cw,
+    y2: ends.y2 * ch,
+  };
+}
+
+/**
+ * Grosor de la raya, como en la partida anterior: 0.36 de la casilla.
+ * En píxeles CSS (no en unidades estiradas) para que siga redonda
+ * cuando la fila es más alta que ancha.
+ */
+export function wordLineThickness(cellW, cellH) {
+  const side = Math.min(cellW, cellH);
+  return Math.max(2, side * 0.36);
+}
+
 function feltGrainCanvas() {
   if (feltGrain) return feltGrain;
   const canvas = document.createElement("canvas");
@@ -80,10 +124,6 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function glyphY() {
-  return SIZE * 0.5 + FONT_PX * 0.33;
-}
-
 function applyFont(ctx) {
   ctx.font = `600 ${FONT_PX}px "Fredoka", sans-serif`;
   ctx.textAlign = "center";
@@ -116,8 +156,6 @@ function svgText(letter, className) {
   return node;
 }
 
-let glyphSerial = 0;
-
 function createSurface(letter) {
   const glyph = document.createElement("div");
   glyph.className = "glyph";
@@ -125,27 +163,14 @@ function createSurface(letter) {
   svg.setAttribute("class", "letter-svg");
   svg.setAttribute("viewBox", `0 0 ${GLYPH_VB} ${GLYPH_VB}`);
   svg.setAttribute("aria-hidden", "true");
-  const maskId = `ink-${glyphSerial += 1}`;
-  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-  const clip = document.createElementNS("http://www.w3.org/2000/svg", "mask");
-  clip.setAttribute("id", maskId);
-  clip.setAttribute("maskUnits", "userSpaceOnUse");
-  clip.setAttribute("x", "-8");
-  clip.setAttribute("y", "-8");
-  clip.setAttribute("width", "116");
-  clip.setAttribute("height", "116");
-  const maskText = svgText(letter, "L in");
-  clip.append(maskText);
-  defs.append(clip);
   const out = svgText(letter, "L out");
   const inn = svgText(letter, "L in");
-  svg.append(defs, out, inn);
+  svg.append(out, inn);
 
   const view = document.createElement("canvas");
   view.className = "letter-canvas";
   view.width = SIZE;
   view.height = SIZE;
-  view.style.setProperty("--ink-mask", `url(#${maskId})`);
   const ctx = view.getContext("2d", { alpha: true });
   glyph.append(svg, view);
 
@@ -164,7 +189,6 @@ function createSurface(letter) {
     glyph,
     out,
     inn,
-    maskText,
     view,
     ctx,
     mask,
@@ -177,15 +201,27 @@ function createSurface(letter) {
   };
 }
 
+function drawInterior(ctx, letter, innerUser) {
+  const scale = SIZE / GLYPH_VB;
+  ctx.font = `600 ${GLYPH_FS * scale}px Fredoka, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.lineWidth = Math.max(0, innerUser) * scale;
+  ctx.strokeStyle = "#000";
+  ctx.fillStyle = "#000";
+  ctx.strokeText(letter, SIZE / 2, GLYPH_Y * scale);
+  ctx.fillText(letter, SIZE / 2, GLYPH_Y * scale);
+}
+
 function buildMask(state) {
   const { maskCtx, letter } = state;
   maskCtx.setTransform(1, 0, 0, 1, 0, 0);
   maskCtx.globalCompositeOperation = "source-over";
   maskCtx.globalAlpha = 1;
   maskCtx.clearRect(0, 0, SIZE, SIZE);
-  applyFont(maskCtx);
-  maskCtx.fillStyle = "#000";
-  maskCtx.fillText(letter, SIZE / 2, glyphY());
+  drawInterior(maskCtx, letter, state.innerUser ?? 3);
 
   const pixels = maskCtx.getImageData(0, 0, SIZE, SIZE).data;
   const alpha = new Uint8Array(SIZE * SIZE);
@@ -200,17 +236,21 @@ function buildMask(state) {
 }
 
 function renderSurface(state) {
-  const { ctx, buffer } = state;
+  const { ctx, buffer, mask } = state;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   ctx.clearRect(0, 0, SIZE, SIZE);
   ctx.drawImage(buffer, 0, 0);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(mask, 0, 0);
   ctx.save();
   ctx.globalCompositeOperation = "source-atop";
   ctx.globalAlpha = 0.22;
   ctx.drawImage(feltGrainCanvas(), 0, 0, SIZE, SIZE);
   ctx.restore();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
 }
 
 function measureRatio(state) {
@@ -768,6 +808,7 @@ export function createGame(root, options) {
     sceneColoring?.resize();
     if (finaleColoring && !els.finale.hidden) fitFinale();
     rebuildGlyphs(false);
+    layoutLines();
   }
 
   function rebuildGlyphs(force) {
@@ -784,8 +825,11 @@ export function createGame(root, options) {
       const inner = stroke.inner.toFixed(2);
       state.out.setAttribute("stroke-width", outer);
       state.inn.setAttribute("stroke-width", inner);
-      state.maskText.setAttribute("stroke-width", inner);
-      if (!state.maskAlpha) buildMask(state);
+      const nextInner = Number(inner);
+      if (!state.maskAlpha || state.innerUser !== nextInner) {
+        state.innerUser = nextInner;
+        buildMask(state);
+      }
       renderSurface(state);
     }
   }
@@ -1019,15 +1063,48 @@ export function createGame(root, options) {
     return dominantColor(weights) || (tool.type === "color" ? tool.color : inkFallback());
   }
 
+  function layoutLines() {
+    if (!marks || !puzzle) return;
+    const rect = els.cells.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
+    if (width < 2 || height < 2) return;
+    marks.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    marks.setAttribute("preserveAspectRatio", "none");
+    const thickness = wordLineThickness(width / puzzle.cols, height / puzzle.rows);
+    for (const line of marks.querySelectorAll("line")) {
+      const ends = lineEndsInPixels(
+        {
+          x1: Number(line.dataset.c1) + 0.5,
+          y1: Number(line.dataset.r1) + 0.5,
+          x2: Number(line.dataset.c2) + 0.5,
+          y2: Number(line.dataset.r2) + 0.5,
+        },
+        puzzle.cols,
+        puzzle.rows,
+        width,
+        height,
+      );
+      line.setAttribute("x1", String(ends.x1));
+      line.setAttribute("y1", String(ends.y1));
+      line.setAttribute("x2", String(ends.x2));
+      line.setAttribute("y2", String(ends.y2));
+      line.setAttribute("stroke-width", String(thickness));
+      line.setAttribute("stroke-linecap", "round");
+    }
+  }
+
   function strikeWord(occurrence, color) {
-    const ends = lineThrough(occurrence.cells);
+    const first = occurrence.cells[0];
+    const last = occurrence.cells[occurrence.cells.length - 1];
     const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    line.setAttribute("x1", String(ends.x1));
-    line.setAttribute("y1", String(ends.y1));
-    line.setAttribute("x2", String(ends.x2));
-    line.setAttribute("y2", String(ends.y2));
+    line.dataset.c1 = String(first.c);
+    line.dataset.r1 = String(first.r);
+    line.dataset.c2 = String(last.c);
+    line.dataset.r2 = String(last.r);
     line.setAttribute("stroke", color);
     marks?.append(line);
+    layoutLines();
     for (const cell of occurrence.cells) {
       const node = cellElement(cell.r, cell.c);
       const state = surfaces.get(cellKey(cell));
@@ -1200,7 +1277,7 @@ export function createGame(root, options) {
 
   async function prepareSurfaces() {
     if (document.fonts?.load) {
-      await document.fonts.load(`600 ${FONT_PX}px "Fredoka"`);
+      await document.fonts.load(`600 ${GLYPH_FS * (SIZE / GLYPH_VB)}px "Fredoka"`);
     }
     await document.fonts?.ready;
     glyphsReady = true;
@@ -1325,13 +1402,10 @@ export function createGame(root, options) {
     const state = surfaces.get(cellKey(hit));
     if (!state?.maskAlpha || !canRetouch(state.lockColor, tool)) return;
     const rect = state.view.getBoundingClientRect();
-    if (rect.width < 2 || clientX < rect.left || clientY < rect.top || clientX > rect.right || clientY > rect.bottom) {
-      return;
-    }
-    const x = ((clientX - rect.left) / rect.width) * SIZE;
-    const y = ((clientY - rect.top) / rect.height) * SIZE;
+    const point = paintPoint(clientX, clientY, rect, SIZE);
+    if (!point) return;
     const radius = (tool.type === "erase" ? ERASER_PX : BRUSH_PX) * radiusScale;
-    stampMarker(state.bufferCtx, x, y, radius, tool.color, tool.type === "erase", settings.brush);
+    stampMarker(state.bufferCtx, point.x, point.y, radius, tool.color, tool.type === "erase", settings.brush);
     dirty.add(state);
     pending.add(state);
     if (!renderFrame) {
@@ -1598,6 +1672,10 @@ export function createGame(root, options) {
       return;
     }
     reportSolved();
+    if (session?.kind === "level") {
+      onExit?.({ ceremony: true });
+      return;
+    }
     labelWin();
     els.win.hidden = false;
     els.winNew.focus();

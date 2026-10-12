@@ -8,16 +8,27 @@ import {
   BOOKS,
   bookProgress,
   isBookComplete,
-  isLevelOpen,
   levelId,
   levelSeed,
 } from "./books.js";
 import { loadProgress, saveProgress, withDaily, withLevel, withSeen } from "./campaign.js";
-import { dailySpec, flameMarkup, madridDateKey, streakEnding, streakLabel } from "./daily.js";
-import { drawingFor, drawingMarkup } from "./drawings.js";
+import { dailySpec, flameMarkup, madridDateKey, monthGrid, monthTitle, streakEnding, streakLabel } from "./daily.js";
+import { sceneMarkup } from "./doodles.js";
+import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
 import { gridById } from "./levels.js";
+import {
+  STICKER_COLORS,
+  layoutTrail,
+  nodeStatus,
+  phaseFor,
+  primaryCurrent,
+  roadColor,
+  reachedCount,
+  roadPath,
+  stickerColor,
+} from "./map.js";
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { mountSettingControls } from "./settings-panel.js";
@@ -91,6 +102,9 @@ export function createShell(root, { words, grids, homeSeed }) {
   let progress = loadProgress();
   let game = null;
   let viewing = null;
+  let lastSolved = null;
+  let pendingNote = null;
+  let ceremonyTimer = 0;
   const unlocks = { palettes: [], brushes: [], text: {} };
 
   function todayKey() {
@@ -148,9 +162,11 @@ export function createShell(root, { words, grids, homeSeed }) {
     playRoot.hidden = true;
   }
 
-  function enterHome() {
+  function enterHome(animate = true) {
     homeRoot.hidden = false;
+    homeRoot.scrollTop = 0;
     homeRoot.classList.remove("screen-in");
+    if (!animate) return;
     void homeRoot.offsetWidth;
     homeRoot.classList.add("screen-in");
   }
@@ -159,214 +175,332 @@ export function createShell(root, { words, grids, homeSeed }) {
     return pages.find((page) => page.kind === "level" && page.bookId === book.id && page.levelIndex === index) || null;
   }
 
-  function renderHome(pages) {
-    const today = todayKey();
-    const streak = streakEnding(progress.daily, today);
-    const todayDone = progress.daily.includes(today);
-    const active = BOOKS.filter((book) => !isBookComplete(progress.completed, book));
-    const finished = BOOKS.filter((book) => isBookComplete(progress.completed, book));
+  function artSrc(word) {
+    const drawing = drawingFor(word);
+    if (!drawing) return "";
+    const base = import.meta.env?.BASE_URL ?? "./";
+    return `${base}${drawing.image}`;
+  }
 
-    homeRoot.replaceChildren();
-    const view = document.createElement("div");
-    view.className = "home";
+  function flushNote() {
+    if (!pendingNote) return;
+    const payload = pendingNote;
+    pendingNote = null;
+    showNote(payload.title, payload.text, payload.kicker);
+  }
 
-    const header = document.createElement("header");
-    header.className = "top home-top";
-    header.innerHTML = `
-      <p class="eyebrow">Tu estantería</p>
-      <div class="hero">
-        <h1>Busca y colorea</h1>
-        <button type="button" id="home-gear" class="gear" aria-label="Ajustes">${GEAR}</button>
-      </div>
-    `;
-    view.append(header);
-
-    const actions = document.createElement("div");
-    actions.className = "home-actions";
-
-    const daily = document.createElement("button");
-    daily.type = "button";
-    daily.id = "daily-open";
-    daily.className = "action-card daily";
-    daily.innerHTML = `
-      <span class="flame-block">${flameMarkup()}<strong>Reto diario</strong></span>
-      <small id="streak-label">${streakLabel(streak, todayDone)}</small>
-    `;
-    daily.addEventListener("click", openDaily);
-
-    const gallery = document.createElement("button");
-    gallery.type = "button";
-    gallery.id = "gallery-open";
-    gallery.className = "action-card";
-    gallery.innerHTML = `<strong>Galería</strong><small>${pages.length ? `${pages.length} páginas` : "El álbum"}</small>`;
-    gallery.addEventListener("click", () => showGallery(pages));
-
-    const free = document.createElement("button");
-    free.type = "button";
-    free.id = "free-open";
-    free.className = "action-card";
-    free.innerHTML = `<strong>Juego libre</strong><small>Palabra y tamaño</small>`;
-    free.addEventListener("click", openFree);
-
-    actions.append(daily, gallery, free);
-    view.append(actions);
-
-    const mapTitle = document.createElement("h2");
-    mapTitle.className = "section-title";
-    mapTitle.textContent = "Libros";
-    view.append(mapTitle);
-
-    const map = document.createElement("div");
-    map.className = "book-map";
-    map.id = "book-map";
-    if (!active.length) {
-      const empty = document.createElement("p");
-      empty.className = "hint";
-      empty.textContent = "Los cuatro libros están en la estantería.";
-      map.append(empty);
+  function queueCeremony(info) {
+    try {
+      sessionStorage.setItem(
+        "busca-fiesta",
+        JSON.stringify({
+          bookId: info.bookId,
+          index: info.index,
+          word: info.word || "",
+          image: info.image || "",
+        }),
+      );
+    } catch {
+      /* Safari privado a veces no deja escribir. */
     }
-    for (const book of active) {
-      const done = bookProgress(progress.completed, book);
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "book-card";
-      card.style.setProperty("--tint", book.tint);
-      card.innerHTML = `
-        <span class="book-art">${drawingMarkup(drawingFor(book.levels[0].word))}</span>
-        <span class="book-name">${book.name}</span>
-        <span class="book-meta">${done}/${book.levels.length} · ${book.blurb}</span>
-      `;
-      card.addEventListener("click", () => showBook(book, pages));
-      map.append(card);
-    }
-    view.append(map);
+  }
 
-    const shelfTitle = document.createElement("h2");
-    shelfTitle.className = "section-title";
-    shelfTitle.textContent = "Estantería";
-    view.append(shelfTitle);
+  function takeCeremony() {
+    try {
+      const raw = sessionStorage.getItem("busca-fiesta");
+      sessionStorage.removeItem("busca-fiesta");
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data.bookId !== "string" || !Number.isInteger(data.index)) return null;
+      return data;
+    } catch {
+      return null;
+    }
+  }
 
-    const shelf = document.createElement("div");
-    shelf.className = "shelf";
-    shelf.id = "shelf";
-    if (!finished.length) {
-      const empty = document.createElement("p");
-      empty.className = "hint shelf-empty";
-      empty.textContent = "Cuando termines un libro, su portada se queda aquí con lo que pintaste.";
-      shelf.append(empty);
-    }
-    for (const book of finished) {
-      const cover = document.createElement("button");
-      cover.type = "button";
-      cover.className = "cover";
-      cover.style.setProperty("--tint", book.tint);
-      const art = document.createElement("span");
-      art.className = "cover-art";
-      book.levels.slice(0, 4).forEach((level, index) => {
-        const shot = latestShot(pages, book, index);
-        if (shot?.image) {
-          const img = document.createElement("img");
-          img.src = shot.image;
-          img.alt = `${book.name}, ${level.word} pintado`;
-          art.append(img);
-        } else {
-          const holder = document.createElement("span");
-          holder.className = "cover-line";
-          holder.innerHTML = drawingMarkup(drawingFor(level.word));
-          art.append(holder);
-        }
-      });
-      const name = document.createElement("span");
-      name.className = "cover-name";
-      name.textContent = book.name;
-      cover.append(art, name);
-      cover.addEventListener("click", () => showBook(book, pages));
-      shelf.append(cover);
-    }
-    view.append(shelf);
-    homeRoot.append(view);
-    view.querySelector("#home-gear").addEventListener("click", () => {
+  function clearCeremony() {
+    window.clearTimeout(ceremonyTimer);
+    ceremonyTimer = 0;
+    homeRoot.querySelector(".ceremony")?.remove();
+  }
+
+  function wireGear(view) {
+    view.querySelector("#home-gear")?.addEventListener("click", () => {
       audio.unlock();
       syncHomeSettings();
       homeSettings.hidden = false;
       homeSettings.classList.add("is-in");
       homeSettingsClose.focus();
     });
+  }
+
+  function journalFrame(title, kicker) {
+    const view = document.createElement("div");
+    view.className = "desk";
+    const journal = document.createElement("div");
+    journal.className = "journal";
+    const header = document.createElement("header");
+    header.className = "journal-top";
+    header.innerHTML = `<button type="button" class="back" id="screen-back">‹ Mapa</button><p class="eyebrow"></p><h1></h1>`;
+    header.querySelector(".eyebrow").textContent = kicker;
+    header.querySelector("h1").textContent = title;
+    const body = document.createElement("div");
+    body.className = "journal-body";
+    journal.append(header, body);
+    view.append(journal);
+    return view;
+  }
+  function renderMap(pages, fiesta = null) {
+    clearCeremony();
+    const today = todayKey();
+    const streak = streakEnding(progress.daily, today);
+    const todayDone = progress.daily.includes(today);
+    const primary = primaryCurrent(progress.completed, BOOKS);
+    const finished = BOOKS.filter((book) => isBookComplete(progress.completed, book)).length;
+
+    homeRoot.replaceChildren();
+    const view = document.createElement("div");
+    view.className = "desk";
+    view.innerHTML = `
+      <div class="journal" id="journal">
+        <header class="journal-top">
+          <div class="journal-title">
+            <p class="eyebrow">Tu cuaderno</p>
+            <h1>Busca y colorea</h1>
+          </div>
+          <button type="button" id="home-gear" class="gear" aria-label="Ajustes">${GEAR}</button>
+        </header>
+        <nav class="sticker-row" aria-label="Menú">
+          <button type="button" id="daily-open" class="menu-sticker">
+            <span class="flame-block">${flameMarkup()}<strong>Reto</strong></span>
+            <small>${streakLabel(streak, todayDone)}</small>
+          </button>
+          <button type="button" id="gallery-open" class="menu-sticker">
+            <strong>Álbum</strong>
+            <small>${pages.length ? `${pages.length} páginas` : "Vacío"}</small>
+          </button>
+          <button type="button" id="free-open" class="menu-sticker">
+            <strong>Libre</strong>
+            <small>Tu palabra</small>
+          </button>
+          <button type="button" id="shelf-open" class="menu-sticker">
+            <strong>Estante</strong>
+            <small>${finished}/4</small>
+          </button>
+        </nav>
+        <div class="pages" id="pages"></div>
+      </div>
+    `;
+    const pagesEl = view.querySelector("#pages");
+    BOOKS.forEach((book, bookIndex) => pagesEl.append(bookSpread(book, bookIndex, pages, primary, fiesta)));
+    homeRoot.append(view);
+    view.querySelector("#daily-open").addEventListener("click", () => showDaily());
+    view.querySelector("#gallery-open").addEventListener("click", () => showGallery(pages));
+    view.querySelector("#free-open").addEventListener("click", openFree);
+    view.querySelector("#shelf-open").addEventListener("click", () => showShelf());
+    wireGear(view);
+    enterHome(!fiesta);
+  }
+
+  function bookSpread(book, bookIndex, pages, primary, fiesta) {
+    const spread = document.createElement("section");
+    spread.className = "spread";
+    spread.id = `spread-${book.id}`;
+    spread.style.setProperty("--tint", book.tint);
+    spread.style.setProperty("--road", roadColor(book.id));
+    const done = bookProgress(progress.completed, book);
+    const trail = layoutTrail(book.levels.length, phaseFor(book.id));
+    const ink = roadPath(trail.nodes.slice(0, reachedCount(progress.completed, book)));
+    const head = document.createElement("div");
+    head.className = "spread-head";
+    const copy = document.createElement("div");
+    const pageNo = document.createElement("p");
+    pageNo.className = "page-no";
+    pageNo.textContent = `pág. ${bookIndex + 1}`;
+    const title = document.createElement("h2");
+    title.textContent = book.name;
+    const meta = document.createElement("p");
+    meta.className = "hint";
+    meta.textContent = `${done}/${book.levels.length} · ${book.blurb}`;
+    copy.append(pageNo, title, meta);
+    head.append(copy);
+    head.insertAdjacentHTML("beforeend", sceneMarkup(book.id));
+    const board = document.createElement("div");
+    board.className = "trail";
+    board.style.aspectRatio = `100 / ${trail.height}`;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "road");
+    svg.setAttribute("viewBox", `0 0 100 ${trail.height}`);
+    svg.setAttribute("preserveAspectRatio", "xMidYMin meet");
+    svg.setAttribute("aria-hidden", "true");
+    for (const [className, path] of [
+      ["road-ghost", trail.road],
+      ["road-ink", ink],
+      ["road-dots", ink],
+    ]) {
+      if (!path) continue;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      line.setAttribute("class", className);
+      line.setAttribute("d", path);
+      svg.append(line);
+    }
+    board.append(svg);
+    book.levels.forEach((level, index) => {
+      const spot = trail.nodes[index];
+      const status = nodeStatus(progress.completed, book, index, primary);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `node is-${status}`;
+      button.dataset.level = levelId(book.id, index);
+      button.style.left = `${spot.x}%`;
+      button.style.top = `${(spot.y / trail.height) * 100}%`;
+      button.style.setProperty("--sticker", stickerColor(index));
+      button.disabled = status === "locked";
+      const state = status === "done" ? "hecha" : status === "locked" ? "cerrada" : "jugar";
+      button.setAttribute("aria-label", `${level.word}, nivel ${index + 1}, ${state}`);
+      const shot = latestShot(pages, book, index);
+      const remembered = fiesta && fiesta.bookId === book.id && fiesta.index === index ? fiesta.image : "";
+      const src = remembered || shot?.image || artSrc(level.word);
+      const face = document.createElement("span");
+      face.className = "node-disc";
+      if (src) {
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = "";
+        img.draggable = false;
+        face.append(img);
+      }
+      const word = document.createElement("span");
+      word.className = "node-word";
+      word.textContent = level.word;
+      button.append(face, word);
+      button.addEventListener("click", () => openLevel(book, index));
+      board.append(button);
+    });
+    spread.append(head, board);
+    return spread;
+  }
+
+  function showDaily() {
+    clearCeremony();
+    const today = todayKey();
+    const spec = dailySpec(today);
+    const streak = streakEnding(progress.daily, today);
+    const todayDone = progress.daily.includes(today);
+    const grid = gridById(spec.grid);
+    const book = BOOKS.find((item) => item.id === spec.bookId);
+    homeRoot.replaceChildren();
+    const view = journalFrame("Reto de hoy", "Cada día");
+    const body = view.querySelector(".journal-body");
+    const hero = document.createElement("div");
+    hero.className = "daily-hero";
+    hero.innerHTML = `<span class="flame-block">${flameMarkup()}<strong></strong></span>`;
+    hero.querySelector("strong").textContent = streakLabel(streak, todayDone);
+    const lead = document.createElement("p");
+    lead.className = "hint";
+    lead.textContent = todayDone ? "Hoy ya pintaste. Puedes repasarlo." : "Una palabra, la misma para todo el mundo.";
+    hero.append(lead);
+    const card = document.createElement("div");
+    card.className = "daily-card";
+    const month = document.createElement("p");
+    month.className = "eyebrow";
+    month.textContent = monthTitle(today);
+    const cal = document.createElement("div");
+    cal.className = "cal cal-page";
+    cal.setAttribute("aria-label", "Días hechos");
+    for (const day of monthGrid(today)) {
+      const cell = document.createElement("i");
+      if (!day) cell.className = "empty";
+      else {
+        if (progress.daily.includes(day)) cell.classList.add("done");
+        if (day === today) cell.classList.add("today");
+      }
+      cal.append(cell);
+    }
+    const word = document.createElement("p");
+    word.className = "daily-word";
+    word.textContent = spec.word;
+    const detail = document.createElement("p");
+    detail.className = "hint";
+    detail.textContent = `${grid.label}${book ? ` · ${book.name}` : ""}`;
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "stamp";
+    play.id = "daily-play";
+    play.textContent = todayDone ? "Repasar" : "Pintar hoy";
+    play.addEventListener("click", openDaily);
+    card.append(month, cal, word, detail, play);
+    body.append(hero, card);
+    homeRoot.append(view);
+    view.querySelector("#screen-back").addEventListener("click", () => showHome());
     enterHome();
   }
 
-  function showBook(book, pages) {
+  function showShelf() {
+    clearCeremony();
     homeRoot.replaceChildren();
-    const view = document.createElement("div");
-    view.className = "home book-screen";
-    const done = bookProgress(progress.completed, book);
-    view.innerHTML = `
-      <header class="top">
-        <div class="eyebrow-row">
-          <button type="button" class="back" id="book-back">Estantería</button>
-          <p class="eyebrow">${done}/${book.levels.length}</p>
-        </div>
-        <h1>${book.name}</h1>
-        <p class="hint">${book.blurb}</p>
-      </header>
-    `;
-    const list = document.createElement("div");
-    list.className = "level-path";
-    list.id = "level-path";
-    book.levels.forEach((level, index) => {
-      const open = isLevelOpen(progress.completed, book.id, index);
-      const finished = progress.completed.includes(levelId(book.id, index));
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "level-row";
-      row.disabled = !open;
-      if (finished) row.classList.add("is-done");
-      if (!open) row.classList.add("is-locked");
-      const grid = gridById(level.grid);
-      const state = finished ? "Hecho" : open ? "Jugar" : "Cerrado";
-      row.innerHTML = `
-        <span class="level-n">${index + 1}</span>
-        <span class="level-copy"><strong>${level.word}</strong><small>${grid.label}</small></span>
-        <span class="level-state">${state}</span>
-      `;
-      row.addEventListener("click", () => {
-        if (!open) return;
-        openLevel(book, index);
+    const view = journalFrame("Estantería", "Libros");
+    const body = view.querySelector(".journal-body");
+    const row = document.createElement("div");
+    row.className = "shelf-scene";
+    row.id = "shelf";
+    for (const book of BOOKS) {
+      const done = bookProgress(progress.completed, book);
+      const cover = document.createElement("button");
+      cover.type = "button";
+      cover.className = "tome";
+      if (isBookComplete(progress.completed, book)) cover.classList.add("is-complete");
+      cover.style.setProperty("--tint", book.tint);
+      const mark = document.createElement("span");
+      mark.className = "tome-mark";
+      mark.innerHTML = sceneMarkup(book.id);
+      const name = document.createElement("span");
+      name.className = "tome-name";
+      name.textContent = book.name;
+      const meta = document.createElement("span");
+      meta.className = "tome-meta";
+      meta.textContent = `${done}/${book.levels.length}`;
+      cover.append(mark, name, meta);
+      cover.addEventListener("click", () => {
+        showHome().then(() => {
+          document.getElementById(`spread-${book.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
       });
-      list.append(row);
-    });
-    view.append(list);
+      row.append(cover);
+    }
+    const plank = document.createElement("div");
+    plank.className = "shelf-plank";
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "Toca un lomo para abrir esa página del cuaderno.";
+    body.append(row, plank, note);
     homeRoot.append(view);
-    view.querySelector("#book-back").addEventListener("click", () => showHome());
+    view.querySelector("#screen-back").addEventListener("click", () => showHome());
     enterHome();
   }
 
   function showGallery(pages) {
+    clearCeremony();
     homeRoot.replaceChildren();
-    const view = document.createElement("div");
-    view.className = "home";
-    view.innerHTML = `
-      <header class="top">
-        <div class="eyebrow-row">
-          <button type="button" class="back" id="gallery-back">Estantería</button>
-          <p class="eyebrow">Álbum</p>
-        </div>
-        <h1>Galería</h1>
-      </header>
-    `;
+    const view = journalFrame("Álbum", "Páginas");
+    const body = view.querySelector(".journal-body");
     const grid = document.createElement("div");
     grid.className = "album";
     grid.id = "album";
     if (!pages.length) {
-      const empty = document.createElement("p");
-      empty.className = "hint";
-      empty.textContent = "Cuando termines una partida, el dibujo se queda aquí. Puedes abrirlo, compartirlo o descargarlo.";
+      const empty = document.createElement("div");
+      empty.className = "polaroid is-empty";
+      const photo = document.createElement("span");
+      photo.className = "polaroid-photo";
+      const caption = document.createElement("p");
+      caption.textContent = "Cuando termines una partida, la página se queda aquí.";
+      empty.append(photo, caption);
       grid.append(empty);
     }
     for (const page of pages) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "album-card";
+      button.className = "polaroid";
       const img = document.createElement("img");
       img.src = page.image;
       img.alt = page.title || page.word;
@@ -376,10 +510,91 @@ export function createShell(root, { words, grids, homeSeed }) {
       button.addEventListener("click", () => openViewer(page));
       grid.append(button);
     }
-    view.append(grid);
+    body.append(grid);
     homeRoot.append(view);
-    view.querySelector("#gallery-back").addEventListener("click", () => showHome());
+    view.querySelector("#screen-back").addEventListener("click", () => showHome());
     enterHome();
+  }
+
+  function playCeremony(fiesta) {
+    const node = homeRoot.querySelector(`[data-level="${fiesta.bookId}:${fiesta.index}"]`);
+    node?.scrollIntoView({ block: "center" });
+    const layer = document.createElement("div");
+    layer.className = "ceremony";
+    const stage = document.createElement("div");
+    stage.className = "ceremony-stage";
+    const bloom = document.createElement("div");
+    bloom.className = "bloom";
+    bloom.setAttribute("aria-hidden", "true");
+    STICKER_COLORS.forEach((color, index) => {
+      const dot = document.createElement("i");
+      const angle = (index / STICKER_COLORS.length) * Math.PI * 2;
+      dot.style.background = color;
+      dot.style.setProperty("--x", `${Math.round(Math.cos(angle) * 118)}px`);
+      dot.style.setProperty("--y", `${Math.round(Math.sin(angle) * 86)}px`);
+      bloom.append(dot);
+    });
+    const card = document.createElement("div");
+    card.className = "polaroid ceremony-card";
+    const tape = document.createElement("span");
+    tape.className = "tape";
+    const src = fiesta.image || artSrc(fiesta.word);
+    if (src) {
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = "";
+      card.append(tape, img);
+    } else card.append(tape);
+    const caption = document.createElement("p");
+    caption.textContent = fiesta.word || "Listo";
+    card.append(caption);
+    const line = document.createElement("p");
+    line.className = "ceremony-caption";
+    line.textContent = "Quedó en el cuaderno";
+    stage.append(bloom, card, line);
+    layer.append(stage);
+    homeRoot.append(layer);
+    requestAnimationFrame(() => layer.classList.add("is-in"));
+
+    let ran = false;
+    const finish = () => {
+      if (ran || !layer.isConnected) return;
+      ran = true;
+      const target = node?.getBoundingClientRect();
+      const from = card.getBoundingClientRect();
+      if (target && from.width) {
+        const dx = target.left + target.width / 2 - (from.left + from.width / 2);
+        const dy = target.top + target.height / 2 - (from.top + from.height / 2);
+        const scale = Math.max(0.18, target.width / from.width);
+        card.style.transition = "transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1)";
+        card.style.transform = `translate(${dx}px, ${dy}px) rotate(0deg) scale(${scale})`;
+      }
+      layer.classList.add("is-leaving");
+      ceremonyTimer = window.setTimeout(() => {
+        layer.remove();
+        const next = homeRoot.querySelector(`[data-level="${fiesta.bookId}:${fiesta.index + 1}"]`);
+        const focus = next || node;
+        focus?.scrollIntoView({ behavior: "smooth", block: "center" });
+        next?.classList.add("is-arriving");
+        const ink = focus?.closest(".spread")?.querySelector(".road-ink");
+        const length = ink?.getTotalLength?.() || 0;
+        if (ink && length) {
+          ink.style.strokeDasharray = `${length}`;
+          ink.style.strokeDashoffset = `${Math.min(length * 0.35, 90)}`;
+          requestAnimationFrame(() => {
+            ink.style.transition = "stroke-dashoffset 0.9s ease";
+            ink.style.strokeDashoffset = "0";
+          });
+        }
+        flushNote();
+      }, 720);
+    };
+    ceremonyTimer = window.setTimeout(finish, 1150);
+    layer.addEventListener("click", () => {
+      if (ran) return;
+      window.clearTimeout(ceremonyTimer);
+      finish();
+    });
   }
 
   function openViewer(page) {
@@ -413,6 +628,17 @@ export function createShell(root, { words, grids, homeSeed }) {
       session,
       unlocked: unlocks,
       onExit: (result) => {
+        if (result?.ceremony && session.kind === "level") {
+          queueCeremony({
+            bookId: session.bookId,
+            index: session.levelIndex,
+            word: session.word,
+            image: lastSolved?.image || "",
+          });
+          clearUrl();
+          showHome();
+          return;
+        }
         if (result?.next && session.kind === "level") {
           const book = BOOKS.find((item) => item.id === session.bookId);
           if (book && session.levelIndex + 1 < book.levels.length) {
@@ -420,6 +646,7 @@ export function createShell(root, { words, grids, homeSeed }) {
             return;
           }
         }
+        flushNote();
         clearUrl();
         showHome();
       },
@@ -446,12 +673,15 @@ export function createShell(root, { words, grids, homeSeed }) {
             image: info.image,
           }).catch(() => {});
         }
+        lastSolved = info;
         if (fresh.length) {
           const stats = statsOf(progress, BOOKS, todayKey());
           const upcoming = nextReward(progress, BOOKS, todayKey());
           const names = fresh.map((reward) => reward.name).join(" y ");
           const more = upcoming ? `${gapText(upcoming, stats)} para ${upcoming.name}.` : "Por ahora no falta nada más.";
-          showNote(`Desbloqueaste ${names}`, more, "Nuevo");
+          const payload = { title: `Desbloqueaste ${names}`, text: more, kicker: "Nuevo" };
+          if (info.kind === "level") pendingNote = payload;
+          else showNote(payload.title, payload.text, payload.kicker);
         }
         return { streak: streakEnding(progress.daily, todayKey()), dates: [...progress.daily] };
       },
@@ -498,8 +728,11 @@ export function createShell(root, { words, grids, homeSeed }) {
   async function showHome() {
     destroyGame();
     closeViewer();
+    const fiesta = takeCeremony();
     const pages = await listPages().catch(() => []);
-    renderHome(pages);
+    renderMap(pages, fiesta);
+    if (fiesta) playCeremony(fiesta);
+    else flushNote();
   }
 
   noteClose.addEventListener("click", closeNote);

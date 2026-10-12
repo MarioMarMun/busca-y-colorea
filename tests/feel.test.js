@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { markerRadius, smoothPoint } from "../src/brush.js";
-import { glyphStroke } from "../src/game.js";
+import { glyphBox, glyphStroke, lineEndsInPixels, paintPoint, wordLineThickness } from "../src/game.js";
 import { MARKERS, PALETTES, paletteById } from "../src/palette.js";
 import { defaultSettings, loadSettings, normalizeSettings, saveSettings } from "../src/settings.js";
 
@@ -38,6 +38,42 @@ describe("letras", () => {
       assert.ok(Math.abs(stroke.t * (cell / 100) - 2.2) < 0.02);
     }
     assert.equal(defaultSettings.palette, "tropical");
+  });
+
+  it("sigue el dedo en la letra aunque la casilla sea más alta, en píxeles CSS", () => {
+    const box = glyphBox(10, 80, 40, 56);
+    assert.equal(box.width, 40);
+    assert.equal(box.height, 40);
+    assert.equal(box.top, 88);
+    const center = paintPoint(30, 108, box, 128);
+    assert.equal(center.x, 64);
+    assert.equal(center.y, 64);
+    const topOfLetter = paintPoint(30, 88, box, 128);
+    assert.equal(topOfLetter.y, 0);
+    assert.equal(paintPoint(30, 82, box, 128), null);
+    const shifted = paintPoint(130, 508, glyphBox(110, 480, 40, 56), 128);
+    assert.equal(shifted.x, 64);
+    assert.equal(shifted.y, 64);
+  });
+
+  it("centra la raya en las casillas, también si son más altas que anchas", () => {
+    const line = lineEndsInPixels({ x1: 0.5, y1: 1.5, x2: 3.5, y2: 1.5 }, 8, 8, 320, 448);
+    assert.equal(line.x1, 20);
+    assert.equal(line.y1, 84);
+    assert.equal(line.x2, 140);
+    assert.equal(line.y2, 84);
+    const down = lineEndsInPixels({ x1: 1.5, y1: 0.5, x2: 1.5, y2: 3.5 }, 8, 8, 320, 448);
+    assert.equal(down.x1, 60);
+    assert.equal(down.y1, 28);
+    assert.equal(down.x2, 60);
+    assert.equal(down.y2, 196);
+    const diagonal = lineEndsInPixels({ x1: 0.5, y1: 0.5, x2: 2.5, y2: 2.5 }, 8, 8, 320, 448);
+    assert.equal(diagonal.x1, 20);
+    assert.equal(diagonal.y1, 28);
+    assert.equal(diagonal.x2, 100);
+    assert.equal(diagonal.y2, 140);
+    assert.ok(Math.abs(wordLineThickness(40, 56) - 14.4) < 1e-9);
+    assert.ok(Math.abs(wordLineThickness(80, 80) - 28.8) < 1e-9);
   });
 });
 
