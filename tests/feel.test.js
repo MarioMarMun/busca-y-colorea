@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { markerRadius, smoothPoint } from "../src/brush.js";
+import { markerRadius, smoothPoint, stampSolid } from "../src/brush.js";
 import { glyphBox, glyphStroke, lineEndsInPixels, paintPoint, wordLineThickness } from "../src/game.js";
 import { MARKERS, PALETTES, paletteById } from "../src/palette.js";
 import { defaultSettings, loadSettings, normalizeSettings, saveSettings } from "../src/settings.js";
@@ -14,6 +14,44 @@ describe("pincel", () => {
     assert.ok(mid > fast);
     assert.ok(fast >= 7.8);
     assert.ok(slow <= 11.6);
+  });
+
+  it("pinta las letras con un color opaco, sin velo", () => {
+    const log = [];
+    const ctx = {
+      save() {},
+      restore() {},
+      beginPath() {},
+      moveTo(x, y) {
+        log.push(["move", x, y]);
+      },
+      lineTo(x, y) {
+        log.push(["line", x, y]);
+      },
+      stroke() {
+        log.push(["stroke"]);
+      },
+      arc() {
+        log.push(["arc"]);
+      },
+      fill() {
+        log.push(["fill"]);
+      },
+    };
+    stampSolid(ctx, 10, 12, 8, "#f4826c", false, { x: 2, y: 4 });
+    assert.equal(ctx.globalAlpha, 1);
+    assert.equal(ctx.globalCompositeOperation, "source-over");
+    assert.equal(ctx.fillStyle, "#f4826c");
+    assert.equal(ctx.strokeStyle, "#f4826c");
+    assert.equal(ctx.lineWidth, 16);
+    assert.deepEqual(log, [["move", 2, 4], ["line", 10, 12], ["stroke"]]);
+    assert.equal(typeof ctx.createRadialGradient, "undefined");
+
+    stampSolid(ctx, 3, 3, 5, "#6fcbae", false, null);
+    assert.equal(log.at(-1)[0], "fill");
+    stampSolid(ctx, 3, 3, 5, "#6fcbae", true, null);
+    assert.equal(ctx.globalCompositeOperation, "destination-out");
+    assert.equal(ctx.globalAlpha, 1);
   });
 
   it("suaviza el trazo sin saltar hasta el dedo", () => {

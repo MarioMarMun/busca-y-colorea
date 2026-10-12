@@ -80,6 +80,39 @@ function brushStyle(brush) {
   return "rotulador";
 }
 
+/**
+ * Tinta plana para las letras. Un disco o un trazo opaco del mismo color:
+ * las pasadas no se oscurecen y no dejan velo ni fibras.
+ */
+export function stampSolid(ctx, x, y, radius, color, erasing, from = null) {
+  if (!ctx || !(radius > 0)) return;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = radius * 2;
+  if (erasing) {
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.strokeStyle = "#000";
+    ctx.fillStyle = "#000";
+  } else {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+  }
+  if (from && Number.isFinite(from.x) && Number.isFinite(from.y)) {
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulador") {
   if (!ctx || !(radius > 0)) return;
   const style = brushStyle(brush);

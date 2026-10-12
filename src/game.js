@@ -1,5 +1,5 @@
 import { createAudio } from "./audio.js";
-import { BRUSHES, markerRadius, smoothPoint, stampMarker } from "./brush.js";
+import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
 import { createColoring } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { drawingFor, holeForGrid } from "./drawings.js";
@@ -30,8 +30,6 @@ const INK = "#2e2724";
 const GLYPH_VB = 100;
 const GLYPH_FS = 88;
 const GLYPH_Y = 50 + GLYPH_FS * 0.35;
-
-let feltGrain = null;
 
 /** Trazo único en px de pantalla: 1.6 en el teléfono, 2.2 en la tablet, sea cual sea la cuadrícula. */
 export function glyphStroke(cellCss, viewportWidth = 390) {
@@ -84,28 +82,6 @@ export function lineEndsInPixels(ends, cols, rows, width, height) {
 export function wordLineThickness(cellW, cellH) {
   const side = Math.min(cellW, cellH);
   return Math.max(2, side * 0.36);
-}
-
-function feltGrainCanvas() {
-  if (feltGrain) return feltGrain;
-  const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = SIZE;
-  const ctx = canvas.getContext("2d");
-  ctx.strokeStyle = "rgba(40, 28, 18, 0.9)";
-  ctx.lineCap = "round";
-  for (let index = 0; index < 18; index += 1) {
-    const y = (index + 0.4) * (SIZE / 18);
-    ctx.globalAlpha = 0.35 + (index % 3) * 0.15;
-    ctx.lineWidth = 2 + (index % 4);
-    ctx.beginPath();
-    ctx.moveTo(-10, y + 18);
-    ctx.lineTo(SIZE + 10, y - 26);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  feltGrain = canvas;
-  return feltGrain;
 }
 
 function randomSeed() {
@@ -244,13 +220,26 @@ function renderSurface(state) {
   ctx.drawImage(buffer, 0, 0);
   ctx.globalCompositeOperation = "destination-in";
   ctx.drawImage(mask, 0, 0);
-  ctx.save();
-  ctx.globalCompositeOperation = "source-atop";
-  ctx.globalAlpha = 0.22;
-  ctx.drawImage(feltGrainCanvas(), 0, 0, SIZE, SIZE);
-  ctx.restore();
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;
+}
+
+/** Cuando la letra pasa el 60 %, el interior entero queda de un solo color. */
+function fillLetter(state, color) {
+  const ctx = state.bufferCtx;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(state.mask, 0, 0);
+  ctx.restore();
+  state.flat = true;
+  state.ratio = 1;
+  state.lastFlat = null;
 }
 
 function measureRatio(state) {
@@ -1178,7 +1167,11 @@ export function createGame(root, options) {
     let newlyReady = 0;
     for (const state of dirty) {
       const before = state.ratio;
-      state.ratio = measureRatio(state);
+      state.ratio = state.flat ? 1 : measureRatio(state);
+      if (!state.flat && isCovered(state.ratio) && tool.type === "color" && tool.color) {
+        fillLetter(state, tool.color);
+        renderSurface(state);
+      }
       if (!state.locked && !isCovered(before) && isCovered(state.ratio)) newlyReady += 1;
       syncLetter(state);
     }
@@ -1404,8 +1397,14 @@ export function createGame(root, options) {
     const rect = state.view.getBoundingClientRect();
     const point = paintPoint(clientX, clientY, rect, SIZE);
     if (!point) return;
-    const radius = (tool.type === "erase" ? ERASER_PX : BRUSH_PX) * radiusScale;
-    stampMarker(state.bufferCtx, point.x, point.y, radius, tool.color, tool.type === "erase", settings.brush);
+    const erasing = tool.type === "erase";
+    const color = tool.color;
+    if (erasing) state.flat = false;
+    const from =
+      state.lastFlat && state.lastFlat.erase === erasing && state.lastFlat.color === color ? state.lastFlat : null;
+    const radius = (erasing ? ERASER_PX : BRUSH_PX) * radiusScale;
+    stampSolid(state.bufferCtx, point.x, point.y, radius, color, erasing, from);
+    state.lastFlat = { x: point.x, y: point.y, erase: erasing, color };
     dirty.add(state);
     pending.add(state);
     if (!renderFrame) {
@@ -1504,6 +1503,7 @@ export function createGame(root, options) {
     if (!stroke || (event?.pointerId !== undefined && event.pointerId !== stroke.pointerId)) return;
     audio.markerEnd();
     stroke = null;
+    for (const state of surfaces.values()) state.lastFlat = null;
     window.clearTimeout(measureTimer);
     flushPaint();
     measureDirty();
