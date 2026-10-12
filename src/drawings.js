@@ -24,17 +24,15 @@ export function drawingMarkup(drawing) {
 
 /**
  * Hueco del dibujo, abajo a la derecha, más ancho que alto.
- * El dibujo entra entero, con su proporción, dentro de ese recuadro.
- * En 8 es de 4×3. En 10 es de 5×4. En 12 es de 7×4.
- * Por debajo de 8 no cabe.
+ * El dibujo entra entero, centrado, con su proporción.
+ * 5 columnas × 3 filas en 8×8, 8×10, 10×10 y 10×12.
+ * 6×3 en 12×12, que es más ancha. Por debajo de 8 no cabe.
  */
 export function holeForGrid(rows, cols) {
-  const side = Math.min(rows, cols);
-  if (side < 8) return null;
-  const holeCols = side >= 12 ? 7 : side >= 10 ? 5 : 4;
-  const holeRows = side >= 10 ? 4 : 3;
-  const spanC = Math.min(holeCols, cols);
-  const spanR = Math.min(holeRows, rows);
+  if (Math.min(rows, cols) < 8) return null;
+  const wide = cols >= 12 && rows >= 12;
+  const spanC = Math.min(wide ? 6 : 5, cols);
+  const spanR = Math.min(3, rows);
   return {
     r: rows - spanR,
     c: cols - spanC,

@@ -3,8 +3,8 @@ import { BRUSHES, markerRadius, smoothPoint, stampMarker } from "./brush.js";
 import { createColoring } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { drawingFor, holeForGrid } from "./drawings.js";
-import { cellInHole, generateWordSearch } from "./generator.js";
-import { defaultGridId, defaultWord, gridById, wordByName } from "./levels.js";
+import { cellInHole, generateSolvable } from "./generator.js";
+import { defaultGridId, defaultWord, difficultyLabel, gridById, wordByName } from "./levels.js";
 import { PALETTES, paletteById } from "./palette.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { mountSettingControls } from "./settings-panel.js";
@@ -22,12 +22,47 @@ import {
   nearestMarker,
 } from "./progress.js";
 
-const SIZE = 96;
-const FONT_PX = Math.round(SIZE * 0.9);
-const STROKE_PX = 2.25;
-const BRUSH_PX = Math.round(SIZE * 0.16);
-const ERASER_PX = Math.round(SIZE * 0.22);
-const INK = "#2c241c";
+const SIZE = 128;
+const FONT_PX = Math.round(SIZE * 0.86);
+const BRUSH_PX = Math.round(SIZE * 0.2);
+const ERASER_PX = Math.round(SIZE * 0.26);
+const INK = "#2e2724";
+const GLYPH_VB = 100;
+const GLYPH_FS = 88;
+const GLYPH_Y = 50 + GLYPH_FS * 0.35;
+
+let feltGrain = null;
+
+/** Trazo único en px de pantalla: 1.6 en el teléfono, 2.2 en la tablet, sea cual sea la cuadrícula. */
+export function glyphStroke(cellCss, viewportWidth = 390) {
+  const outlinePx = viewportWidth >= 700 ? 2.2 : 1.6;
+  const scale = Math.max(0.05, cellCss / GLYPH_VB);
+  const t = outlinePx / scale;
+  const f = Math.min(6, 1.4 / scale);
+  return { outlinePx, t, f, outer: f + 2 * t, inner: f };
+}
+
+function feltGrainCanvas() {
+  if (feltGrain) return feltGrain;
+  const canvas = document.createElement("canvas");
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const ctx = canvas.getContext("2d");
+  ctx.strokeStyle = "rgba(40, 28, 18, 0.9)";
+  ctx.lineCap = "round";
+  for (let index = 0; index < 18; index += 1) {
+    const y = (index + 0.4) * (SIZE / 18);
+    ctx.globalAlpha = 0.35 + (index % 3) * 0.15;
+    ctx.lineWidth = 2 + (index % 4);
+    ctx.beginPath();
+    ctx.moveTo(-10, y + 18);
+    ctx.lineTo(SIZE + 10, y - 26);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  feltGrain = canvas;
+  return feltGrain;
+}
 
 function randomSeed() {
   const buffer = new Uint32Array(1);
@@ -45,10 +80,14 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+function glyphY() {
+  return SIZE * 0.5 + FONT_PX * 0.33;
+}
+
 function applyFont(ctx) {
-  ctx.font = `400 ${FONT_PX}px "Lilita One", "Fredoka", sans-serif`;
+  ctx.font = `600 ${FONT_PX}px "Fredoka", sans-serif`;
   ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
+  ctx.textBaseline = "alphabetic";
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.miterLimit = 2;
@@ -60,24 +99,55 @@ function glyphContext(canvas) {
   return ctx;
 }
 
-function drawGlyph(ctx, letter, mode) {
-  const y = SIZE * 0.537;
-  if (mode === "fill") {
-    ctx.fillStyle = "#000";
-    ctx.fillText(letter, SIZE / 2, y);
-    return;
-  }
-  ctx.lineWidth = STROKE_PX;
-  ctx.strokeStyle = INK;
-  ctx.strokeText(letter, SIZE / 2, y);
+function svgText(letter, className) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  node.setAttribute("class", className);
+  node.setAttribute("x", "50");
+  node.setAttribute("y", String(GLYPH_Y));
+  node.setAttribute("text-anchor", "middle");
+  node.setAttribute("font-family", "Fredoka, sans-serif");
+  node.setAttribute("font-weight", "600");
+  node.setAttribute("font-size", String(GLYPH_FS));
+  node.setAttribute("stroke-linejoin", "round");
+  node.setAttribute("stroke-linecap", "round");
+  node.setAttribute("paint-order", "stroke fill");
+  node.setAttribute("stroke-width", className.includes("out") ? "10" : "3");
+  node.textContent = letter;
+  return node;
 }
 
+let glyphSerial = 0;
+
 function createSurface(letter) {
+  const glyph = document.createElement("div");
+  glyph.className = "glyph";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "letter-svg");
+  svg.setAttribute("viewBox", `0 0 ${GLYPH_VB} ${GLYPH_VB}`);
+  svg.setAttribute("aria-hidden", "true");
+  const maskId = `ink-${glyphSerial += 1}`;
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  const clip = document.createElementNS("http://www.w3.org/2000/svg", "mask");
+  clip.setAttribute("id", maskId);
+  clip.setAttribute("maskUnits", "userSpaceOnUse");
+  clip.setAttribute("x", "-8");
+  clip.setAttribute("y", "-8");
+  clip.setAttribute("width", "116");
+  clip.setAttribute("height", "116");
+  const maskText = svgText(letter, "L in");
+  clip.append(maskText);
+  defs.append(clip);
+  const out = svgText(letter, "L out");
+  const inn = svgText(letter, "L in");
+  svg.append(defs, out, inn);
+
   const view = document.createElement("canvas");
   view.className = "letter-canvas";
   view.width = SIZE;
   view.height = SIZE;
+  view.style.setProperty("--ink-mask", `url(#${maskId})`);
   const ctx = view.getContext("2d", { alpha: true });
+  glyph.append(svg, view);
 
   const mask = document.createElement("canvas");
   mask.width = SIZE;
@@ -91,6 +161,10 @@ function createSurface(letter) {
 
   return {
     letter,
+    glyph,
+    out,
+    inn,
+    maskText,
     view,
     ctx,
     mask,
@@ -105,14 +179,13 @@ function createSurface(letter) {
 
 function buildMask(state) {
   const { maskCtx, letter } = state;
+  maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+  maskCtx.globalCompositeOperation = "source-over";
+  maskCtx.globalAlpha = 1;
   maskCtx.clearRect(0, 0, SIZE, SIZE);
-  maskCtx.globalCompositeOperation = "source-over";
-  drawGlyph(maskCtx, letter, "fill");
-  maskCtx.globalCompositeOperation = "destination-out";
-  maskCtx.lineWidth = STROKE_PX * 0.72;
-  maskCtx.strokeStyle = "#000";
-  drawGlyph(maskCtx, letter, "stroke");
-  maskCtx.globalCompositeOperation = "source-over";
+  applyFont(maskCtx);
+  maskCtx.fillStyle = "#000";
+  maskCtx.fillText(letter, SIZE / 2, glyphY());
 
   const pixels = maskCtx.getImageData(0, 0, SIZE, SIZE).data;
   const alpha = new Uint8Array(SIZE * SIZE);
@@ -127,15 +200,17 @@ function buildMask(state) {
 }
 
 function renderSurface(state) {
-  const { ctx, buffer, mask, letter } = state;
+  const { ctx, buffer } = state;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
   ctx.clearRect(0, 0, SIZE, SIZE);
-  ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(buffer, 0, 0);
-  ctx.globalCompositeOperation = "destination-in";
-  ctx.drawImage(mask, 0, 0);
-  ctx.globalCompositeOperation = "source-over";
-  applyFont(ctx);
-  drawGlyph(ctx, letter, "stroke");
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.globalAlpha = 0.22;
+  ctx.drawImage(feltGrainCanvas(), 0, 0, SIZE, SIZE);
+  ctx.restore();
 }
 
 function measureRatio(state) {
@@ -177,81 +252,104 @@ export function createGame(root, options) {
   }
 
   root.innerHTML = `
-    <header class="top">
-      <div class="eyebrow-row">
-        <button type="button" id="back" class="back">Volver</button>
-        <p class="eyebrow" id="eyebrow">Cuaderno de palabras</p>
-      </div>
-      <div class="hero">
-        <h1 id="word"></h1>
-        <div class="hero-side">
-          <p id="counter" aria-live="polite"></p>
-          <button type="button" id="settings-btn" class="gear" aria-label="Ajustes">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+    <div class="play">
+      <div class="washi" aria-hidden="true"></div>
+      <header class="play-top">
+        <button type="button" id="back" class="back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Volver
+        </button>
+        <div class="play-top-right">
+          <p class="lvl" id="eyebrow"><i aria-hidden="true"></i><span id="lvl-text">Fácil</span></p>
+          <button type="button" id="settings-btn" class="gear quiet" aria-label="Ajustes">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path fill="currentColor" d="M12 8.4a3.6 3.6 0 1 0 .1 7.2 3.6 3.6 0 0 0-.1-7.2Zm7.8 2.5-.8-.2a6.4 6.4 0 0 0-.5-1.3l.5-.7a1 1 0 0 0-.1-1.3l-.8-.8a1 1 0 0 0-1.3-.1l-.7.5a6.4 6.4 0 0 0-1.3-.5l-.2-.8a1 1 0 0 0-1-.8h-1.1a1 1 0 0 0-1 .8l-.2.8a6.4 6.4 0 0 0-1.3.5l-.7-.5a1 1 0 0 0-1.3.1l-.8.8a1 1 0 0 0-.1 1.3l.5.7c-.2.4-.4.8-.5 1.3l-.8.2a1 1 0 0 0-.8 1v1.1c0 .5.3.9.8 1l.8.2c.1.5.3.9.5 1.3l-.5.7a1 1 0 0 0 .1 1.3l.8.8a1 1 0 0 0 1.3.1l.7-.5c.4.2.8.4 1.3.5l.2.8a1 1 0 0 0 1 .8h1.1a1 1 0 0 0 1-.8l.2-.8c.5-.1.9-.3 1.3-.5l.7.5a1 1 0 0 0 1.3-.1l.8-.8a1 1 0 0 0 .1-1.3l-.5-.7c.2-.4.4-.8.5-1.3l.8-.2a1 1 0 0 0 .8-1v-1.1a1 1 0 0 0-.8-1Z"/>
             </svg>
           </button>
         </div>
-      </div>
-      <div id="daily" class="daily-bar" hidden></div>
-      <div id="dots" class="dots"></div>
-    </header>
-    <div class="stage" id="stage">
-      <div class="board" id="board">
-        <div class="head-row">
-          <span class="gutter"></span>
-          <div class="colheads" id="colheads"></div>
+      </header>
+      <div class="play-head">
+        <div class="trow">
+          <h1 id="word"></h1>
+          <p id="counter" aria-live="polite"><span id="found-num">0</span><span id="found-total">/6</span></p>
         </div>
-        <div class="body-row">
-          <div class="rowheads" id="rowheads"></div>
-          <div class="cells" id="cells"></div>
+        <div id="dots" class="dots"></div>
+        <div id="daily" class="daily-bar" hidden></div>
+      </div>
+      <div class="stage" id="stage">
+        <div class="board" id="board">
+          <div class="head-row">
+            <span class="gutter"></span>
+            <div class="colheads" id="colheads"></div>
+          </div>
+          <div class="body-row">
+            <div class="rowheads" id="rowheads"></div>
+            <div class="cells" id="cells"></div>
+          </div>
+        </div>
+        <div id="finale" class="finale" hidden>
+          <p id="finale-caption" class="finale-caption"></p>
+          <div class="finale-frame" id="finale-frame">
+            <canvas id="finale-canvas" aria-label="Dibujo para colorear"></canvas>
+          </div>
+          <button type="button" id="finale-done" class="stamp slim">Al álbum</button>
         </div>
       </div>
-      <div id="finale" class="finale" hidden>
-        <p id="finale-caption" class="finale-caption"></p>
-        <div class="finale-frame" id="finale-frame">
-          <canvas id="finale-canvas" aria-label="Dibujo para colorear"></canvas>
+      <footer class="play-controls">
+        <div class="swatch-pill">
+          <div id="palette" class="swatches" role="radiogroup" aria-label="Rotuladores"></div>
         </div>
-        <button type="button" id="finale-done" class="stamp slim">Al álbum</button>
+        <div class="play-actions">
+          <button type="button" id="palette-menu" class="text-pill" aria-haspopup="true" aria-expanded="false">
+            <svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.1-.9 2.1-1.9 0-.6-.3-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.7 1.8-1.7h2.1A4.1 4.1 0 0 0 21 10.6C21 6.4 17 3 12 3Z" fill="#fff" stroke="#2E2724" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.6" cy="11.4" r="1.6" fill="#ef6f5e"/><circle cx="10.2" cy="7.4" r="1.6" fill="#f0a23a"/><circle cx="14.8" cy="7.4" r="1.6" fill="#7cba4e"/><circle cx="17.4" cy="11.2" r="1.6" fill="#b69ce0"/></svg>
+            <span id="palette-name">Tropical</span>
+            <svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="#2E2724" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" id="hint-btn" class="text-pill hint-pill">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V17h5v-1.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z" fill="#FFE29A" stroke="#2E2724" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.8 20h4.4M10.5 17v-3.2M13.5 17v-3.2" stroke="#2E2724" stroke-width="1.7" stroke-linecap="round"/></svg>
+            Pista
+          </button>
+        </div>
+      </footer>
+      <div id="palette-sheet" class="palette-sheet" hidden>
+        <div class="palette-card" id="palettes" role="radiogroup" aria-label="Paleta"></div>
       </div>
-    </div>
-    <footer class="bottom">
-      <div id="sizes" class="sizes" role="radiogroup" aria-label="Tamaño de la cuadrícula"></div>
-      <div class="controls">
-        <label class="word-pick">
-          <span class="visually-hidden">Palabra</span>
-          <select id="word-select" aria-label="Palabra"></select>
-        </label>
-        <button type="button" id="hint-btn" class="stamp slim">Pista</button>
-        <button type="button" id="new-grid" class="stamp slim" aria-label="Nueva cuadrícula">Nueva</button>
+      <canvas id="fx" class="fx" aria-hidden="true"></canvas>
+      <p id="cheer" class="cheer" hidden></p>
+      <p id="hint" class="visually-hidden">Pinta el hueco. Al completar una palabra, se marca.</p>
+      <div id="settings" class="settings" hidden>
+        <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <p class="eyebrow">Cuaderno</p>
+          <h2 id="settings-title">Ajustes</h2>
+          <p id="book-note" class="hint"></p>
+          <div id="settings-body" class="settings-body"></div>
+          <div class="free-tools">
+            <p class="setting-label">Palabra</p>
+            <label class="word-pick">
+              <span class="visually-hidden">Palabra</span>
+              <select id="word-select" aria-label="Palabra"></select>
+            </label>
+            <p class="setting-label">Tamaño</p>
+            <div id="sizes" class="sizes" role="radiogroup" aria-label="Tamaño de la cuadrícula"></div>
+          </div>
+          <label class="setting-volume">
+            <span>Volumen de la música</span>
+            <input id="music-volume" type="range" min="0" max="100" step="1" />
+          </label>
+          <button type="button" id="new-grid" class="stamp slim">Nueva cuadrícula</button>
+          <p class="seed-line">Tablero <span id="seed"></span></p>
+          <button type="button" id="settings-close" class="stamp">Listo</button>
+        </div>
       </div>
-      <div id="palettes" class="palette-picks" role="radiogroup" aria-label="Paleta"></div>
-      <div id="palette" class="palette" role="radiogroup" aria-label="Rotuladores"></div>
-      <p id="hint" class="hint">Pinta el hueco. Al completar una palabra, se marca.</p>
-      <p class="seed-line">Tablero <span id="seed"></span></p>
-    </footer>
-    <canvas id="fx" class="fx" aria-hidden="true"></canvas>
-    <p id="cheer" class="cheer" hidden></p>
-    <div id="settings" class="settings" hidden>
-      <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-        <p class="eyebrow">Cuaderno</p>
-        <h2 id="settings-title">Ajustes</h2>
-        <div id="settings-body" class="settings-body"></div>
-        <label class="setting-volume">
-          <span>Volumen de la música</span>
-          <input id="music-volume" type="range" min="0" max="100" step="1" />
-        </label>
-        <button type="button" id="settings-close" class="stamp">Listo</button>
-      </div>
-    </div>
-    <div id="win" class="win" hidden>
-      <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="win-title">
-        <p class="eyebrow">Cuaderno completo</p>
-        <h2 id="win-title">¡Las pintaste todas!</h2>
-        <p id="win-copy"></p>
-        <div class="win-actions">
-          <button type="button" id="win-new" class="stamp">Nueva cuadrícula</button>
-          <button type="button" id="win-home" class="stamp slim ghost">Estantería</button>
+      <div id="win" class="win" hidden>
+        <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="win-title">
+          <p class="eyebrow">Cuaderno completo</p>
+          <h2 id="win-title">¡Las pintaste todas!</h2>
+          <p id="win-copy"></p>
+          <div class="win-actions">
+            <button type="button" id="win-new" class="stamp">Nueva cuadrícula</button>
+            <button type="button" id="win-home" class="stamp slim ghost">Estantería</button>
+          </div>
         </div>
       </div>
     </div>
@@ -259,6 +357,13 @@ export function createGame(root, options) {
 
   const els = {
     eyebrow: root.querySelector("#eyebrow"),
+    lvlText: root.querySelector("#lvl-text"),
+    bookNote: root.querySelector("#book-note"),
+    foundNum: root.querySelector("#found-num"),
+    foundTotal: root.querySelector("#found-total"),
+    paletteMenu: root.querySelector("#palette-menu"),
+    paletteName: root.querySelector("#palette-name"),
+    paletteSheet: root.querySelector("#palette-sheet"),
     back: root.querySelector("#back"),
     daily: root.querySelector("#daily"),
     word: root.querySelector("#word"),
@@ -322,7 +427,7 @@ export function createGame(root, options) {
     if (grids.some((grid) => grid.id === session.gridId)) currentGrid = gridById(session.gridId);
   }
   let settings = loadSettings();
-  if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "pastel" });
+  if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "tropical" });
   if (!unlocks.brushes.includes(settings.brush)) settings = saveSettings({ ...settings, brush: "rotulador" });
   const audio = sharedAudio ?? createAudio(settings);
   let mode = settings.drawMode === "final" ? "final" : "dentro";
@@ -332,7 +437,7 @@ export function createGame(root, options) {
   let total = currentGrid.count;
   els.word.textContent = word;
   els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${word}.` : `Pintaste las ${total} de ${word}.`;
-  if (session?.eyebrow) els.eyebrow.textContent = session.eyebrow;
+  if (session?.eyebrow) els.bookNote.textContent = session.eyebrow;
 
   for (const name of words) {
     const option = document.createElement("option");
@@ -372,9 +477,25 @@ export function createGame(root, options) {
   markSizes();
   if (guided) {
     els.sizes.hidden = true;
-    els.wordSelect.closest(".word-pick").hidden = true;
+    if (els.sizes.previousElementSibling) els.sizes.previousElementSibling.hidden = true;
+    const pick = els.wordSelect.closest(".word-pick");
+    pick.hidden = true;
+    if (pick.previousElementSibling) pick.previousElementSibling.hidden = true;
     els.newGrid.textContent = "Otra vez";
   }
+
+  function renderLevelLabel() {
+    const diff = difficultyLabel(currentGrid);
+    let text = diff;
+    if (session?.kind === "level" && Number.isInteger(session.levelIndex) && session.levelCount) {
+      text = `${diff} · ${session.levelIndex + 1}/${session.levelCount}`;
+    } else if (session?.kind === "daily") {
+      text = `HOY · ${diff}`;
+    }
+    els.lvlText.textContent = text;
+  }
+
+  renderLevelLabel();
 
   let lastBuzz = 0;
   const paletteButtons = [];
@@ -421,7 +542,8 @@ export function createGame(root, options) {
     eraser.setAttribute("role", "radio");
     eraser.setAttribute("aria-label", "Goma de borrar");
     eraser.dataset.tool = "goma";
-    eraser.innerHTML = '<span class="eraser-tip" aria-hidden="true"></span>';
+    eraser.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 20 10a1.6 1.6 0 0 1 0 2.3L13 19.3H8.6L4 14.7a1.6 1.6 0 0 1 0-2.3l8.2-8a1.6 1.6 0 0 1 2.3.1Z" fill="#F7C9C0" stroke="#2E2724" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8.5 15.5 15" stroke="#2E2724" stroke-width="1.8"/><path d="M8.6 19.3H20" stroke="#2E2724" stroke-width="1.8" stroke-linecap="round"/></svg>';
     eraser.addEventListener("click", () => selectTool({ type: "erase", id: "goma" }));
     els.palette.append(eraser);
     swatches.push(eraser);
@@ -434,11 +556,18 @@ export function createGame(root, options) {
   }
 
   function markPalettes() {
+    const name = paletteById(settings.palette).name;
+    els.paletteName.textContent = name;
     for (const button of paletteButtons) {
       const on = button.dataset.palette === settings.palette;
       button.setAttribute("aria-checked", on ? "true" : "false");
       button.classList.toggle("is-selected", on);
     }
+  }
+
+  function setPaletteOpen(open) {
+    els.paletteSheet.hidden = !open;
+    els.paletteMenu.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
   function renderPalettePicks() {
@@ -449,7 +578,18 @@ export function createGame(root, options) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "palette-pick";
-      button.textContent = palette.name;
+      button.replaceChildren();
+      const label = document.createElement("span");
+      label.textContent = palette.name;
+      const inks = document.createElement("span");
+      inks.className = "mini-inks";
+      inks.setAttribute("aria-hidden", "true");
+      for (const color of palette.colors.slice(0, 4)) {
+        const dot = document.createElement("i");
+        dot.style.background = color.color;
+        inks.append(dot);
+      }
+      button.append(label, inks);
       button.dataset.palette = palette.id;
       button.setAttribute("role", "radio");
       button.classList.toggle("is-locked", !open);
@@ -462,9 +602,13 @@ export function createGame(root, options) {
           });
           return;
         }
-        if (settings.palette === palette.id) return;
+        if (settings.palette === palette.id) {
+          setPaletteOpen(false);
+          return;
+        }
         applySettings({ palette: palette.id });
         renderSwatches();
+        setPaletteOpen(false);
       });
       els.palettes.append(button);
       paletteButtons.push(button);
@@ -519,8 +663,18 @@ export function createGame(root, options) {
     els.settingsBtn.focus();
   }
 
+  els.paletteMenu.addEventListener("click", () => {
+    audio.unlock();
+    setPaletteOpen(els.paletteSheet.hidden);
+  });
+  root.addEventListener("pointerdown", (event) => {
+    if (els.paletteSheet.hidden) return;
+    if (els.paletteSheet.contains(event.target) || els.paletteMenu.contains(event.target)) return;
+    setPaletteOpen(false);
+  });
   els.settingsBtn.addEventListener("click", () => {
     audio.unlock();
+    setPaletteOpen(false);
     openSettings();
   });
   els.settingsClose.addEventListener("click", closeSettings);
@@ -557,24 +711,83 @@ export function createGame(root, options) {
     return els.cells.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
   }
 
+  let glyphCell = 0;
+  let glyphsReady = false;
+
+  function gridBudget() {
+    const play = root.querySelector(".play");
+    const style = getComputedStyle(play);
+    const gap = Number.parseFloat(style.rowGap || style.gap) || 14;
+    const padY = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    let used = padY;
+    let gaps = 0;
+    for (const child of play.children) {
+      if (!(child instanceof HTMLElement)) continue;
+      const childStyle = getComputedStyle(child);
+      if (childStyle.position === "absolute" || childStyle.display === "none" || child.hidden) continue;
+      if (child === els.stage) {
+        gaps += gap;
+        continue;
+      }
+      used += child.offsetHeight;
+      gaps += gap;
+    }
+    if (gaps) used += gaps - gap;
+    const availH = play.clientHeight - used;
+    const availW = els.stage.clientWidth || play.clientWidth;
+    return { availW, availH };
+  }
+
   function fitBoard() {
     if (!puzzle) return;
     const { cols, rows } = puzzle;
-    const side = els.rowheads.getBoundingClientRect().width || 16;
-    const head = els.colheads.getBoundingClientRect().height || 14;
-    const availW = els.stage.clientWidth - side;
-    const availH = els.stage.clientHeight - head;
+    const budget = gridBudget();
+    const guess = budget.availW / cols;
+    const side = Math.max(15, guess * 0.36);
+    const head = Math.max(13, guess * 0.32);
+    const availW = budget.availW - side;
+    const availH = budget.availH - head;
     if (availW < 48 || availH < 48) return;
-    const cell = Math.floor(Math.min(availW / cols, availH / rows));
-    if (cell < 8) return;
-    const width = cell * cols;
-    const height = cell * rows;
+    const phone = window.innerWidth < 700;
+    let cellW = availW / cols;
+    let cellH = availH / rows;
+    // En el teléfono la casilla crece en alto mientras quede sitio, para que
+    // el bloque no deje una banda vacía encima y debajo. La letra sigue
+    // cuadrada, centrada, con el mismo trazo que la maqueta.
+    if (phone) cellH = Math.min(cellH, cellW * 1.42);
+    else cellH = Math.min(cellH, cellW);
+    if (cellH < cellW * 0.98) cellW = cellH;
+    if (cellW < 8) return;
+    const width = cellW * cols;
+    const height = cellH * rows;
+    els.board.style.setProperty("--cell", `${cellW}px`);
     els.cells.style.width = `${width}px`;
     els.cells.style.height = `${height}px`;
     els.colheads.style.width = `${width}px`;
     els.rowheads.style.height = `${height}px`;
     sceneColoring?.resize();
     if (finaleColoring && !els.finale.hidden) fitFinale();
+    rebuildGlyphs(false);
+  }
+
+  function rebuildGlyphs(force) {
+    if (!glyphsReady || !surfaces.size) return;
+    const sample = surfaces.values().next().value?.glyph;
+    const box = sample?.getBoundingClientRect();
+    const cell = box?.width || els.cells.getBoundingClientRect().width / Math.max(1, puzzle?.cols || 1);
+    if (!cell) return;
+    if (!force && Math.abs(cell - glyphCell) < 0.75) return;
+    glyphCell = cell;
+    const stroke = glyphStroke(cell, window.innerWidth);
+    for (const state of surfaces.values()) {
+      const outer = stroke.outer.toFixed(2);
+      const inner = stroke.inner.toFixed(2);
+      state.out.setAttribute("stroke-width", outer);
+      state.inn.setAttribute("stroke-width", inner);
+      state.maskText.setAttribute("stroke-width", inner);
+      if (!state.maskAlpha) buildMask(state);
+      renderSurface(state);
+    }
   }
 
   function playingHint() {
@@ -614,7 +827,8 @@ export function createGame(root, options) {
   }
 
   function updateStatus() {
-    els.counter.textContent = `${found}/${total}`;
+    els.foundNum.textContent = String(found);
+    els.foundTotal.textContent = `/${total}`;
     els.counter.setAttribute("aria-label", `${word}: ${found} de ${total}`);
     renderDots();
   }
@@ -946,7 +1160,7 @@ export function createGame(root, options) {
         state.r = r;
         state.c = c;
         cell.dataset.letter = letter;
-        cell.append(state.view);
+        cell.append(state.glyph);
         els.cells.append(cell);
         surfaces.set(cellKey({ r, c }), state);
       }
@@ -986,13 +1200,11 @@ export function createGame(root, options) {
 
   async function prepareSurfaces() {
     if (document.fonts?.load) {
-      await document.fonts.load(`${FONT_PX}px "Lilita One"`);
+      await document.fonts.load(`600 ${FONT_PX}px "Fredoka"`);
     }
     await document.fonts?.ready;
-    for (const state of surfaces.values()) {
-      buildMask(state);
-      renderSurface(state);
-    }
+    glyphsReady = true;
+    rebuildGlyphs(true);
   }
 
   function rememberSeed(seed) {
@@ -1033,7 +1245,7 @@ export function createGame(root, options) {
     const drawing = drawingFor(currentWord);
     const useHole = mode === "dentro" && Boolean(drawing);
     try {
-      puzzle = generateWordSearch({
+      puzzle = generateSolvable({
         rows: currentGrid.rows,
         cols: currentGrid.cols,
         word: currentWord,
@@ -1051,6 +1263,8 @@ export function createGame(root, options) {
     foundColors = [];
     word = puzzle.word;
     total = puzzle.count;
+    glyphsReady = false;
+    renderLevelLabel();
     els.word.textContent = word;
     els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${word}.` : `Pintaste las ${total} de ${word}.`;
     els.wordSelect.value = word;
@@ -1110,10 +1324,12 @@ export function createGame(root, options) {
     }
     const state = surfaces.get(cellKey(hit));
     if (!state?.maskAlpha || !canRetouch(state.lockColor, tool)) return;
-    const left = metrics.left + hit.c * metrics.stepX;
-    const top = metrics.top + hit.r * metrics.stepY;
-    const x = ((clientX - left) / metrics.stepX) * SIZE;
-    const y = ((clientY - top) / metrics.stepY) * SIZE;
+    const rect = state.view.getBoundingClientRect();
+    if (rect.width < 2 || clientX < rect.left || clientY < rect.top || clientX > rect.right || clientY > rect.bottom) {
+      return;
+    }
+    const x = ((clientX - rect.left) / rect.width) * SIZE;
+    const y = ((clientY - rect.top) / rect.height) * SIZE;
     const radius = (tool.type === "erase" ? ERASER_PX : BRUSH_PX) * radiusScale;
     stampMarker(state.bufferCtx, x, y, radius, tool.color, tool.type === "erase", settings.brush);
     dirty.add(state);
@@ -1219,6 +1435,29 @@ export function createGame(root, options) {
     measureDirty();
   }
 
+  function paintBubble(ctx, letter, x, y, size) {
+    ctx.save();
+    ctx.font = `600 ${size * 0.86}px Fredoka, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    const baseline = y + size * 0.5 + size * 0.86 * 0.35;
+    const stroke = glyphStroke(size, window.innerWidth);
+    const scale = size / GLYPH_VB;
+    ctx.lineWidth = stroke.outer * scale;
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = INK;
+    ctx.strokeText(letter, x + size / 2, baseline);
+    ctx.fillText(letter, x + size / 2, baseline);
+    ctx.lineWidth = stroke.inner * scale;
+    ctx.strokeStyle = "#ffffff";
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeText(letter, x + size / 2, baseline);
+    ctx.fillText(letter, x + size / 2, baseline);
+    ctx.restore();
+  }
+
   function drawBoardCanvas() {
     const { cols, rows, hole } = puzzle;
     const cell = 42;
@@ -1226,17 +1465,27 @@ export function createGame(root, options) {
     canvas.width = cols * cell;
     canvas.height = rows * cell;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#fffdf8";
+    ctx.fillStyle = "#fbf6ec";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const tile = document.createElement("canvas");
+    tile.width = cell;
+    tile.height = cell;
+    const tileCtx = tile.getContext("2d");
     for (const state of surfaces.values()) {
-      ctx.drawImage(state.view, state.c * cell, state.r * cell, cell, cell);
+      tileCtx.clearRect(0, 0, cell, cell);
+      paintBubble(tileCtx, state.letter, 0, 0, cell);
+      tileCtx.save();
+      tileCtx.globalCompositeOperation = "source-atop";
+      tileCtx.drawImage(state.view, 0, 0, cell, cell);
+      tileCtx.restore();
+      ctx.drawImage(tile, state.c * cell, state.r * cell);
     }
     const scene = els.cells.querySelector("canvas.scene");
     if (scene && hole) {
       ctx.drawImage(scene, hole.c * cell, hole.r * cell, hole.cols * cell, hole.rows * cell);
     }
     ctx.lineCap = "round";
-    ctx.lineWidth = Math.max(3, cell * 0.12);
+    ctx.lineWidth = Math.max(2, cell * 0.06);
     for (const occurrence of puzzle.occurrences) {
       if (!occurrence.found) continue;
       const ends = lineThrough(occurrence.cells);

@@ -1,5 +1,6 @@
 /**
- * Paletas cortas y armónicas. La clásica conserva el coral y el lago
+ * Paletas cortas y armónicas. Tropical es la de la partida: los ocho
+ * rotuladores suaves del cuaderno. La clásica conserva el coral y el lago
  * de siempre, para que una letra ya cerrada siga reconociendo su color.
  */
 
@@ -26,14 +27,14 @@ export const PALETTES = [
     id: "tropical",
     name: "Tropical",
     colors: [
-      marker("coral-vivo", "Coral", "#ef6f5e"),
-      marker("mango", "Mango", "#f0a23a"),
-      marker("lima", "Lima", "#7cba4e"),
-      marker("laguna", "Laguna", "#2fafa4"),
-      marker("mar", "Mar", "#3d7ec4"),
-      marker("pitaya", "Pitaya", "#d4538c"),
-      marker("sol", "Sol", "#f0d24a"),
-      marker("palma", "Palma", "#2f8f66"),
+      marker("coral", "Coral", "#f4826c"),
+      marker("menta", "Menta", "#6fcbae"),
+      marker("mango", "Mango", "#f6b73c"),
+      marker("lila", "Lila", "#b69ce0"),
+      marker("melocoton", "Melocotón", "#f7b98f"),
+      marker("turquesa", "Turquesa", "#45b3c8"),
+      marker("rosa", "Rosa", "#ec7aa6"),
+      marker("lima", "Lima", "#9ccb62"),
     ],
   },
   {

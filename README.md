@@ -10,9 +10,9 @@ Se juega en el navegador. En el iPhone, con Safari, se puede añadir a la pantal
 
 1. En la estantería, abre un libro y el primer nivel. El siguiente se abre al terminar el anterior. **Juego libre** sigue dejando elegir palabra y tamaño.
 2. El dibujo, en los niveles, empieza **dentro** de la cuadrícula. En el engranaje se puede pasar a **Al final**.
-3. Elige el tamaño, si estás en juego libre: **8×8**, **8×10**, **10×10**, **10×12** o **12×12**. El primer número son columnas y el segundo, filas.
-4. Elige la palabra en la lista, si estás en juego libre. Van sin acento y en mayúsculas: LEON, no LEÓN. Otoño usa BELLOTA, sin eñe.
-5. Elige una paleta y un color, o la goma, el último botón. Pastel, Tropical, Otoño y Clásica están desde el principio. Neón y Purpurina se abren pintando.
+3. El tamaño, en juego libre, se elige en el engranaje: **8×8**, **8×10**, **10×10**, **10×12** o **12×12**. El primer número son columnas y el segundo, filas. En un libro lo marca el nivel.
+4. La palabra, en juego libre, también está en el engranaje. Van sin acento y en mayúsculas: LEON, no LEÓN. Otoño usa BELLOTA, sin eñe.
+5. La paleta de inicio es **Tropical** (coral, menta, mango, lila, melocotón, turquesa, rosa y lima). El botón con su nombre abre también Pastel, Otoño, Clásica, y Neón y Purpurina cuando se abren. El color se elige en la pastilla; la goma es el último botón.
 6. Pinta con el dedo **dentro** de las letras. El trazo es de rotulador: borde suave, un poco de textura, y si repasas se nota más. No se sale de la letra ni de la zona del dibujo.
 7. Cuando una letra está pintada al 60 %, cuenta. Si todavía no cierra una palabra, se ve un puntito muy pequeño.
 8. Si pintas todas las letras de una aparición, el contador sube (`LEON 3/12` en la cuadrícula grande). Una raya del color que más usaste cruza por el centro de las letras, de la primera a la última, también en diagonal. Arriba sale un mensaje grande, con chispas, y suena un tintineo. Si el teléfono lo permite, vibra un poco más fuerte.
@@ -21,7 +21,7 @@ Se juega en el navegador. En el iPhone, con Safari, se puede añadir a la pantal
 11. Al completarlas todas, el mensaje de arriba es el de victoria. La página pasa al álbum.
 12. **Nueva**, en el juego libre, arma otro tablero de la misma palabra, el mismo tamaño y el mismo modo. En un nivel, **Otra vez** repite ese tablero. El número de abajo («Tablero 42») es la semilla. También puedes abrir `?semilla=42&palabra=CANGREJO&tamano=10&modo=dentro`, y caes en el juego libre.
 
-Cuántas veces aparece la palabra depende del tamaño: 6 en 8×8, 8 en 8×10, 10 en 10×10, 10 en 10×12 y 12 en 12×12. Siempre son exactamente esas, ni una más.
+Cuántas veces aparece la palabra depende del tamaño: 6 en 8×8, 7 en 8×10, 8 en 10×10, 9 en 10×12 y 10 en 12×12. El tablero terminado tiene exactamente ese número, ni una más: se leen las 8 direcciones y, si al rellenar solo con las letras de la palabra aparece otra de más, se vuelve a intentar. Si con una palabra muy larga y el hueco del dibujo ese número no cabe, la partida baja el contador de uno en uno (como mucho cuatro) y enseña el número que sí cupo. Con las palabras de los libros cabe el número de arriba.
 
 En el móvil vertical, lo que Mario llamó 10×8 se juega como **8 columnas y 10 filas** (y 12×10 como 10 columnas y 12 filas). Así la cuadrícula es más alta que ancha, igual que el teléfono, y las letras no se quedan minúsculas. En 12×12, dentro de un iPhone de 390 px, cada casilla ocupa casi todo el ancho: es el tamaño más justo, pero se puede pintar porque el color no se sale de la letra.
 
@@ -57,7 +57,7 @@ El modo vive en el engranaje, para no ocupar la partida.
 
 ![El cangrejo grande, a medio pintar, cuando ya están las diez](docs/captura-final.png)
 
-En 8×8 el recuadro es de 3×3 casillas. En 8×10 también es de 3×3. En 10×10 y 10×12 es de 4×4. En 12×12 es de 5×5. En el teléfono se ve un poco justo, pero se puede pintar.
+En 8×8, 8×10, 10×10 y 10×12 el recuadro es de 5×3 casillas. En 12×12 es de 6×3. El dibujo entra centrado, con su proporción, y no lleva letras dentro.
 
 Los libros traen su dibujo (el cangrejo, la bellota, el árbol…). También siguen **FLOR**, **SOL** y **CASA**, para el juego libre. El resto de palabras se juega igual y el texto de abajo avisa de que todavía no tienen dibujo.
 
@@ -139,7 +139,7 @@ export const grids = [
 ];
 ```
 
-El generador admite una sola palabra por cuadrícula: la coloca en las 8 direcciones, rellena el resto solo con sus letras y comprueba que no haya aparecido ninguna de más. Así el contador no miente.
+El generador admite una sola palabra por cuadrícula: la coloca en las 8 direcciones, rellena el resto solo con sus letras y comprueba que no haya aparecido ninguna de más. Así el contador no miente. Si un número pedido no cabe, `generateSolvable` lo baja y marca `adjusted`.
 
 ## Añadir un dibujo
 

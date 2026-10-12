@@ -13,7 +13,7 @@ export const defaultSettings = {
   sounds: true,
   vibrate: true,
   volume: 0.6,
-  palette: "pastel",
+  palette: "tropical",
   drawMode: "dentro",
   brush: "rotulador",
 };

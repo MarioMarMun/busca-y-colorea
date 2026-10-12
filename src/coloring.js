@@ -6,8 +6,6 @@
 
 import { stampMarker } from "./brush.js";
 
-const PAPER = "#fffdf8";
-
 function assetUrl(path) {
   const base = import.meta.env?.BASE_URL ?? "./";
   return `${base}${path}`;
@@ -60,11 +58,14 @@ export function createColoring(canvas, drawing) {
   function layout() {
     const canvasW = canvas.width;
     const canvasH = canvas.height;
+    const pad = Math.round(Math.min(canvasW, canvasH) * 0.05);
+    const boxW = Math.max(1, canvasW - pad * 2);
+    const boxH = Math.max(1, canvasH - pad * 2);
     const aspect = zoneW / zoneH;
-    let width = canvasW;
+    let width = boxW;
     let height = width / aspect;
-    if (height > canvasH) {
-      height = canvasH;
+    if (height > boxH) {
+      height = boxH;
       width = height * aspect;
     }
     content = {
@@ -182,14 +183,17 @@ export function createColoring(canvas, drawing) {
     layout();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (!ready) return;
     const colorCtx = colorCanvas.getContext("2d");
     colorCtx.putImageData(frame, 0, 0);
     ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(colorCanvas, content.x, content.y, content.w, content.h);
-    if (lineReady) ctx.drawImage(lineImg, content.x, content.y, content.w, content.h);
+    if (lineReady) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(lineImg, content.x, content.y, content.w, content.h);
+    }
   }
 
   function resize() {

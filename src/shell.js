@@ -102,7 +102,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     unlocks.palettes = open.palettes;
     unlocks.brushes = open.brushes;
     unlocks.text = lockText(progress, BOOKS, todayKey());
-    if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "pastel" });
+    if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "tropical" });
     if (!unlocks.brushes.includes(settings.brush)) settings = saveSettings({ ...settings, brush: "rotulador" });
     audio.apply(settings);
     game?.refreshUnlocks();
@@ -468,6 +468,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       seed: levelSeed(book.id, index),
       bookId: book.id,
       levelIndex: index,
+      levelCount: book.levels.length,
       hasNext: index + 1 < book.levels.length,
       eyebrow: `${book.name} · ${index + 1}/${book.levels.length}`,
       galleryTitle: `${book.name} · ${level.word}`,

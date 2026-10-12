@@ -8,6 +8,7 @@ import {
   cellInHole,
   countOccurrences,
   directionFamily,
+  generateSolvable,
   generateWordSearch,
   lettersOf,
   normalizeWord,
@@ -15,7 +16,7 @@ import {
   snapLine,
   uniqueLetters,
 } from "../src/generator.js";
-import { grids, words } from "../src/levels.js";
+import { difficultyLabel, grids, words } from "../src/levels.js";
 
 function spell(grid, cells) {
   return cells.map(({ r, c }) => grid[r][c]).join("");
@@ -252,6 +253,108 @@ describe("generador", () => {
   });
 });
 
+describe("solo letras de la palabra", () => {
+  const samples = ["PEZ", "SOL", "PAN", "GATO", "QUESO", "PERRO", "CANGREJO", "ESTRELLA", "CALABAZA"];
+  const seeds = [1, 7, 42];
+
+  function assertExact(puzzle, name, count) {
+    const alphabet = new Set(uniqueLetters(name));
+    assert.equal(puzzle.word, name);
+    assert.equal(puzzle.count, count);
+    assert.equal(puzzle.occurrences.length, count);
+    assert.equal(countOccurrences(puzzle.grid, name), count);
+    assert.equal(bruteCount(puzzle.grid, name), count);
+    for (const row of puzzle.grid) {
+      for (const letter of row) {
+        if (letter == null) continue;
+        assert.ok(alphabet.has(letter), `${name} tiene ${letter}`);
+      }
+    }
+  }
+
+  it("en cada tamaño, palabras cortas y largas salen exactamente N veces", () => {
+    for (const grid of grids) {
+      for (const name of samples) {
+        for (const seed of seeds) {
+          const puzzle = generateWordSearch({
+            rows: grid.rows,
+            cols: grid.cols,
+            word: name,
+            count: grid.count,
+            seed,
+          });
+          assertExact(puzzle, name, grid.count);
+        }
+      }
+    }
+  });
+
+  it("también alrededor del dibujo", () => {
+    for (const grid of grids) {
+      const hole = holeForGrid(grid.rows, grid.cols);
+      for (const name of ["PEZ", "SOL", "GATO", "CANGREJO", "ESTRELLA"]) {
+        const puzzle = generateWordSearch({
+          rows: grid.rows,
+          cols: grid.cols,
+          word: name,
+          count: grid.count,
+          seed: 11,
+          hole,
+        });
+        assertExact(puzzle, name, grid.count);
+        for (let r = 0; r < grid.rows; r += 1) {
+          for (let c = 0; c < grid.cols; c += 1) {
+            const letter = puzzle.grid[r][c];
+            if (cellInHole({ r, c }, hole)) assert.equal(letter, null);
+            else assert.equal(typeof letter, "string");
+          }
+        }
+      }
+    }
+  });
+
+  it("nombra la dificultad según el tamaño", () => {
+    assert.equal(difficultyLabel(grids[0]), "FÁCIL");
+    assert.equal(difficultyLabel(grids[1]), "MEDIO");
+    assert.equal(difficultyLabel(grids[2]), "MEDIO");
+    assert.equal(difficultyLabel(grids[3]), "DIFÍCIL");
+    assert.equal(difficultyLabel(grids[4]), "DIFÍCIL");
+    assert.deepEqual(
+      grids.map((grid) => grid.count),
+      [6, 7, 8, 9, 10],
+    );
+  });
+
+  it("baja el número si no caben tantas y el tablero sigue siendo exacto", () => {
+    assert.throws(() => generateWordSearch({ size: 8, word: "CALABAZA", count: 40, seed: 1 }));
+    const puzzle = generateSolvable({
+      size: 8,
+      word: "GATO",
+      count: 6,
+      seed: 3,
+    });
+    assert.equal(puzzle.adjusted, false);
+    assert.equal(puzzle.requestedCount, 6);
+    assertExact(puzzle, "GATO", 6);
+
+    const hole = holeForGrid(8, 8);
+    const tight = generateSolvable({
+      size: 8,
+      word: "CALABAZA",
+      count: 8,
+      seed: 2,
+      hole,
+      minCount: 2,
+      maxAttempts: 40,
+    });
+    assert.equal(tight.adjusted, true);
+    assert.equal(tight.requestedCount, 8);
+    assert.ok(tight.count < 8);
+    assert.ok(tight.count >= 2);
+    assertExact(tight, "CALABAZA", tight.count);
+  });
+});
+
 describe("dibujos", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const scenes = ["LEON", "GATO", "PEZ", "CANGREJO", "FLOR", "SOL", "CASA"];
@@ -290,14 +393,15 @@ describe("dibujos", () => {
   });
 
   it("reserva un hueco apaisado abajo a la derecha", () => {
-    assert.deepEqual(holeForGrid(8, 8), { r: 5, c: 4, rows: 3, cols: 4 });
-    assert.deepEqual(holeForGrid(10, 8), { r: 7, c: 4, rows: 3, cols: 4 });
-    assert.deepEqual(holeForGrid(10, 10), { r: 6, c: 5, rows: 4, cols: 5 });
-    assert.deepEqual(holeForGrid(12, 10), { r: 8, c: 5, rows: 4, cols: 5 });
-    assert.deepEqual(holeForGrid(12, 12), { r: 8, c: 5, rows: 4, cols: 7 });
+    assert.deepEqual(holeForGrid(8, 8), { r: 5, c: 3, rows: 3, cols: 5 });
+    assert.deepEqual(holeForGrid(10, 8), { r: 7, c: 3, rows: 3, cols: 5 });
+    assert.deepEqual(holeForGrid(10, 10), { r: 7, c: 5, rows: 3, cols: 5 });
+    assert.deepEqual(holeForGrid(12, 10), { r: 9, c: 5, rows: 3, cols: 5 });
+    assert.deepEqual(holeForGrid(12, 12), { r: 9, c: 6, rows: 3, cols: 6 });
     assert.equal(holeForGrid(6, 6), null);
     const hole = holeForGrid(10, 10);
     assert.ok(hole.cols > hole.rows);
+    assert.equal(hole.cols / hole.rows, 5 / 3);
   });
 
   it("coloca exactamente N alrededor del dibujo", () => {

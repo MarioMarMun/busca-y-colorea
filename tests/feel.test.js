@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { markerRadius, smoothPoint } from "../src/brush.js";
+import { glyphStroke } from "../src/game.js";
 import { MARKERS, PALETTES, paletteById } from "../src/palette.js";
 import { defaultSettings, loadSettings, normalizeSettings, saveSettings } from "../src/settings.js";
 
@@ -23,6 +24,23 @@ describe("pincel", () => {
   });
 });
 
+describe("letras", () => {
+  it("deja un solo trazo fino, igual en píxeles de pantalla en todos los tamaños", () => {
+    for (const cell of [28, 36, 44, 52]) {
+      const stroke = glyphStroke(cell, 390);
+      assert.equal(stroke.outlinePx, 1.6);
+      assert.ok(Math.abs(stroke.t * (cell / 100) - 1.6) < 0.02);
+      assert.ok(stroke.inner * (cell / 100) <= 1.41);
+    }
+    for (const cell of [56, 68, 80]) {
+      const stroke = glyphStroke(cell, 820);
+      assert.equal(stroke.outlinePx, 2.2);
+      assert.ok(Math.abs(stroke.t * (cell / 100) - 2.2) < 0.02);
+    }
+    assert.equal(defaultSettings.palette, "tropical");
+  });
+});
+
 describe("paletas", () => {
   it("ofrece cuatro paletas armónicas y conserva el coral clásico", () => {
     assert.ok(PALETTES.length >= 4);
@@ -40,6 +58,10 @@ describe("paletas", () => {
       }
     }
     assert.equal(paletteById("clasica").colors[0].color, "#e07a5f");
+    assert.deepEqual(
+      paletteById("tropical").colors.map((marker) => marker.color),
+      ["#f4826c", "#6fcbae", "#f6b73c", "#b69ce0", "#f7b98f", "#45b3c8", "#ec7aa6", "#9ccb62"],
+    );
     assert.equal(MARKERS.some((marker) => marker.color === "#6aa4b0"), true);
     assert.equal(paletteById("no-existe").id, "clasica");
   });
@@ -66,7 +88,7 @@ describe("ajustes", () => {
     assert.equal(normalizeSettings({ drawMode: "final", brush: "inventado" }).drawMode, "final");
     assert.equal(normalizeSettings({ drawMode: "final", brush: "inventado" }).brush, "rotulador");
     assert.equal(normalizeSettings({ volume: -3, palette: "inventada" }).volume, 0);
-    assert.equal(normalizeSettings({ volume: -3, palette: "inventada" }).palette, "pastel");
+    assert.equal(normalizeSettings({ volume: -3, palette: "inventada" }).palette, "tropical");
     storage.getItem = () => "{";
     assert.deepEqual(loadSettings(storage), defaultSettings);
   });
