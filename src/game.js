@@ -2,7 +2,7 @@ import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
 import { createColoring } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
-import { drawingFor, holeForGrid } from "./drawings.js";
+import { drawingFor, holeClipPath, holeForGrid } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
 import { defaultGridId, defaultWord, difficultyLabel, gridById, wordByName } from "./levels.js";
 import { PALETTES, paletteById } from "./palette.js";
@@ -805,6 +805,7 @@ export function createGame(root, options) {
   let cheerTimer = 0;
   let hintTimer = 0;
   let hintsUsed = false;
+  let startedAt = 0;
   let measureTimer = 0;
   let renderFrame = 0;
   let coloringFrame = 0;
@@ -1336,6 +1337,23 @@ export function createGame(root, options) {
       canvas.style.top = `${(hole.r / rows) * 100}%`;
       canvas.style.width = `${(hole.cols / cols) * 100}%`;
       canvas.style.height = `${(hole.rows / rows) * 100}%`;
+      const clip = holeClipPath(hole);
+      if (clip) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "hole-clip");
+        svg.setAttribute("width", "0");
+        svg.setAttribute("height", "0");
+        svg.setAttribute("aria-hidden", "true");
+        const mask = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
+        mask.setAttribute("id", "scene-clip");
+        mask.setAttribute("clipPathUnits", "objectBoundingBox");
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", clip);
+        mask.append(path);
+        svg.append(mask);
+        els.cells.append(svg);
+        canvas.style.clipPath = "url(#scene-clip)";
+      }
       els.cells.append(canvas);
       sceneColoring = createColoring(canvas, drawing);
     }
@@ -1386,6 +1404,7 @@ export function createGame(root, options) {
     stroke = null;
     solvedOnce = false;
     hintsUsed = false;
+    startedAt = Date.now();
     dirty.clear();
     pending.clear();
     dirtyColoring.clear();
@@ -1661,7 +1680,19 @@ export function createGame(root, options) {
     }
     const scene = els.cells.querySelector("canvas.scene");
     if (scene && hole) {
+      ctx.save();
+      if (hole.mask) {
+        ctx.beginPath();
+        hole.mask.forEach((on, index) => {
+          if (!on) return;
+          const r = Math.floor(index / hole.cols);
+          const c = index % hole.cols;
+          ctx.rect((hole.c + c) * cell, (hole.r + r) * cell, cell, cell);
+        });
+        ctx.clip();
+      }
       ctx.drawImage(scene, hole.c * cell, hole.r * cell, hole.cols * cell, hole.rows * cell);
+      ctx.restore();
     }
     ctx.lineCap = "round";
     ctx.lineWidth = Math.max(2, cell * 0.06);
@@ -1808,6 +1839,17 @@ export function createGame(root, options) {
         word,
         bookId: session.bookId,
         levelIndex: session.levelIndex,
+        image: solved?.image || "",
+      });
+      return;
+    }
+    if (session?.kind === "daily") {
+      onExit?.({
+        dailyDone: true,
+        stars: solved?.stars || 1,
+        word,
+        dateKey: session.dateKey,
+        elapsed: Math.max(1000, Date.now() - (startedAt || Date.now())),
         image: solved?.image || "",
       });
       return;

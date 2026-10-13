@@ -6,7 +6,7 @@
 export const CAMPAIGN_KEY = "busca-camino";
 
 export function emptyProgress() {
-  return { completed: [], daily: [], seen: [], stars: {} };
+  return { completed: [], daily: [], seen: [], stars: {}, times: {} };
 }
 
 function cleanStars(raw) {
@@ -32,7 +32,18 @@ export function normalizeProgress(raw) {
     progress.seen = [...new Set(raw.seen.filter((id) => typeof id === "string"))];
   }
   progress.stars = cleanStars(raw.stars);
+  progress.times = cleanTimes(raw.times);
   return progress;
+}
+
+function cleanTimes(raw) {
+  const times = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return times;
+  for (const [key, value] of Object.entries(raw)) {
+    const ms = Math.round(Number(value));
+    if (typeof key === "string" && key.includes(":") && ms >= 1 && ms < 24 * 3600 * 1000) times[key] = ms;
+  }
+  return times;
 }
 
 export function loadProgress(storage) {
@@ -80,6 +91,16 @@ export function withStars(progress, id, count) {
   if (typeof id !== "string" || !id.includes(":") || value < 1) return next;
   const prev = Number(next.stars[id]) || 0;
   next.stars[id] = Math.max(prev, value);
+  return next;
+}
+
+/** Se queda con el tiempo más corto. Repetir el reto no empeora la marca. */
+export function withBestTime(progress, id, ms) {
+  const next = normalizeProgress(progress);
+  const value = Math.round(Number(ms) || 0);
+  if (typeof id !== "string" || !id.includes(":") || value < 1) return next;
+  const prev = Number(next.times[id]) || 0;
+  next.times[id] = prev ? Math.min(prev, value) : value;
   return next;
 }
 

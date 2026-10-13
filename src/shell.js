@@ -5,11 +5,12 @@
 
 import { createAudio } from "./audio.js";
 import { BOOKS, bookById, bookProgress, levelId, levelSeed } from "./books.js";
-import { loadProgress, saveProgress, withDaily, withLevel, withSeen, withStars } from "./campaign.js";
+import { loadProgress, saveProgress, withBestTime, withDaily, withLevel, withSeen, withStars } from "./campaign.js";
 import {
   countdownLabel,
   dailySpec,
   flameMarkup,
+  formatTime,
   longDate,
   madridDateKey,
   msUntilNextMadridDay,
@@ -46,6 +47,7 @@ const BOOK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 
 const PAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.1-.9 2.1-1.9 0-.6-.3-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.7 1.8-1.7h2.1A4.1 4.1 0 0 0 21 10.6C21 6.4 17 3 12 3Z" fill="#fff" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.6" cy="11.4" r="1.6" fill="#F4826C"/><circle cx="10.2" cy="7.4" r="1.6" fill="#F6B73C"/><circle cx="14.8" cy="7.4" r="1.6" fill="#6FCBAE"/><circle cx="17.4" cy="11.2" r="1.6" fill="#B69CE0"/></svg>`;
 const TV = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="12.5" rx="3" fill="#fff" stroke="${INK}" stroke-width="1.7"/><path d="M10.3 9.3v5.4l4.5-2.7Z" fill="${INK}"/><path d="M8.5 21h7" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/></svg>`;
 const CROWN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5l4 3.5 4-6 4 6 4-3.5-1.6 9.5H5.6Z" fill="#F6C55A" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="14.5" r="1.3" fill="#fff"/></svg>`;
+const CHECK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.2 6.4 11.4 12.8 4.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function clearUrl() {
   const url = new URL(location.href);
@@ -94,6 +96,19 @@ function iconButton(label, svg, className = "round-btn") {
   button.setAttribute("aria-label", label);
   button.innerHTML = svg;
   return button;
+}
+
+function weekPills(dates, today) {
+  const strip = document.createElement("span");
+  strip.className = "week-pills";
+  strip.setAttribute("aria-hidden", "true");
+  for (const day of weekStrip(dates, today)) {
+    const pill = document.createElement("i");
+    pill.className = ["day-pill", day.done ? "is-done" : "", day.today ? "is-today" : ""].filter(Boolean).join(" ");
+    if (day.done) pill.innerHTML = CHECK;
+    strip.append(pill);
+  }
+  return strip;
 }
 
 function artSrc(word) {
@@ -348,7 +363,13 @@ export function createShell(root, { words, grids, homeSeed }) {
       audio.unlock();
       showChapter(Math.max(0, BOOKS.indexOf(book)));
     });
-    left.append(kick, title, art, prog, score, mapBtn);
+    const head = document.createElement("div");
+    head.className = "jr-head";
+    head.append(kick, title);
+    const foot = document.createElement("div");
+    foot.className = "jr-foot";
+    foot.append(prog, score, mapBtn);
+    left.append(head, art, foot);
 
     const right = document.createElement("div");
     right.className = "jr-right";
@@ -448,15 +469,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     clock.textContent = countdownLabel(msUntilNextMadridDay());
     dailyCopy.append(dailyKick, dailyDate, dailyMeta, streak, clock);
     main.append(artBox, dailyCopy);
-    const week = document.createElement("span");
-    week.className = "week-strip";
-    week.setAttribute("aria-hidden", "true");
-    for (const day of weekStrip(progress.daily, today)) {
-      const dot = document.createElement("i");
-      dot.className = ["week-dot", day.done ? "is-done" : "", day.today ? "is-today" : ""].filter(Boolean).join(" ");
-      dot.textContent = day.label;
-      week.append(dot);
-    }
+    const week = weekPills(progress.daily, today);
     const go = document.createElement("span");
     go.className = "daily-go";
     go.innerHTML = CHEV_R;
@@ -466,7 +479,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     daily.append(dailyTape, top, week);
     daily.addEventListener("click", () => {
       audio.unlock();
-      openDaily();
+      showDaily();
     });
 
     view.append(header, journal, play, daily);
@@ -1107,6 +1120,15 @@ export function createShell(root, { words, grids, homeSeed }) {
       onHintGate: () => openHintSheet(),
       onExit: (result) => {
         clearUrl();
+        if (result?.dailyDone && result.dateKey) {
+          const id = `daily:${result.dateKey}`;
+          progress = withStars(progress, id, result.stars || 1);
+          progress = withBestTime(progress, id, result.elapsed || 0);
+          progress = saveProgress(progress);
+          destroyGame();
+          showDaily({ celebrate: true });
+          return;
+        }
         if (result?.ceremony) {
           showCeremony(result);
           return;
@@ -1176,6 +1198,107 @@ export function createShell(root, { words, grids, homeSeed }) {
     });
   }
 
+  function dailyStars(dateKey) {
+    const stored = Number(progress.stars?.[`daily:${dateKey}`]);
+    if (stored >= 1 && stored <= 3) return Math.round(stored);
+    return progress.daily.includes(dateKey) ? 1 : 0;
+  }
+
+  function showDaily(options = {}) {
+    const today = todayKey();
+    const spec = dailySpec(today);
+    const book = bookById(spec.bookId) ?? BOOKS[0];
+    const done = progress.daily.includes(today);
+    const dailyStreak = streakEnding(progress.daily, today);
+    const stars = dailyStars(today);
+    const best = Number(progress.times?.[`daily:${today}`]) || 0;
+    const src = artSrc(spec.word) || artSrc("GATO");
+
+    homeRoot.replaceChildren();
+    const view = document.createElement("div");
+    view.className = "desk flow daily-desk";
+    view.dataset.book = book.id;
+
+    const header = document.createElement("header");
+    header.className = "flow-hdr";
+    const back = iconButton("Inicio", BACK);
+    back.addEventListener("click", () => showHome());
+    const logo = bubble("Reto de hoy", "logo-bub");
+    logo.setAttribute("role", "heading");
+    logo.setAttribute("aria-level", "1");
+    const balance = document.createElement("span");
+    balance.className = "round-btn is-ghost";
+    balance.setAttribute("aria-hidden", "true");
+    header.append(back, logo, balance);
+
+    const stage = document.createElement("section");
+    stage.className = ["sheet", "daily-stage", done ? "is-done" : "", options.celebrate ? "is-celebrate" : ""]
+      .filter(Boolean)
+      .join(" ");
+    const tape = document.createElement("i");
+    tape.className = "tape tape-mid";
+    const kick = document.createElement("p");
+    kick.className = "kick kick-coral";
+    kick.textContent = done ? "Listo por hoy" : book.name;
+    const when = document.createElement("p");
+    when.className = "daily-when is-lead";
+    when.textContent = longDate(today);
+    const frame = document.createElement("div");
+    frame.className = "daily-hero";
+    if (src) {
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = "";
+      img.draggable = false;
+      frame.append(img);
+    }
+    const word = document.createElement("h2");
+    word.className = "daily-word";
+    word.textContent = titleWord(spec.word);
+
+    const stats = document.createElement("div");
+    stats.className = "daily-stats";
+    const streak = document.createElement("p");
+    streak.className = "daily-streak";
+    streak.innerHTML = flameMarkup();
+    const streakText = document.createElement("span");
+    streakText.textContent = streakLabel(dailyStreak, done);
+    streak.append(streakText);
+    const starRow = document.createElement("p");
+    starRow.className = "daily-stars";
+    starRow.setAttribute("aria-label", stars === 1 ? "1 estrella" : `${stars} estrellas`);
+    for (let index = 1; index <= 3; index += 1) starRow.append(starIcon(index <= stars));
+    const time = document.createElement("p");
+    time.className = "daily-best";
+    time.textContent = best ? `Mejor tiempo ${formatTime(best)}` : "Todavía sin tiempo";
+    stats.append(streak, starRow, time);
+
+    const note = document.createElement("p");
+    note.className = "daily-note";
+    note.textContent = done
+      ? "Mañana hay otra palabra. Puedes repetir esta si te apetece."
+      : "Una palabra, el dibujo dentro de la sopa, y el día cuenta para la racha.";
+
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = done ? "flow-play is-quiet" : "flow-play";
+    play.textContent = done ? "Otra vez" : "Jugar";
+    play.addEventListener("click", () => {
+      audio.unlock();
+      openDaily();
+    });
+    const clock = document.createElement("p");
+    clock.className = "daily-clock is-live";
+    clock.dataset.countdown = "1";
+    clock.textContent = countdownLabel(msUntilNextMadridDay());
+
+    stage.append(tape, kick, when, frame, word, stats, weekPills(progress.daily, today), note, play, clock);
+    view.append(header, stage);
+    homeRoot.append(view);
+    armDailyClock();
+    enterHome();
+  }
+
   function openDaily() {
     audio.scene("diario");
     const spec = dailySpec(todayKey());
@@ -1208,7 +1331,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       label.textContent = countdownLabel(msUntilNextMadridDay());
     };
     tick();
-    dailyTimer = window.setInterval(tick, 30000);
+    dailyTimer = window.setInterval(tick, 1000);
   }
 
   function clearCeleTimers() {

@@ -123,9 +123,19 @@ export function countdownLabel(ms) {
   const total = Math.max(0, Math.floor(Number(ms) / 1000));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
   const hh = String(hours).padStart(2, "0");
   const mm = String(minutes).padStart(2, "0");
-  return `Nuevo reto en ${hh}:${mm}`;
+  const ss = String(seconds).padStart(2, "0");
+  return `Nuevo reto en ${hh}:${mm}:${ss}`;
+}
+
+/** Mejor tiempo, en m:ss. */
+export function formatTime(ms) {
+  const total = Math.max(0, Math.round(Number(ms) / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
 const WEEK = ["L", "M", "X", "J", "V", "S", "D"];

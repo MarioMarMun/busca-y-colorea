@@ -188,7 +188,11 @@ function emptyGrid(rows, cols) {
 
 export function cellInHole(cell, hole) {
   if (!hole) return false;
-  return cell.r >= hole.r && cell.c >= hole.c && cell.r < hole.r + hole.rows && cell.c < hole.c + hole.cols;
+  if (cell.r < hole.r || cell.c < hole.c || cell.r >= hole.r + hole.rows || cell.c >= hole.c + hole.cols) {
+    return false;
+  }
+  if (!hole.mask) return true;
+  return Boolean(hole.mask[(cell.r - hole.r) * hole.cols + (cell.c - hole.c)]);
 }
 
 function candidateSlots(rows, cols, chars, hole) {
@@ -349,8 +353,10 @@ function fillAndRepair(grid, placed, word, rng, hole) {
     for (const { r, c } of slot.cells) frozen[r][c] = true;
   }
   if (hole) {
-    for (let r = hole.r; r < hole.r + hole.rows; r += 1) {
-      for (let c = hole.c; c < hole.c + hole.cols; c += 1) frozen[r][c] = true;
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        if (cellInHole({ r, c }, hole)) frozen[r][c] = true;
+      }
     }
   }
   const allowedKeys = new Set(placed.map((slot) => slot.key));

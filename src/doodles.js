@@ -131,91 +131,125 @@ const BAUBLE = icon(
   `<g ${S} stroke-width="1.6"><path d="M36 16h8l-1 6h-6z" fill="#f6b73c"/><circle cx="40" cy="44" r="18" fill="#45b3c8"/><path d="M30 36c4 2 8 2 14-2" fill="none" stroke="#fff" stroke-width="1.4"/></g>`,
 );
 
+function landmark(file) {
+  const base = import.meta.env?.BASE_URL ?? "./";
+  return `<img class="landmark" src="${base}dibujos/${file}.png" alt="" draggable="false" />`;
+}
+
 const DECOR = {
   animales: [
-    { x: 16, y: 35, markup: GRASS, delay: 0, size: 58 },
-    { x: 40, y: 33, markup: PAW, delay: 0.4, size: 46 },
-    { x: 68, y: 35, markup: FLOWER, delay: 1.1, size: 50 },
-    { x: 90, y: 34, markup: BUSH, delay: 0.6, size: 56 },
-    { x: 14, y: 66, markup: BUSH, delay: 1.4, size: 54 },
-    { x: 42, y: 67, markup: GRASS, delay: 0.2, size: 52 },
-    { x: 66, y: 66, markup: FLOWER, delay: 1.6, size: 46 },
-    { x: 88, y: 67, markup: PAW, delay: 0.9, size: 44 },
+    { x: 18, y: 34, markup: landmark("CONEJO"), delay: 0.2, size: 74 },
+    { x: 50, y: 33, markup: PAW, delay: 0.5, size: 40 },
+    { x: 84, y: 34, markup: landmark("FLOR"), delay: 0.9, size: 62 },
+    { x: 16, y: 67, markup: landmark("PATO"), delay: 1.1, size: 70 },
+    { x: 50, y: 67, markup: GRASS, delay: 0.3, size: 42 },
+    { x: 84, y: 66, markup: landmark("RANA"), delay: 0.6, size: 66 },
   ],
   "animales-wide": [
-    { x: 12, y: 14, markup: FLOWER, delay: 0.3, size: 48 },
-    { x: 36, y: 12, markup: PAW, delay: 0.8, size: 44 },
-    { x: 62, y: 14, markup: GRASS, delay: 0.2, size: 56 },
-    { x: 88, y: 13, markup: BUSH, delay: 1.1, size: 58 },
-    { x: 18, y: 50, markup: BUSH, delay: 0.6, size: 64 },
-    { x: 84, y: 50, markup: GRASS, delay: 1.3, size: 60 },
-    { x: 34, y: 90, markup: PAW, delay: 0.4, size: 46 },
-    { x: 70, y: 90, markup: FLOWER, delay: 0.9, size: 50 },
+    { x: 14, y: 13, markup: landmark("FLOR"), delay: 0.3, size: 64 },
+    { x: 40, y: 12, markup: PAW, delay: 0.8, size: 42 },
+    { x: 86, y: 13, markup: landmark("CONEJO"), delay: 0.2, size: 72 },
+    { x: 16, y: 50, markup: landmark("PATO"), delay: 0.6, size: 78 },
+    { x: 86, y: 50, markup: landmark("RANA"), delay: 1.1, size: 72 },
+    { x: 28, y: 90, markup: GRASS, delay: 0.4, size: 48 },
+    { x: 72, y: 90, markup: FLOWER, delay: 0.9, size: 50 },
   ],
   mar: [
-    { x: 14, y: 13, markup: BUBBLES, delay: 0.4, size: 42 },
-    { x: 42, y: 12, markup: FISH, delay: 1, size: 54 },
-    { x: 72, y: 13, markup: SHELL, delay: 0.6, size: 48 },
-    { x: 20, y: 50, markup: BOAT, delay: 0.2, size: 82 },
-    { x: 90, y: 49, markup: CORAL, delay: 0.8, size: 54 },
-    { x: 12, y: 90, markup: WAVE, delay: 0, size: 62 },
-    { x: 48, y: 91, markup: STARFISH, delay: 1.2, size: 46 },
-    { x: 84, y: 90, markup: WAVE, delay: 0.7, size: 58 },
+    { x: 16, y: 13, markup: landmark("PEZ"), delay: 0.3, size: 70 },
+    { x: 48, y: 12, markup: landmark("CONCHA"), delay: 0.8, size: 56 },
+    { x: 82, y: 13, markup: landmark("BALLENA"), delay: 0.4, size: 80 },
+    { x: 18, y: 50, markup: BOAT, delay: 0.2, size: 74 },
+    { x: 86, y: 50, markup: landmark("CANGREJO"), delay: 0.9, size: 62 },
+    { x: 14, y: 90, markup: WAVE, delay: 0, size: 60 },
+    { x: 50, y: 91, markup: landmark("ESTRELLA"), delay: 1.1, size: 48 },
+    { x: 84, y: 90, markup: WAVE, delay: 0.6, size: 56 },
   ],
   otono: [
-    { x: 16, y: 13, markup: MAPLE, delay: 0.2, size: 44 },
-    { x: 44, y: 12, markup: LEAF, delay: 0.9, size: 50 },
-    { x: 74, y: 13, markup: ACORN, delay: 0.4, size: 42 },
-    { x: 18, y: 50, markup: MUSH, delay: 0.6, size: 62 },
-    { x: 84, y: 50, markup: LEAF, delay: 1.2, size: 58 },
-    { x: 16, y: 90, markup: MAPLE, delay: 1.4, size: 42 },
-    { x: 48, y: 91, markup: MUSH, delay: 0.3, size: 56 },
-    { x: 80, y: 90, markup: ACORN, delay: 0.8, size: 44 },
+    { x: 16, y: 13, markup: landmark("HOJA"), delay: 0.2, size: 60 },
+    { x: 48, y: 12, markup: landmark("CALABAZA"), delay: 0.7, size: 66 },
+    { x: 84, y: 13, markup: landmark("BELLOTA"), delay: 0.4, size: 52 },
+    { x: 16, y: 50, markup: landmark("SETA"), delay: 0.5, size: 64 },
+    { x: 86, y: 50, markup: landmark("ARBOL"), delay: 1, size: 72 },
+    { x: 18, y: 90, markup: MUSH, delay: 0.3, size: 50 },
+    { x: 50, y: 91, markup: landmark("HOJA"), delay: 1.2, size: 52 },
+    { x: 82, y: 90, markup: ACORN, delay: 0.6, size: 42 },
   ],
   navidad: [
-    { x: 14, y: 13, markup: SNOW, delay: 0, size: 42 },
-    { x: 42, y: 12, markup: BAUBLE, delay: 0.7, size: 44 },
-    { x: 74, y: 13, markup: SNOW, delay: 1.1, size: 40 },
-    { x: 18, y: 50, markup: PINE, delay: 0.4, size: 66 },
-    { x: 86, y: 49, markup: GIFT, delay: 0.9, size: 58 },
-    { x: 16, y: 90, markup: GIFT, delay: 1.3, size: 50 },
-    { x: 48, y: 91, markup: SNOW, delay: 0.5, size: 44 },
-    { x: 82, y: 90, markup: PINE, delay: 0.2, size: 58 },
+    { x: 15, y: 13, markup: landmark("COPO"), delay: 0.2, size: 58 },
+    { x: 48, y: 12, markup: landmark("CAMPANA"), delay: 0.7, size: 60 },
+    { x: 84, y: 13, markup: landmark("ESTRELLA"), delay: 1, size: 54 },
+    { x: 16, y: 50, markup: landmark("REGALO"), delay: 0.4, size: 68 },
+    { x: 86, y: 50, markup: GIFT, delay: 0.9, size: 52 },
+    { x: 16, y: 90, markup: landmark("VELA"), delay: 1.1, size: 58 },
+    { x: 50, y: 91, markup: SNOW, delay: 0.3, size: 44 },
+    { x: 84, y: 90, markup: PINE, delay: 0.6, size: 56 },
   ],
 };
 
 const GROUND = {
   animales: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 78c18-10 28 8 46 2 16-6 24 10 40 4 8-4 12 2 14 0v56H0z" fill="#e7f6d8"/>
-    <path d="M0 104c22-12 36 6 54-2 14-6 28 8 46 2v36H0z" fill="#d3edb8"/>
-    <path d="M0 124c20-6 40 4 60-2 16-4 28 4 40 0v16H0z" fill="#c3e4a4"/>
-    <circle cx="12" cy="24" r="1.1" fill="#f6b73c" opacity="0.7"/>
-    <circle cx="88" cy="18" r="0.9" fill="#f4826c" opacity="0.55"/>
+    <circle cx="78" cy="16" r="7" fill="#fff6d4"/>
+    <circle cx="78" cy="16" r="5.2" fill="#f6d56a" opacity="0.85"/>
+    <path d="M8 28c6-10 10-8 14 0M22 26c5-9 9-7 12 1M70 34c5-8 8-6 11 1" fill="none" stroke="#b7d98a" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/>
+    <path d="M0 62c14-16 24-6 36-14 10-6 16 4 28-2 12-6 18 6 36 0v94H0z" fill="#e7f3cf"/>
+    <path d="M0 86c16-12 28 6 44-4 14-8 22 8 36 0 8-4 14 2 20 0v58H0z" fill="#d5ebb4"/>
+    <path d="M0 112c18-8 32 6 50-2 14-6 26 6 50 0v30H0z" fill="#c3e09a"/>
+    <g fill="#7eae58" opacity="0.55">
+      <ellipse cx="12" cy="78" rx="7" ry="3.2"/><ellipse cx="30" cy="96" rx="8" ry="3"/><ellipse cx="88" cy="90" rx="7" ry="3"/>
+    </g>
+    <g fill="#f4826c" opacity="0.55">
+      <circle cx="22" cy="100" r="1.1"/><circle cx="64" cy="118" r="1"/><circle cx="90" cy="108" r="0.9"/>
+    </g>
   </svg>`,
   mar: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 36c16 6 28-8 46-2 18 6 30-6 54 2v104H0z" fill="#e5f6fb"/>
-    <path d="M0 62c14-8 26 8 42 2 18-8 28 8 42 0 8-4 12 2 16 0v76H0z" fill="#d2eef6"/>
-    <path d="M0 92c18-10 32 8 50 0 16-8 30 6 50-2v48H0z" fill="#bfe6f3"/>
-    <path d="M0 118c20-6 34 6 52-2 14-6 28 4 48 0v22H0z" fill="#a9dceb"/>
-    <g fill="none" stroke="#fff" stroke-width="0.7" stroke-linecap="round" opacity="0.85">
-      <path d="M4 58c8-3 12 3 18 0s10 3 16 0 10 3 16 0 8 2 14 0"/>
-      <path d="M6 86c10-4 14 4 22 0s12 4 20 0 12 3 18 0"/>
-      <path d="M8 112c8-3 14 3 20 0s10 3 18 0 12 2 16 0"/>
+    <path d="M0 0h100v48H0z" fill="#f3fbfe"/>
+    <ellipse cx="22" cy="14" rx="10" ry="3.2" fill="#fff" opacity="0.85"/>
+    <ellipse cx="70" cy="18" rx="14" ry="3.6" fill="#fff" opacity="0.7"/>
+    <path d="M62 40c8-8 18-6 22 2 2-10 12-8 16 2v8H58z" fill="#d5efe4"/>
+    <path d="M68 42c4-4 8-2 8 2" fill="none" stroke="#8fb89a" stroke-width="0.6"/>
+    <path d="M0 46c12 6 22-8 36-2 16 8 24-8 40-2 10 4 16-2 24 2v94H0z" fill="#e3f5fb"/>
+    <path d="M0 64c14-8 24 8 40 2 16-8 26 8 40 0 8-4 14 2 20 0v74H0z" fill="#c9eaf6"/>
+    <path d="M0 88c16-10 30 8 48 0 14-8 28 8 52-2v54H0z" fill="#b5e0f2"/>
+    <path d="M0 112c18-8 32 6 52-2 16-6 28 6 48 0v28H0z" fill="#f6e2c4" opacity="0.85"/>
+    <g fill="none" stroke="#fff" stroke-width="0.8" stroke-linecap="round" opacity="0.9">
+      <path d="M4 58c8-3 12 3 18 0s10 3 16 0 10 3 16 0 8 2 14 0 8-1 12 0"/>
+      <path d="M6 78c10-4 14 4 22 0s12 4 20 0 12 3 18 0"/>
+      <path d="M8 100c8-3 14 3 20 0s10 3 18 0 12 2 16 0"/>
+    </g>
+    <g fill="#fff" opacity="0.75">
+      <circle cx="18" cy="70" r="1.1"/><circle cx="24" cy="66" r="0.7"/><circle cx="74" cy="84" r="0.9"/>
     </g>
   </svg>`,
   otono: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 84c20-12 34 8 52 0 16-8 30 8 48 2v54H0z" fill="#f8e6cf"/>
-    <path d="M0 108c24-10 40 8 58 0 14-6 26 6 42 2v30H0z" fill="#f0d2ae"/>
-    <path d="M0 126c18-4 36 4 58-2 16-2 28 4 42 0v14H0z" fill="#e4c096"/>
-    <circle cx="22" cy="20" r="1.2" fill="#e07a4c" opacity="0.45"/>
-    <circle cx="74" cy="14" r="1" fill="#d4842f" opacity="0.4"/>
+    <path d="M0 0h100v52H0z" fill="#fbe8d2"/>
+    <circle cx="16" cy="14" r="6" fill="#f6c56a" opacity="0.8"/>
+    <path d="M6 48c4-18 8-22 8-22s3 8 7 8 2-16 2-16 5 12 9 10 1 16 1 20z" fill="#c47a3a" opacity="0.55"/>
+    <path d="M78 50c3-16 7-20 7-20s2 8 6 6 1-14 1-14 4 10 8 8 0 16 0 20z" fill="#a85a32" opacity="0.45"/>
+    <path d="M0 70c16-14 28 4 44-6 14-8 22 8 36 0 10-6 14 4 20 0v70H0z" fill="#f6e0c4"/>
+    <path d="M0 96c18-10 34 8 52-2 14-8 24 6 48 0v46H0z" fill="#efd0a4"/>
+    <path d="M0 118c20-6 36 6 56-2 14-4 28 4 44 0v22H0z" fill="#e2bc88"/>
+    <g fill="#d4534a" opacity="0.45">
+      <ellipse cx="24" cy="108" rx="2.2" ry="1.2" transform="rotate(-20 24 108)"/>
+      <ellipse cx="40" cy="122" rx="1.8" ry="1" transform="rotate(16 40 122)"/>
+      <ellipse cx="70" cy="112" rx="2" ry="1.1" transform="rotate(-30 70 112)"/>
+      <ellipse cx="88" cy="124" rx="1.6" ry="0.9" transform="rotate(24 88 124)"/>
+    </g>
   </svg>`,
   navidad: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 80c16-8 30 6 48 0 18-6 28 8 52 2v58H0z" fill="#f7fbfe"/>
-    <path d="M0 106c22-8 36 6 56-2 16-6 28 6 44 2v34H0z" fill="#e7f2fa"/>
-    <g fill="#d5e8f6">
-      <circle cx="18" cy="22" r="1.1"/><circle cx="40" cy="14" r="0.8"/><circle cx="66" cy="26" r="1"/>
-      <circle cx="84" cy="16" r="0.7"/><circle cx="28" cy="48" r="0.8"/><circle cx="72" cy="52" r="0.9"/>
+    <path d="M0 0h100v70H0z" fill="#eef5fb"/>
+    <path d="M8 58 16 28l8 30z" fill="#7eae58" opacity="0.55"/>
+    <path d="M14 58 20 38l6 20z" fill="#6fa85a" opacity="0.7"/>
+    <rect x="18" y="58" width="2.2" height="5" fill="#c47a3a" opacity="0.6"/>
+    <path d="M78 52 88 18l10 34z" fill="#6fa85a" opacity="0.5"/>
+    <path d="M84 52 91 30l7 22z" fill="#8fbf72" opacity="0.65"/>
+    <rect x="89" y="52" width="2.4" height="6" fill="#c47a3a" opacity="0.55"/>
+    <path d="M0 72c16-10 30 6 48-2 16-6 26 8 52 0v68H0z" fill="#f7fbfe"/>
+    <path d="M0 98c20-8 34 6 54-2 16-6 28 6 46 2v42H0z" fill="#e4f0f8"/>
+    <path d="M0 120c18-6 36 4 58-2 16-4 28 4 42 0v20H0z" fill="#d5e6f2"/>
+    <g fill="#fff">
+      <circle cx="12" cy="16" r="1.1"/><circle cx="28" cy="28" r="0.7"/><circle cx="46" cy="12" r="0.9"/>
+      <circle cx="60" cy="24" r="0.6"/><circle cx="74" cy="10" r="1"/><circle cx="92" cy="22" r="0.7"/>
+      <circle cx="36" cy="40" r="0.6"/><circle cx="54" cy="36" r="0.8"/><circle cx="18" cy="44" r="0.5"/>
     </g>
   </svg>`,
 };

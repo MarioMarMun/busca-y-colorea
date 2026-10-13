@@ -4,9 +4,10 @@ import { countdownLabel, msUntilNextMadridDay, weekStrip } from "../src/daily.js
 
 describe("reto de hoy", () => {
   it("cuenta hasta la medianoche de Madrid y pinta la semana", () => {
-    assert.equal(countdownLabel(0), "Nuevo reto en 00:00");
-    assert.equal(countdownLabel(-50), "Nuevo reto en 00:00");
-    assert.equal(countdownLabel(5 * 3600 * 1000 + 7 * 60 * 1000), "Nuevo reto en 05:07");
+    assert.equal(countdownLabel(0), "Nuevo reto en 00:00:00");
+    assert.equal(countdownLabel(-50), "Nuevo reto en 00:00:00");
+    assert.equal(countdownLabel(5 * 3600 * 1000 + 7 * 60 * 1000), "Nuevo reto en 05:07:00");
+    assert.equal(countdownLabel(5 * 3600 * 1000 + 7 * 60 * 1000 + 9 * 1000), "Nuevo reto en 05:07:09");
     const left = msUntilNextMadridDay(new Date("2026-10-12T21:00:00Z"));
     assert.ok(Math.abs(left - 3600 * 1000) < 1500);
     const week = weekStrip(["2026-10-12", "2026-10-14"], "2026-10-12");
