@@ -3382,8 +3382,8 @@ body:has(#home-root:not([hidden])) {
 
 .scene-bit img {
   filter:
-    drop-shadow(0 8px 0 rgba(255, 252, 245, 0.55))
-    drop-shadow(0 12px 14px rgba(70, 42, 20, 0.16));
+    drop-shadow(0 3px 0 rgba(90, 58, 28, 0.14))
+    drop-shadow(0 8px 10px rgba(70, 42, 20, 0.18));
 }
 
 .scene-bit.drift {
@@ -3416,7 +3416,7 @@ body:has(#home-root:not([hidden])) {
 
 .lvl {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   width: 78px;
   display: flex;
   flex-direction: column;
@@ -3475,9 +3475,18 @@ body:has(#home-root:not([hidden])) {
 .lvl-stars .star { width: 12px; height: 12px; }
 
 .lvl-name {
+  margin-top: 2px;
+  padding: 2px 8px 3px;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #4e463e;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.1;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 3px rgba(255, 253, 248, 0.94),
+    0 1px 2px rgba(70, 42, 20, 0.12);
 }
 
 .lvl-here {

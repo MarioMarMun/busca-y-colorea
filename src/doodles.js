@@ -131,127 +131,171 @@ const BAUBLE = icon(
   `<g ${S} stroke-width="1.6"><path d="M36 16h8l-1 6h-6z" fill="#f6b73c"/><circle cx="40" cy="44" r="18" fill="#45b3c8"/><path d="M30 36c4 2 8 2 14-2" fill="none" stroke="#fff" stroke-width="1.4"/></g>`,
 );
 
-function landmark(file) {
+function landmark(book, file) {
   const base = import.meta.env?.BASE_URL ?? "./";
-  return `<img class="landmark" src="${base}dibujos/${file}.png" alt="" draggable="false" />`;
+  return `<img class="landmark" src="${base}mapas/${book}-${file}.png" alt="" draggable="false" />`;
 }
 
 const DECOR = {
   animales: [
-    { x: 18, y: 34, markup: landmark("CONEJO"), delay: 0.2, size: 74 },
+    { x: 18, y: 34, markup: landmark("animales", "CONEJO"), delay: 0.2, size: 74 },
     { x: 50, y: 33, markup: PAW, delay: 0.5, size: 40 },
-    { x: 84, y: 34, markup: landmark("FLOR"), delay: 0.9, size: 62 },
-    { x: 16, y: 67, markup: landmark("PATO"), delay: 1.1, size: 70 },
+    { x: 84, y: 34, markup: landmark("animales", "FLOR"), delay: 0.9, size: 62 },
+    { x: 16, y: 67, markup: landmark("animales", "PATO"), delay: 1.1, size: 70 },
     { x: 50, y: 67, markup: GRASS, delay: 0.3, size: 42 },
-    { x: 84, y: 66, markup: landmark("RANA"), delay: 0.6, size: 66 },
+    { x: 84, y: 66, markup: landmark("animales", "RANA"), delay: 0.6, size: 66 },
   ],
   "animales-wide": [
-    { x: 14, y: 13, markup: landmark("FLOR"), delay: 0.3, size: 64 },
+    { x: 14, y: 13, markup: landmark("animales", "FLOR"), delay: 0.3, size: 64 },
     { x: 40, y: 12, markup: PAW, delay: 0.8, size: 42 },
-    { x: 86, y: 13, markup: landmark("CONEJO"), delay: 0.2, size: 72 },
-    { x: 16, y: 50, markup: landmark("PATO"), delay: 0.6, size: 78 },
-    { x: 86, y: 50, markup: landmark("RANA"), delay: 1.1, size: 72 },
+    { x: 86, y: 13, markup: landmark("animales", "CONEJO"), delay: 0.2, size: 72 },
+    { x: 16, y: 50, markup: landmark("animales", "PATO"), delay: 0.6, size: 78 },
+    { x: 86, y: 50, markup: landmark("animales", "RANA"), delay: 1.1, size: 72 },
     { x: 28, y: 90, markup: GRASS, delay: 0.4, size: 48 },
     { x: 72, y: 90, markup: FLOWER, delay: 0.9, size: 50 },
   ],
   mar: [
-    { x: 16, y: 13, markup: landmark("PEZ"), delay: 0.3, size: 70 },
-    { x: 48, y: 12, markup: landmark("CONCHA"), delay: 0.8, size: 56 },
-    { x: 82, y: 13, markup: landmark("BALLENA"), delay: 0.4, size: 80 },
+    { x: 16, y: 13, markup: landmark("mar", "PEZ"), delay: 0.3, size: 70 },
+    { x: 48, y: 12, markup: landmark("mar", "CONCHA"), delay: 0.8, size: 56 },
+    { x: 82, y: 13, markup: landmark("mar", "BALLENA"), delay: 0.4, size: 80 },
     { x: 18, y: 50, markup: BOAT, delay: 0.2, size: 74 },
-    { x: 86, y: 50, markup: landmark("CANGREJO"), delay: 0.9, size: 62 },
+    { x: 86, y: 50, markup: landmark("mar", "CANGREJO"), delay: 0.9, size: 62 },
     { x: 14, y: 90, markup: WAVE, delay: 0, size: 60 },
-    { x: 50, y: 91, markup: landmark("ESTRELLA"), delay: 1.1, size: 48 },
+    { x: 50, y: 91, markup: landmark("mar", "PULPO"), delay: 1.1, size: 52 },
     { x: 84, y: 90, markup: WAVE, delay: 0.6, size: 56 },
   ],
   otono: [
-    { x: 16, y: 13, markup: landmark("HOJA"), delay: 0.2, size: 60 },
-    { x: 48, y: 12, markup: landmark("CALABAZA"), delay: 0.7, size: 66 },
-    { x: 84, y: 13, markup: landmark("BELLOTA"), delay: 0.4, size: 52 },
-    { x: 16, y: 50, markup: landmark("SETA"), delay: 0.5, size: 64 },
-    { x: 86, y: 50, markup: landmark("ARBOL"), delay: 1, size: 72 },
-    { x: 18, y: 90, markup: MUSH, delay: 0.3, size: 50 },
-    { x: 50, y: 91, markup: landmark("HOJA"), delay: 1.2, size: 52 },
-    { x: 82, y: 90, markup: ACORN, delay: 0.6, size: 42 },
+    { x: 16, y: 16, markup: landmark("otono", "HOJA"), delay: 0.2, size: 54 },
+    { x: 48, y: 12, markup: landmark("otono", "CALABAZA"), delay: 0.7, size: 62 },
+    { x: 84, y: 14, markup: landmark("otono", "BELLOTA"), delay: 0.4, size: 50 },
+    { x: 16, y: 50, markup: landmark("otono", "SETA"), delay: 0.5, size: 60 },
+    { x: 86, y: 50, markup: landmark("otono", "MANZANA"), delay: 1, size: 62 },
+    { x: 18, y: 90, markup: MUSH, delay: 0.3, size: 48 },
+    { x: 50, y: 91, markup: landmark("otono", "HOJA"), delay: 1.2, size: 48 },
+    { x: 82, y: 90, markup: ACORN, delay: 0.6, size: 40 },
   ],
   navidad: [
-    { x: 15, y: 13, markup: landmark("COPO"), delay: 0.2, size: 58 },
-    { x: 48, y: 12, markup: landmark("CAMPANA"), delay: 0.7, size: 60 },
-    { x: 84, y: 13, markup: landmark("ESTRELLA"), delay: 1, size: 54 },
-    { x: 16, y: 50, markup: landmark("REGALO"), delay: 0.4, size: 68 },
-    { x: 86, y: 50, markup: GIFT, delay: 0.9, size: 52 },
-    { x: 16, y: 90, markup: landmark("VELA"), delay: 1.1, size: 58 },
-    { x: 50, y: 91, markup: SNOW, delay: 0.3, size: 44 },
-    { x: 84, y: 90, markup: PINE, delay: 0.6, size: 56 },
+    { x: 15, y: 13, markup: landmark("navidad", "COPO"), delay: 0.2, size: 56 },
+    { x: 48, y: 12, markup: landmark("navidad", "CAMPANA"), delay: 0.7, size: 58 },
+    { x: 84, y: 13, markup: landmark("navidad", "ESTRELLA"), delay: 1, size: 52 },
+    { x: 16, y: 50, markup: landmark("navidad", "REGALO"), delay: 0.4, size: 64 },
+    { x: 86, y: 50, markup: GIFT, delay: 0.9, size: 50 },
+    { x: 16, y: 90, markup: landmark("navidad", "VELA"), delay: 1.1, size: 56 },
+    { x: 50, y: 91, markup: SNOW, delay: 0.3, size: 42 },
+    { x: 84, y: 90, markup: landmark("navidad", "ARBOL"), delay: 0.6, size: 64 },
   ],
 };
 
+function ground(id, body) {
+  return `<svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1">${body.sky}</linearGradient>
+      <linearGradient id="${id}-a" x1="0" y1="0" x2="0" y2="1">${body.a}</linearGradient>
+      <linearGradient id="${id}-b" x1="0" y1="0" x2="0" y2="1">${body.b}</linearGradient>
+      <linearGradient id="${id}-c" x1="0" y1="0" x2="0" y2="1">${body.c}</linearGradient>
+      <pattern id="${id}-grain" width="6" height="6" patternUnits="userSpaceOnUse">
+        <path d="M1 3.2h1.8M3.6 1v1.6M5.2 4.6h1.2" stroke="${body.grain}" stroke-width="0.55" stroke-linecap="round"/>
+        <circle cx="2.4" cy="5" r="0.35" fill="${body.grain}"/>
+      </pattern>
+    </defs>
+    <rect width="100" height="150" fill="url(#${id}-sky)"/>
+    ${body.far}
+    <path d="${body.hillA}" fill="url(#${id}-a)"/>
+    <path d="${body.hillB}" fill="url(#${id}-b)"/>
+    <path d="${body.hillC}" fill="url(#${id}-c)"/>
+    <rect width="100" height="150" fill="url(#${id}-grain)" opacity="0.62"/>
+    ${body.near}
+  </svg>`;
+}
+
 const GROUND = {
-  animales: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-    <circle cx="78" cy="16" r="7" fill="#fff6d4"/>
-    <circle cx="78" cy="16" r="5.2" fill="#f6d56a" opacity="0.85"/>
-    <path d="M8 28c6-10 10-8 14 0M22 26c5-9 9-7 12 1M70 34c5-8 8-6 11 1" fill="none" stroke="#b7d98a" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/>
-    <path d="M0 62c14-16 24-6 36-14 10-6 16 4 28-2 12-6 18 6 36 0v94H0z" fill="#e7f3cf"/>
-    <path d="M0 86c16-12 28 6 44-4 14-8 22 8 36 0 8-4 14 2 20 0v58H0z" fill="#d5ebb4"/>
-    <path d="M0 112c18-8 32 6 50-2 14-6 26 6 50 0v30H0z" fill="#c3e09a"/>
-    <g fill="#7eae58" opacity="0.55">
-      <ellipse cx="12" cy="78" rx="7" ry="3.2"/><ellipse cx="30" cy="96" rx="8" ry="3"/><ellipse cx="88" cy="90" rx="7" ry="3"/>
-    </g>
-    <g fill="#f4826c" opacity="0.55">
-      <circle cx="22" cy="100" r="1.1"/><circle cx="64" cy="118" r="1"/><circle cx="90" cy="108" r="0.9"/>
-    </g>
-  </svg>`,
-  mar: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 0h100v48H0z" fill="#f3fbfe"/>
-    <ellipse cx="22" cy="14" rx="10" ry="3.2" fill="#fff" opacity="0.85"/>
-    <ellipse cx="70" cy="18" rx="14" ry="3.6" fill="#fff" opacity="0.7"/>
-    <path d="M62 40c8-8 18-6 22 2 2-10 12-8 16 2v8H58z" fill="#d5efe4"/>
-    <path d="M68 42c4-4 8-2 8 2" fill="none" stroke="#8fb89a" stroke-width="0.6"/>
-    <path d="M0 46c12 6 22-8 36-2 16 8 24-8 40-2 10 4 16-2 24 2v94H0z" fill="#e3f5fb"/>
-    <path d="M0 64c14-8 24 8 40 2 16-8 26 8 40 0 8-4 14 2 20 0v74H0z" fill="#c9eaf6"/>
-    <path d="M0 88c16-10 30 8 48 0 14-8 28 8 52-2v54H0z" fill="#b5e0f2"/>
-    <path d="M0 112c18-8 32 6 52-2 16-6 28 6 48 0v28H0z" fill="#f6e2c4" opacity="0.85"/>
-    <g fill="none" stroke="#fff" stroke-width="0.8" stroke-linecap="round" opacity="0.9">
-      <path d="M4 58c8-3 12 3 18 0s10 3 16 0 10 3 16 0 8 2 14 0 8-1 12 0"/>
-      <path d="M6 78c10-4 14 4 22 0s12 4 20 0 12 3 18 0"/>
-      <path d="M8 100c8-3 14 3 20 0s10 3 18 0 12 2 16 0"/>
-    </g>
-    <g fill="#fff" opacity="0.75">
-      <circle cx="18" cy="70" r="1.1"/><circle cx="24" cy="66" r="0.7"/><circle cx="74" cy="84" r="0.9"/>
-    </g>
-  </svg>`,
-  otono: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 0h100v52H0z" fill="#fbe8d2"/>
-    <circle cx="16" cy="14" r="6" fill="#f6c56a" opacity="0.8"/>
-    <path d="M6 48c4-18 8-22 8-22s3 8 7 8 2-16 2-16 5 12 9 10 1 16 1 20z" fill="#c47a3a" opacity="0.55"/>
-    <path d="M78 50c3-16 7-20 7-20s2 8 6 6 1-14 1-14 4 10 8 8 0 16 0 20z" fill="#a85a32" opacity="0.45"/>
-    <path d="M0 70c16-14 28 4 44-6 14-8 22 8 36 0 10-6 14 4 20 0v70H0z" fill="#f6e0c4"/>
-    <path d="M0 96c18-10 34 8 52-2 14-8 24 6 48 0v46H0z" fill="#efd0a4"/>
-    <path d="M0 118c20-6 36 6 56-2 14-4 28 4 44 0v22H0z" fill="#e2bc88"/>
-    <g fill="#d4534a" opacity="0.45">
-      <ellipse cx="24" cy="108" rx="2.2" ry="1.2" transform="rotate(-20 24 108)"/>
-      <ellipse cx="40" cy="122" rx="1.8" ry="1" transform="rotate(16 40 122)"/>
-      <ellipse cx="70" cy="112" rx="2" ry="1.1" transform="rotate(-30 70 112)"/>
-      <ellipse cx="88" cy="124" rx="1.6" ry="0.9" transform="rotate(24 88 124)"/>
-    </g>
-  </svg>`,
-  navidad: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 0h100v70H0z" fill="#eef5fb"/>
-    <path d="M8 58 16 28l8 30z" fill="#7eae58" opacity="0.55"/>
-    <path d="M14 58 20 38l6 20z" fill="#6fa85a" opacity="0.7"/>
-    <rect x="18" y="58" width="2.2" height="5" fill="#c47a3a" opacity="0.6"/>
-    <path d="M78 52 88 18l10 34z" fill="#6fa85a" opacity="0.5"/>
-    <path d="M84 52 91 30l7 22z" fill="#8fbf72" opacity="0.65"/>
-    <rect x="89" y="52" width="2.4" height="6" fill="#c47a3a" opacity="0.55"/>
-    <path d="M0 72c16-10 30 6 48-2 16-6 26 8 52 0v68H0z" fill="#f7fbfe"/>
-    <path d="M0 98c20-8 34 6 54-2 16-6 28 6 46 2v42H0z" fill="#e4f0f8"/>
-    <path d="M0 120c18-6 36 4 58-2 16-4 28 4 42 0v20H0z" fill="#d5e6f2"/>
-    <g fill="#fff">
-      <circle cx="12" cy="16" r="1.1"/><circle cx="28" cy="28" r="0.7"/><circle cx="46" cy="12" r="0.9"/>
-      <circle cx="60" cy="24" r="0.6"/><circle cx="74" cy="10" r="1"/><circle cx="92" cy="22" r="0.7"/>
-      <circle cx="36" cy="40" r="0.6"/><circle cx="54" cy="36" r="0.8"/><circle cx="18" cy="44" r="0.5"/>
-    </g>
-  </svg>`,
+  animales: ground("an", {
+    sky: `<stop offset="0" stop-color="#fff4d8"/><stop offset="1" stop-color="#f7e7cf"/>`,
+    a: `<stop offset="0" stop-color="#e7f3c8"/><stop offset="1" stop-color="#c9e4a4"/>`,
+    b: `<stop offset="0" stop-color="#d5ebb4"/><stop offset="1" stop-color="#b4d68e"/>`,
+    c: `<stop offset="0" stop-color="#c3e09a"/><stop offset="1" stop-color="#9ec87a"/>`,
+    grain: "#7eae58",
+    hillA: "M0 78c12-14 22-4 34-12 12-8 18 6 30-2 10-6 18 4 36 0v84H0z",
+    hillB: "M0 104c16-12 28 6 46-4 14-8 22 6 36 0 8-4 12 2 18 0v46H0z",
+    hillC: "M0 126c18-8 32 6 52-2 14-6 24 4 48 0v24H0z",
+    far: `<circle cx="58" cy="11" r="5.2" fill="#ffe7a3"/><circle cx="58" cy="11" r="3.6" fill="#f6c56a"/>
+      <g fill="none" stroke="#7eae58" stroke-width="0.7" stroke-linecap="round">
+        <path d="M6 36c2-7 4-7 5 0M10 35c2-8 4-8 5 0M90 40c2-6 3-6 4 0"/>
+      </g>
+      <ellipse cx="9" cy="40" rx="6" ry="2.4" fill="#b7d98a"/>
+      <ellipse cx="93" cy="44" rx="5" ry="2.2" fill="#9ccb62"/>`,
+    near: `<g fill="none" stroke="#6fa85a" stroke-width="0.6" stroke-linecap="round">
+        <path d="M30 112c1-4 2-4 2 0M33 113c1-5 2-5 2 0M70 118c1-4 2-4 2 0"/>
+      </g>
+      <circle cx="28" cy="116" r="1.1" fill="#f4826c"/>
+      <circle cx="74" cy="108" r="0.9" fill="#f6b73c"/>
+      <circle cx="40" cy="132" r="0.8" fill="#f7b98f"/>`,
+  }),
+  mar: ground("ma", {
+    sky: `<stop offset="0" stop-color="#f4fbfe"/><stop offset="1" stop-color="#d7f0f8"/>`,
+    a: `<stop offset="0" stop-color="#d9f1f8"/><stop offset="1" stop-color="#b7e2f2"/>`,
+    b: `<stop offset="0" stop-color="#bfe6f4"/><stop offset="1" stop-color="#8fd0e4"/>`,
+    c: `<stop offset="0" stop-color="#f6e2c4"/><stop offset="1" stop-color="#e7c9a0"/>`,
+    grain: "#7eb6c8",
+    hillA: "M0 58c14 6 24-8 38-2 14 6 22-8 36-2 12 4 16-2 26 2v94H0z",
+    hillB: "M0 86c12-8 24 8 40 2 16-8 26 8 40 0 8-4 14 2 20 0v64H0z",
+    hillC: "M0 118c16-8 30 6 48-2 14-6 26 6 52 0v32H0z",
+    far: `<ellipse cx="24" cy="16" rx="11" ry="3.4" fill="#fff"/><ellipse cx="72" cy="20" rx="14" ry="3.6" fill="#fff"/>
+      <path d="M70 46c6-8 14-6 16 2 2-8 10-6 12 2v6H66z" fill="#cfe8d4"/>
+      <path d="M76 48c3-3 6-2 6 2" fill="none" stroke="#7eae78" stroke-width="0.5"/>`,
+    near: `<g fill="none" stroke="#fff" stroke-width="0.7" stroke-linecap="round">
+        <path d="M4 70c8-3 12 3 18 0s10 3 16 0 10 3 16 0"/>
+        <path d="M8 96c8-3 14 3 20 0s10 3 18 0"/>
+      </g>
+      <circle cx="22" cy="74" r="0.9" fill="#fff"/>
+      <circle cx="30" cy="70" r="0.55" fill="#fff"/>
+      <circle cx="78" cy="100" r="0.7" fill="#fff"/>
+      <ellipse cx="36" cy="128" rx="1.4" ry="0.7" fill="#e7c9a0"/>
+      <ellipse cx="62" cy="124" rx="1.1" ry="0.55" fill="#f3d7b4"/>`,
+  }),
+  otono: ground("ot", {
+    sky: `<stop offset="0" stop-color="#f8d7a8"/><stop offset="1" stop-color="#fbe7cf"/>`,
+    a: `<stop offset="0" stop-color="#f6d2ae"/><stop offset="1" stop-color="#e2b184"/>`,
+    b: `<stop offset="0" stop-color="#efc496"/><stop offset="1" stop-color="#d9a36e"/>`,
+    c: `<stop offset="0" stop-color="#e2b07a"/><stop offset="1" stop-color="#c48958"/>`,
+    grain: "#b07a4c",
+    hillA: "M0 82c14-16 26 2 40-8 12-8 20 8 34 0 10-6 16 4 26 0v76H0z",
+    hillB: "M0 108c16-10 30 8 48-2 14-8 24 6 52 0v42H0z",
+    hillC: "M0 128c18-6 34 6 54-2 14-4 26 4 46 0v22H0z",
+    far: `<circle cx="70" cy="9" r="4.2" fill="#f6c56a"/><circle cx="70" cy="9" r="2.8" fill="#ffe29a"/>
+      <ellipse cx="8" cy="48" rx="6.5" ry="3" fill="#d4925a"/>
+      <ellipse cx="14" cy="46" rx="4.5" ry="2.4" fill="#e0a86a"/>
+      <ellipse cx="94" cy="52" rx="5.5" ry="2.6" fill="#c47a4a"/>`,
+    near: `<g fill="#c45a3a">
+        <ellipse cx="34" cy="96" rx="2.2" ry="1.1" transform="rotate(-24 34 96)"/>
+        <ellipse cx="72" cy="102" rx="1.8" ry="0.9" transform="rotate(18 72 102)"/>
+        <ellipse cx="46" cy="136" rx="1.6" ry="0.8" transform="rotate(-12 46 136)"/>
+      </g>
+      <g fill="none" stroke="#a86838" stroke-width="0.55" stroke-linecap="round">
+        <path d="M32 118c1-4 2-4 2.2 0M35 119c1-5 2-5 2 0M66 124c1-4 2-4 2 0"/>
+      </g>
+      <circle cx="24" cy="122" r="0.7" fill="#a86838"/><circle cx="80" cy="130" r="0.6" fill="#c47a3a"/>`,
+  }),
+  navidad: ground("nv", {
+    sky: `<stop offset="0" stop-color="#e7f1f8"/><stop offset="1" stop-color="#f7fbfe"/>`,
+    a: `<stop offset="0" stop-color="#f7fbfe"/><stop offset="1" stop-color="#e4f0f8"/>`,
+    b: `<stop offset="0" stop-color="#e7f2fa"/><stop offset="1" stop-color="#d5e6f2"/>`,
+    c: `<stop offset="0" stop-color="#d5e6f2"/><stop offset="1" stop-color="#c5d8ea"/>`,
+    grain: "#9eb8cc",
+    hillA: "M0 84c16-12 30 6 48-2 16-6 26 8 52 0v66H0z",
+    hillB: "M0 110c18-8 34 6 54-2 16-6 26 6 46 2v40H0z",
+    hillC: "M0 130c18-6 36 4 58-2 16-4 26 4 42 0v20H0z",
+    far: `<circle cx="62" cy="12" r="3.2" fill="#fff"/><circle cx="62" cy="12" r="1.6" fill="#f7f3ea"/>
+      <g fill="#fff">
+        <circle cx="14" cy="18" r="0.7"/><circle cx="28" cy="10" r="0.5"/><circle cx="40" cy="22" r="0.6"/>
+        <circle cx="78" cy="16" r="0.55"/><circle cx="90" cy="26" r="0.7"/><circle cx="22" cy="32" r="0.45"/>
+      </g>`,
+    near: `<g fill="#fff">
+        <circle cx="30" cy="96" r="0.7"/><circle cx="48" cy="104" r="0.5"/><circle cx="70" cy="98" r="0.6"/>
+        <circle cx="18" cy="120" r="0.55"/><circle cx="84" cy="118" r="0.7"/><circle cx="56" cy="132" r="0.45"/>
+      </g>
+      <path d="M34 116c2-5 3-5 4 0" fill="none" stroke="#b7c9d6" stroke-width="0.45" stroke-linecap="round"/>`,
+  }),
 };
 
 /** Fondo del capítulo: colinas, mar o nieve, a todo el papel. */
