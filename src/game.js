@@ -1,6 +1,6 @@
 import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
-import { clampLoupe, createColoring } from "./coloring.js";
+import { clampCamera, createColoring } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { drawingFor, holeClipPath, holeForGrid } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
@@ -377,14 +377,16 @@ export function createGame(root, options) {
         <div id="daily" class="daily-bar" hidden></div>
       </div>
       <div class="stage" id="stage">
-        <div class="board" id="board">
-          <div class="head-row">
-            <span class="gutter"></span>
-            <div class="colheads" id="colheads"></div>
-          </div>
-          <div class="body-row">
-            <div class="rowheads" id="rowheads"></div>
-            <div class="cells" id="cells"></div>
+        <div class="board-view" id="board-view">
+          <div class="board" id="board">
+            <div class="head-row">
+              <span class="gutter"></span>
+              <div class="colheads" id="colheads"></div>
+            </div>
+            <div class="body-row">
+              <div class="rowheads" id="rowheads"></div>
+              <div class="cells" id="cells"></div>
+            </div>
           </div>
         </div>
         <div id="finale" class="finale" hidden>
@@ -484,6 +486,7 @@ export function createGame(root, options) {
     palettes: root.querySelector("#palettes"),
     dots: root.querySelector("#dots"),
     stage: root.querySelector("#stage"),
+    boardView: root.querySelector("#board-view"),
     board: root.querySelector("#board"),
     colheads: root.querySelector("#colheads"),
     rowheads: root.querySelector("#rowheads"),
@@ -822,6 +825,7 @@ export function createGame(root, options) {
   let sceneColoring = null;
   let finaleColoring = null;
   let zoom = { on: false, scale: 1, x: 0, y: 0 };
+  let zoomMotion = false;
   let pinch = null;
   const fingers = new Set();
   let fxStamp = 0;
@@ -888,8 +892,8 @@ export function createGame(root, options) {
     els.cells.style.height = `${height}px`;
     els.colheads.style.width = `${width}px`;
     els.rowheads.style.height = `${height}px`;
-    sceneColoring?.resize();
-    if (zoom.on) holdZoom(false);
+    if (zoom.on && !zoomMotion) holdZoom(false);
+    else if (!zoomMotion) sceneColoring?.resize();
     if (finaleColoring && !els.finale.hidden) fitFinale();
     rebuildGlyphs(false);
     layoutLines();
@@ -898,8 +902,7 @@ export function createGame(root, options) {
   function rebuildGlyphs(force) {
     if (!glyphsReady || !surfaces.size) return;
     const sample = surfaces.values().next().value?.glyph;
-    const box = sample?.getBoundingClientRect();
-    const cell = box?.width || els.cells.getBoundingClientRect().width / Math.max(1, puzzle?.cols || 1);
+    const cell = sample?.offsetWidth || els.cells.clientWidth / Math.max(1, puzzle?.cols || 1);
     if (!cell) return;
     if (!force && Math.abs(cell - glyphCell) < 0.75) return;
     glyphCell = cell;
@@ -1153,9 +1156,8 @@ export function createGame(root, options) {
 
   function layoutLines() {
     if (!marks || !puzzle) return;
-    const rect = els.cells.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
+    const width = els.cells.clientWidth;
+    const height = els.cells.clientHeight;
     if (width < 2 || height < 2) return;
     marks.setAttribute("viewBox", `0 0 ${width} ${height}`);
     marks.setAttribute("preserveAspectRatio", "none");
@@ -1378,9 +1380,9 @@ export function createGame(root, options) {
 
     els.seed.textContent = String(puzzle.seed);
     els.seed.dataset.seed = String(puzzle.seed);
-    els.board.classList.remove("enter");
-    void els.board.offsetWidth;
-    els.board.classList.add("enter");
+    els.boardView.classList.remove("enter");
+    void els.boardView.offsetWidth;
+    els.boardView.classList.add("enter");
     fitBoard();
   }
 
@@ -1492,27 +1494,43 @@ export function createGame(root, options) {
     return els.cells.querySelector("canvas.scene");
   }
 
-  function loupeBox() {
+  function drawingLayout() {
     const canvas = sceneCanvas();
     if (!canvas) return null;
-    const baseW = canvas.offsetWidth;
-    const baseH = canvas.offsetHeight;
-    if (baseW < 2 || baseH < 2) return null;
-    const boardW = els.cells.clientWidth;
-    const boardH = els.cells.clientHeight;
-    const contain = Math.min((boardW * 0.92) / baseW, (boardH * 0.9) / baseH);
-    const cover = Math.max((boardW * 0.96) / baseW, (boardH * 0.92) / baseH);
+    const w = canvas.offsetWidth;
+    const h = canvas.offsetHeight;
+    if (w < 2 || h < 2) return null;
+    let x = canvas.offsetLeft;
+    let y = canvas.offsetTop;
+    let node = canvas.offsetParent;
+    while (node && node !== els.boardView) {
+      x += node.offsetLeft;
+      y += node.offsetTop;
+      node = node.offsetParent;
+    }
+    return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+  }
+
+  function cameraFrame() {
+    const viewW = els.boardView.clientWidth;
+    const viewH = els.boardView.clientHeight;
+    const boardW = els.board.offsetWidth;
+    const boardH = els.board.offsetHeight;
+    const draw = drawingLayout();
+    let focus = 1.7;
+    if (draw && viewW > 2 && viewH > 2) {
+      const contain = Math.min((viewW * 0.78) / draw.w, (viewH * 0.78) / draw.h);
+      focus = Math.max(1.35, contain);
+    }
     return {
-      baseW,
-      baseH,
+      viewW,
+      viewH,
       boardW,
       boardH,
-      originX: canvas.offsetLeft + baseW / 2,
-      originY: canvas.offsetTop + baseH / 2,
       min: 1,
-      max: Math.max(5, cover * 1.7),
-      fit: contain,
-      cover,
+      max: Math.max(4.5, focus * 1.6),
+      focus,
+      draw,
     };
   }
 
@@ -1520,26 +1538,17 @@ export function createGame(root, options) {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  function writeZoom(canvas) {
-    canvas.style.setProperty("--zoom", String(zoom.scale));
-    canvas.style.setProperty("--pan-x", `${zoom.x}px`);
-    canvas.style.setProperty("--pan-y", `${zoom.y}px`);
+  function writeCamera() {
+    els.board.style.setProperty("--cam", String(zoom.scale));
+    els.board.style.setProperty("--cam-x", `${zoom.x}px`);
+    els.board.style.setProperty("--cam-y", `${zoom.y}px`);
   }
 
   function applyZoom(animate) {
-    const canvas = sceneCanvas();
-    if (canvas) {
-      canvas.classList.toggle("is-zoomed", zoom.on);
-      canvas.classList.toggle("is-live", !animate);
-      if (animate) {
-        requestAnimationFrame(() => {
-          if (sceneCanvas() === canvas) writeZoom(canvas);
-        });
-      } else {
-        writeZoom(canvas);
-      }
-    }
-    els.cells.classList.toggle("is-loupe", zoom.on);
+    zoomMotion = Boolean(animate);
+    els.board.classList.toggle("is-live", !animate);
+    if (animate) requestAnimationFrame(writeCamera);
+    else writeCamera();
     els.zoomBtn.classList.toggle("is-on", zoom.on);
     els.zoomBtn.setAttribute("aria-pressed", zoom.on ? "true" : "false");
     els.zoomBtn.setAttribute("aria-label", zoom.on ? "Volver a la cuadrícula" : "Ampliar el dibujo");
@@ -1550,9 +1559,9 @@ export function createGame(root, options) {
   }
 
   function holdZoom(animate) {
-    const box = loupeBox();
-    if (!box) return;
-    const next = clampLoupe(zoom, box);
+    const frame = cameraFrame();
+    if (frame.viewW < 2 || frame.boardW < 2) return;
+    const next = clampCamera(zoom, frame);
     zoom.scale = next.scale;
     zoom.x = next.x;
     zoom.y = next.y;
@@ -1569,29 +1578,28 @@ export function createGame(root, options) {
       zoom = { on: false, scale: 1, x: 0, y: 0 };
       applyZoom(animate);
     } else {
-      const box = loupeBox();
-      if (!box) return;
-      const next = clampLoupe(
-        { scale: Math.max(1.15, box.cover), x: box.boardW / 2 - box.originX, y: box.boardH / 2 - box.originY },
-        box,
+      const frame = cameraFrame();
+      if (frame.viewW < 2 || frame.boardW < 2) return;
+      const scale = Math.min(frame.max, Math.max(frame.min, frame.focus));
+      const draw = frame.draw;
+      const next = clampCamera(
+        {
+          scale,
+          x: draw ? frame.viewW / 2 - draw.cx * scale : 0,
+          y: draw ? frame.viewH / 2 - draw.cy * scale : 0,
+        },
+        frame,
       );
       zoom = { on: true, scale: next.scale, x: next.x, y: next.y };
       applyZoom(animate);
     }
-    if (!animate) requestAnimationFrame(() => sceneColoring?.resize());
-  }
-
-  function pointOnScene(clientX, clientY) {
-    if (!zoom.on) return false;
-    const canvas = sceneCanvas();
-    if (!canvas) return false;
-    const rect = canvas.getBoundingClientRect();
-    return clientX >= rect.left && clientY >= rect.top && clientX <= rect.right && clientY <= rect.bottom;
+    if (!animate) sceneColoring?.resize();
   }
 
   function paintDrawingAt(coloring, clientX, clientY, radiusScale = 1) {
     if (!coloring) return;
-    const zoomFactor = coloring === sceneColoring && zoom.on ? 1 / Math.max(zoom.scale, 1) : 1;
+    const cameraScale = zoom.on ? Math.max(zoom.scale, 1) : 1;
+    const zoomFactor = coloring === sceneColoring ? 1 / cameraScale : 1;
     const radius = (tool.type === "erase" ? 12 : 8.2) * radiusScale * zoomFactor;
     const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase", settings.brush);
     if (!painted) return;
@@ -1643,7 +1651,8 @@ export function createGame(root, options) {
     if (!erasing && !state.lockColor) claimWordInk(puzzle.occurrences, hit, color);
     const from =
       state.lastFlat && state.lastFlat.erase === erasing && state.lastFlat.color === color ? state.lastFlat : null;
-    const radius = (erasing ? ERASER_PX : BRUSH_PX) * radiusScale;
+    const cameraScale = zoom.on ? Math.max(zoom.scale, 1) : 1;
+    const radius = ((erasing ? ERASER_PX : BRUSH_PX) * radiusScale) / cameraScale;
     stampSolid(state.bufferCtx, point.x, point.y, radius, color, erasing, from);
     state.lastFlat = { x: point.x, y: point.y, erase: erasing, color };
     dirty.add(state);
@@ -1672,10 +1681,9 @@ export function createGame(root, options) {
     if (!stroke) return;
     const apply = stroke.kind === "finale"
       ? (x, y, scale) => paintDrawingAt(finaleColoring, x, y, scale)
-      : stroke.kind === "scene"
-        ? (x, y, scale) => paintDrawingAt(sceneColoring, x, y, scale)
-        : (x, y, scale) => dab(x, y, stroke.metrics, scale);
-    const gap = stroke.kind === "finale" ? 3.5 : Math.max(1.4, stroke.metrics.stepX * 0.08);
+      : (x, y, scale) => dab(x, y, stroke.metrics, scale);
+    const cameraScale = zoom.on ? Math.max(zoom.scale, 1) : 1;
+    const gap = stroke.kind === "finale" ? 3.5 : Math.max(1.2, (stroke.metrics.stepX * 0.08) / cameraScale);
     let previous = stroke.last;
     for (const point of points) {
       const target = smoothPoint(stroke.smooth, point, 0.62);
@@ -1729,26 +1737,6 @@ export function createGame(root, options) {
       return;
     }
     const metrics = gridMetrics();
-    if (zoom.on && pointOnScene(event.clientX, event.clientY)) {
-      event.preventDefault();
-      audio.unlock();
-      stroke = {
-        pointerId: event.pointerId,
-        kind: "scene",
-        metrics: metrics || { stepX: 20, stepY: 20, left: 0, top: 0 },
-        last: null,
-        smooth: null,
-        speed: 0,
-        travel: 0,
-      };
-      try {
-        els.cells.setPointerCapture(event.pointerId);
-      } catch {
-        /* Safari sigue el dedo con los eventos de la ventana. */
-      }
-      paintAlong(pointerPoints(event));
-      return;
-    }
     if (!cellFromPoint(event.clientX, event.clientY, metrics)) return;
     event.preventDefault();
     audio.unlock();
@@ -2046,13 +2034,14 @@ export function createGame(root, options) {
   listen(window, "pointerup", releasePointer);
   listen(window, "pointercancel", releasePointer);
   listen(els.cells, "contextmenu", (event) => event.preventDefault());
-  listen(els.cells, "transitionend", (event) => {
-    if (event.target !== sceneCanvas() || event.propertyName !== "transform") return;
+  listen(els.board, "transitionend", (event) => {
+    if (event.target !== els.board || event.propertyName !== "transform") return;
+    zoomMotion = false;
     sceneColoring?.resize();
   });
 
-  function cellsPoint(clientX, clientY) {
-    const rect = els.cells.getBoundingClientRect();
+  function viewPoint(clientX, clientY) {
+    const rect = els.boardView.getBoundingClientRect();
     return { x: clientX - rect.left, y: clientY - rect.top };
   }
 
@@ -2060,14 +2049,13 @@ export function createGame(root, options) {
     if (!zoom.on || touches.length < 2) return;
     endStroke();
     const [a, b] = touches;
-    const mid = cellsPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
-    const box = loupeBox();
-    if (!box) return;
+    const mid = viewPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    const scale = Math.max(zoom.scale, 0.01);
     pinch = {
       dist: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
-      mid,
       scale: zoom.scale,
-      center: { x: box.originX + zoom.x, y: box.originY + zoom.y },
+      layoutX: (mid.x - zoom.x) / scale,
+      layoutY: (mid.y - zoom.y) / scale,
     };
   }
 
@@ -2075,15 +2063,13 @@ export function createGame(root, options) {
     if (!pinch || touches.length < 2) return;
     const [a, b] = touches;
     const dist = Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
-    const mid = cellsPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    const mid = viewPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
     const scale = pinch.scale * (dist / pinch.dist);
-    const localX = (pinch.mid.x - pinch.center.x) / pinch.scale;
-    const localY = (pinch.mid.y - pinch.center.y) / pinch.scale;
-    const box = loupeBox();
-    if (!box) return;
-    const next = clampLoupe(
-      { scale, x: mid.x - localX * scale - box.originX, y: mid.y - localY * scale - box.originY },
-      box,
+    const frame = cameraFrame();
+    if (frame.viewW < 2) return;
+    const next = clampCamera(
+      { scale, x: mid.x - pinch.layoutX * scale, y: mid.y - pinch.layoutY * scale },
+      frame,
     );
     zoom.scale = next.scale;
     zoom.x = next.x;
@@ -2098,7 +2084,7 @@ export function createGame(root, options) {
   }
 
   listen(
-    els.cells,
+    els.boardView,
     "touchstart",
     (event) => {
       event.preventDefault();
@@ -2107,7 +2093,7 @@ export function createGame(root, options) {
     { passive: false },
   );
   listen(
-    els.cells,
+    els.boardView,
     "touchmove",
     (event) => {
       if (zoom.on || stroke || event.touches.length > 1) event.preventDefault();
@@ -2116,7 +2102,7 @@ export function createGame(root, options) {
     { passive: false },
   );
   listen(
-    els.cells,
+    els.boardView,
     "touchend",
     (event) => {
       endPinch(event.touches);
@@ -2124,7 +2110,7 @@ export function createGame(root, options) {
     { passive: false },
   );
   listen(
-    els.cells,
+    els.boardView,
     "touchcancel",
     (event) => {
       endPinch(event.touches);

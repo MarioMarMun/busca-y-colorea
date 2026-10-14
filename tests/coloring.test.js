@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clampLoupe, strokeRegion } from "../src/coloring.js";
+import { clampCamera, strokeRegion } from "../src/coloring.js";
 
 describe("el trazo del dibujo", () => {
   it("se queda en la zona donde empezó, con una tolerancia corta", () => {
@@ -14,48 +14,39 @@ describe("el trazo del dibujo", () => {
   });
 });
 
-describe("lupa del dibujo", () => {
-  const box = {
-    baseW: 80,
-    baseH: 60,
-    boardW: 300,
-    boardH: 400,
-    originX: 240,
-    originY: 320,
-    min: 1,
-    max: 5,
-  };
+describe("cámara del tablero", () => {
+  const frame = { viewW: 300, viewH: 400, boardW: 300, boardH: 400, min: 1, max: 5 };
 
-  it("centra el dibujo grande y no lo deja salir del tablero", () => {
-    const fit = clampLoupe({ scale: 4, x: 300 / 2 - 240, y: 400 / 2 - 320 }, box);
-    assert.ok(fit.scale <= 5 && fit.scale >= 1);
-    const left = box.originX + fit.x - (box.baseW * fit.scale) / 2;
-    const top = box.originY + fit.y - (box.baseH * fit.scale) / 2;
-    const visW = box.baseW * fit.scale;
-    const visH = box.baseH * fit.scale;
-    if (visW >= box.boardW) {
-      assert.ok(left <= 0.01);
-      assert.ok(left + visW >= box.boardW - 0.01);
-    } else {
-      assert.ok(left >= -0.01);
-      assert.ok(left + visW <= box.boardW + 0.01);
-    }
-    if (visH >= box.boardH) {
-      assert.ok(top <= 0.01);
-      assert.ok(top + visH >= box.boardH - 0.01);
-    }
+  it("centra el tablero ampliado y no deja hueco en el visor", () => {
+    const fit = clampCamera({ scale: 2, x: 150 - 150 * 2, y: 200 - 200 * 2 }, frame);
+    assert.equal(fit.scale, 2);
+    assert.equal(fit.x, -150);
+    assert.equal(fit.y, -200);
+    const visW = frame.boardW * fit.scale;
+    const visH = frame.boardH * fit.scale;
+    assert.ok(fit.x <= 0.01 && fit.x + visW >= frame.viewW - 0.01);
+    assert.ok(fit.y <= 0.01 && fit.y + visH >= frame.viewH - 0.01);
   });
 
   it("recorta un zoom enorme y un desplazamiento que se iría fuera", () => {
-    const held = clampLoupe({ scale: 12, x: 800, y: -900 }, box);
+    const held = clampCamera({ scale: 12, x: 800, y: -900 }, frame);
     assert.equal(held.scale, 5);
-    const visW = box.baseW * held.scale;
-    const visH = box.baseH * held.scale;
-    const left = box.originX + held.x - visW / 2;
-    const top = box.originY + held.y - visH / 2;
-    assert.ok(visW > box.boardW);
-    assert.ok(left <= 0.01 && left + visW >= box.boardW - 0.01);
-    assert.ok(visH < box.boardH);
-    assert.ok(top >= -0.01 && top + visH <= box.boardH + 0.01);
+    const visW = frame.boardW * held.scale;
+    const visH = frame.boardH * held.scale;
+    assert.ok(held.x <= 0.01 && held.x >= frame.viewW - visW - 0.01);
+    assert.ok(held.y <= 0.01 && held.y >= frame.viewH - visH - 0.01);
+    assert.ok(held.x + visW >= frame.viewW - 0.01);
+    assert.ok(held.y + visH >= frame.viewH - 0.01);
+  });
+
+  it("con escala 1 el tablero queda quieto", () => {
+    const held = clampCamera({ scale: 1, x: 40, y: -20 }, frame);
+    assert.deepEqual(held, { scale: 1, x: 0, y: 0 });
+  });
+
+  it("acerca una esquina sin dejar margen vacío", () => {
+    const small = { viewW: 200, viewH: 200, boardW: 200, boardH: 200, min: 1, max: 4 };
+    const held = clampCamera({ scale: 2, x: 100 - 20 * 2, y: 100 - 30 * 2 }, small);
+    assert.deepEqual(held, { scale: 2, x: 0, y: 0 });
   });
 });

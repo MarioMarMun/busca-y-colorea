@@ -256,23 +256,19 @@ function clampRange(value, min, max) {
 }
 
 /**
- * Mantiene la lupa dentro del tablero.
- * Si el dibujo cabe, no se sale. Si es más grande, no deja hueco vacío.
- * x e y desplazan el centro del dibujo, en píxeles del tablero.
+ * Cámara del tablero. x e y son el desplazamiento del origen (0, 0),
+ * después de escalar. Si el tablero ampliado tapa el visor, no deja
+ * hueco; si cupiera entero, se queda centrado.
  */
-export function clampLoupe(view, box) {
-  const scale = clampRange(view.scale, box.min, box.max);
-  const visW = box.baseW * scale;
-  const visH = box.baseH * scale;
-  let left = box.originX + view.x - visW / 2;
-  let top = box.originY + view.y - visH / 2;
-  if (visW <= box.boardW) left = clampRange(left, 0, box.boardW - visW);
-  else left = clampRange(left, box.boardW - visW, 0);
-  if (visH <= box.boardH) top = clampRange(top, 0, box.boardH - visH);
-  else top = clampRange(top, box.boardH - visH, 0);
-  return {
-    scale,
-    x: left - box.originX + visW / 2,
-    y: top - box.originY + visH / 2,
-  };
+export function clampCamera(view, frame) {
+  const scale = clampRange(view.scale, frame.min, frame.max);
+  const visW = frame.boardW * scale;
+  const visH = frame.boardH * scale;
+  const x = visW <= frame.viewW + 0.5
+    ? (frame.viewW - visW) / 2
+    : clampRange(view.x, frame.viewW - visW, 0);
+  const y = visH <= frame.viewH + 0.5
+    ? (frame.viewH - visH) / 2
+    : clampRange(view.y, frame.viewH - visH, 0);
+  return { scale, x, y };
 }
