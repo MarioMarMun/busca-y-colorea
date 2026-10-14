@@ -426,6 +426,85 @@ describe("dibujos", () => {
     assert.equal(countOccurrences(puzzle.grid, "GATO"), 6);
   });
 
+  it("abre el hueco para que el dibujo mida lo mismo que en 8×8", () => {
+    assert.deepEqual(
+      grids.map((grid) => grid.label),
+      ["8×8", "8×10", "10×10", "10×12", "12×12"],
+    );
+    const liked = {
+      GATO: { r: 3, c: 2, rows: 2, cols: 4 },
+      LEON: { r: 0, c: 2, rows: 3, cols: 3 },
+      CASA: { r: 0, c: 4, rows: 3, cols: 4 },
+      ARBOL: { r: 0, c: 2, rows: 4, cols: 3 },
+    };
+    for (const [name, spot] of Object.entries(liked)) {
+      assert.deepEqual(holeForGrid(8, 8, name), spot, name);
+    }
+    for (const name of drawingWords()) {
+      const base = holeForGrid(8, 8, name);
+      assert.equal(base.refCols, undefined, name);
+      assert.equal(base.refRows, undefined, name);
+      for (const grid of grids) {
+        const hole = holeForGrid(grid.rows, grid.cols, name);
+        const scale = Math.max(grid.rows, grid.cols) / 8;
+        assert.ok(hole.cols + 1e-9 >= base.cols * scale - 1e-6, `${name} ${grid.label} cols`);
+        assert.ok(hole.rows + 1e-9 >= base.rows * scale - 1e-6, `${name} ${grid.label} rows`);
+        assert.ok(hole.c >= 0 && hole.r >= 0, name);
+        assert.ok(hole.c + hole.cols <= grid.cols, `${name} ${grid.label}`);
+        assert.ok(hole.r + hole.rows <= grid.rows, `${name} ${grid.label}`);
+        if (grid.cols === 8 && grid.rows === 8) {
+          assert.equal(hole.refCols, undefined, name);
+          continue;
+        }
+        assert.equal(hole.refCols, base.cols, name);
+        assert.equal(hole.refRows, base.rows, name);
+        const anchorC = hole.fitC ?? hole.c;
+        const anchorR = hole.fitR ?? hole.r;
+        const anchorCols = hole.fitCols ?? hole.cols;
+        const anchorRows = hole.fitRows ?? hole.rows;
+        assert.ok(anchorCols + 1e-9 >= base.cols * scale - 1e-6, `${name} ${grid.label} ancla`);
+        assert.ok(anchorRows + 1e-9 >= base.rows * scale - 1e-6, `${name} ${grid.label} ancla`);
+        assert.ok(anchorC >= hole.c && anchorR >= hole.r, name);
+      }
+    }
+  });
+
+  it("no deja letras sueltas entre el dibujo y el borde", () => {
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+    for (const name of drawingWords()) {
+      for (const grid of grids) {
+        const hole = holeForGrid(grid.rows, grid.cols, name);
+        for (let r = 0; r < grid.rows; r += 1) {
+          for (let c = 0; c < grid.cols; c += 1) {
+            if (cellInHole({ r, c }, hole)) continue;
+            let letters = 0;
+            for (const [dr, dc] of dirs) {
+              const rr = r + dr;
+              const cc = c + dc;
+              if (rr < 0 || cc < 0 || rr >= grid.rows || cc >= grid.cols) continue;
+              if (!cellInHole({ r: rr, c: cc }, hole)) letters += 1;
+            }
+            assert.ok(letters > 1, `${name} ${grid.label} en ${c},${r}`);
+          }
+        }
+      }
+    }
+    const fox = holeForGrid(12, 10, "ZORRO");
+    assert.equal(cellInHole({ r: 2, c: 0 }, fox), true);
+    assert.equal(cellInHole({ r: 4, c: 0 }, fox), true);
+    const sun = holeForGrid(8, 8, "SOL");
+    assert.equal(cellInHole({ r: 0, c: 0 }, sun), true);
+    const mushroom = holeForGrid(10, 8, "SETA");
+    assert.equal(cellInHole({ r: 9, c: 0 }, mushroom), true);
+    assert.equal(mushroom.fitC, 1);
+    assert.equal(mushroom.fitCols, 5);
+  });
+
   it("coloca exactamente N alrededor del dibujo", () => {
     const seeds = [1, 42, 99];
     for (const grid of grids) {
