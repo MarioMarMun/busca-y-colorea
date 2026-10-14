@@ -1,6 +1,6 @@
 import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
-import { createColoring } from "./coloring.js";
+import { clampLoupe, createColoring } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { drawingFor, holeClipPath, holeForGrid } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
@@ -409,6 +409,14 @@ export function createGame(root, options) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V17h5v-1.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z" fill="#FFE29A" stroke="#2E2724" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.8 20h4.4M10.5 17v-3.2M13.5 17v-3.2" stroke="#2E2724" stroke-width="1.7" stroke-linecap="round"/></svg>
             Pista
           </button>
+          <button type="button" id="zoom-btn" class="zoom-btn" hidden aria-pressed="false" aria-label="Ampliar el dibujo">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.2" cy="10.2" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M14.5 14.5 19.2 19.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path class="zoom-plus" d="M10.2 7.8v4.8M7.8 10.2h4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              <path class="zoom-minus" d="M7.8 10.2h4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </button>
         </div>
       </footer>
       <div id="palette-sheet" class="palette-sheet" hidden>
@@ -488,6 +496,7 @@ export function createGame(root, options) {
     finaleDone: root.querySelector("#finale-done"),
     wordSelect: root.querySelector("#word-select"),
     hintBtn: root.querySelector("#hint-btn"),
+    zoomBtn: root.querySelector("#zoom-btn"),
     palette: root.querySelector("#palette"),
     hint: root.querySelector("#hint"),
     seed: root.querySelector("#seed"),
@@ -812,6 +821,9 @@ export function createGame(root, options) {
   let fxFrame = 0;
   let sceneColoring = null;
   let finaleColoring = null;
+  let zoom = { on: false, scale: 1, x: 0, y: 0 };
+  let pinch = null;
+  const fingers = new Set();
   let fxStamp = 0;
   const particles = [];
   const dirty = new Set();
@@ -877,6 +889,7 @@ export function createGame(root, options) {
     els.colheads.style.width = `${width}px`;
     els.rowheads.style.height = `${height}px`;
     sceneColoring?.resize();
+    if (zoom.on) holdZoom(false);
     if (finaleColoring && !els.finale.hidden) fitFinale();
     rebuildGlyphs(false);
     layoutLines();
@@ -1357,6 +1370,10 @@ export function createGame(root, options) {
       els.cells.append(canvas);
       sceneColoring = createColoring(canvas, drawing);
     }
+    zoom = { on: false, scale: 1, x: 0, y: 0 };
+    pinch = null;
+    applyZoom(false);
+    syncZoomButton();
     els.cells.dataset.drawing = drawing ? puzzle.word : "";
 
     els.seed.textContent = String(puzzle.seed);
@@ -1471,9 +1488,111 @@ export function createGame(root, options) {
     };
   }
 
+  function sceneCanvas() {
+    return els.cells.querySelector("canvas.scene");
+  }
+
+  function loupeBox() {
+    const canvas = sceneCanvas();
+    if (!canvas) return null;
+    const baseW = canvas.offsetWidth;
+    const baseH = canvas.offsetHeight;
+    if (baseW < 2 || baseH < 2) return null;
+    const boardW = els.cells.clientWidth;
+    const boardH = els.cells.clientHeight;
+    const contain = Math.min((boardW * 0.92) / baseW, (boardH * 0.9) / baseH);
+    const cover = Math.max((boardW * 0.96) / baseW, (boardH * 0.92) / baseH);
+    return {
+      baseW,
+      baseH,
+      boardW,
+      boardH,
+      originX: canvas.offsetLeft + baseW / 2,
+      originY: canvas.offsetTop + baseH / 2,
+      min: 1,
+      max: Math.max(5, cover * 1.7),
+      fit: contain,
+      cover,
+    };
+  }
+
+  function reducedMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function writeZoom(canvas) {
+    canvas.style.setProperty("--zoom", String(zoom.scale));
+    canvas.style.setProperty("--pan-x", `${zoom.x}px`);
+    canvas.style.setProperty("--pan-y", `${zoom.y}px`);
+  }
+
+  function applyZoom(animate) {
+    const canvas = sceneCanvas();
+    if (canvas) {
+      canvas.classList.toggle("is-zoomed", zoom.on);
+      canvas.classList.toggle("is-live", !animate);
+      if (animate) {
+        requestAnimationFrame(() => {
+          if (sceneCanvas() === canvas) writeZoom(canvas);
+        });
+      } else {
+        writeZoom(canvas);
+      }
+    }
+    els.cells.classList.toggle("is-loupe", zoom.on);
+    els.zoomBtn.classList.toggle("is-on", zoom.on);
+    els.zoomBtn.setAttribute("aria-pressed", zoom.on ? "true" : "false");
+    els.zoomBtn.setAttribute("aria-label", zoom.on ? "Volver a la cuadrícula" : "Ampliar el dibujo");
+  }
+
+  function syncZoomButton() {
+    els.zoomBtn.hidden = !sceneColoring || !els.finale.hidden;
+  }
+
+  function holdZoom(animate) {
+    const box = loupeBox();
+    if (!box) return;
+    const next = clampLoupe(zoom, box);
+    zoom.scale = next.scale;
+    zoom.x = next.x;
+    zoom.y = next.y;
+    applyZoom(animate);
+    if (!animate) sceneColoring?.resize();
+  }
+
+  function toggleZoom() {
+    if (!sceneColoring) return;
+    endStroke();
+    pinch = null;
+    const animate = !reducedMotion();
+    if (zoom.on) {
+      zoom = { on: false, scale: 1, x: 0, y: 0 };
+      applyZoom(animate);
+    } else {
+      const box = loupeBox();
+      if (!box) return;
+      const next = clampLoupe(
+        { scale: Math.max(1.15, box.cover), x: box.boardW / 2 - box.originX, y: box.boardH / 2 - box.originY },
+        box,
+      );
+      zoom = { on: true, scale: next.scale, x: next.x, y: next.y };
+      applyZoom(animate);
+    }
+    if (!animate) requestAnimationFrame(() => sceneColoring?.resize());
+  }
+
+  function pointOnScene(clientX, clientY) {
+    if (!zoom.on) return false;
+    const canvas = sceneCanvas();
+    if (!canvas) return false;
+    const rect = canvas.getBoundingClientRect();
+    return clientX >= rect.left && clientY >= rect.top && clientX <= rect.right && clientY <= rect.bottom;
+  }
+
   function paintDrawingAt(coloring, clientX, clientY, radiusScale = 1) {
     if (!coloring) return;
-    const radius = (tool.type === "erase" ? 12 : 8.2) * radiusScale;
+    const zoomFactor = coloring === sceneColoring && zoom.on ? 1 / Math.max(zoom.scale, 1) : 1;
+    const radius = (tool.type === "erase" ? 12 : 8.2) * radiusScale * zoomFactor;
     const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase", settings.brush);
     if (!painted) return;
     dirtyColoring.add(coloring);
@@ -1553,7 +1672,9 @@ export function createGame(root, options) {
     if (!stroke) return;
     const apply = stroke.kind === "finale"
       ? (x, y, scale) => paintDrawingAt(finaleColoring, x, y, scale)
-      : (x, y, scale) => dab(x, y, stroke.metrics, scale);
+      : stroke.kind === "scene"
+        ? (x, y, scale) => paintDrawingAt(sceneColoring, x, y, scale)
+        : (x, y, scale) => dab(x, y, stroke.metrics, scale);
     const gap = stroke.kind === "finale" ? 3.5 : Math.max(1.4, stroke.metrics.stepX * 0.08);
     let previous = stroke.last;
     for (const point of points) {
@@ -1602,7 +1723,32 @@ export function createGame(root, options) {
   function onPointerDown(event) {
     if (!puzzle || !surfaces.size || !els.finale.hidden || !els.settings.hidden) return;
     if (event.button != null && event.button !== 0) return;
+    fingers.add(event.pointerId);
+    if (pinch || fingers.size > 1) {
+      endStroke();
+      return;
+    }
     const metrics = gridMetrics();
+    if (zoom.on && pointOnScene(event.clientX, event.clientY)) {
+      event.preventDefault();
+      audio.unlock();
+      stroke = {
+        pointerId: event.pointerId,
+        kind: "scene",
+        metrics: metrics || { stepX: 20, stepY: 20, left: 0, top: 0 },
+        last: null,
+        smooth: null,
+        speed: 0,
+        travel: 0,
+      };
+      try {
+        els.cells.setPointerCapture(event.pointerId);
+      } catch {
+        /* Safari sigue el dedo con los eventos de la ventana. */
+      }
+      paintAlong(pointerPoints(event));
+      return;
+    }
     if (!cellFromPoint(event.clientX, event.clientY, metrics)) return;
     event.preventDefault();
     audio.unlock();
@@ -1619,6 +1765,11 @@ export function createGame(root, options) {
     if (!stroke || event.pointerId !== stroke.pointerId) return;
     event.preventDefault();
     paintAlong(pointerPoints(event));
+  }
+
+  function releasePointer(event) {
+    if (event?.pointerId !== undefined) fingers.delete(event.pointerId);
+    endStroke(event);
   }
 
   function endStroke(event) {
@@ -1814,6 +1965,9 @@ export function createGame(root, options) {
   }
 
   function showFinale(drawing) {
+    zoom = { on: false, scale: 1, x: 0, y: 0 };
+    pinch = null;
+    applyZoom(false);
     els.finale.hidden = false;
     els.finale.classList.remove("is-in");
     void els.finale.offsetWidth;
@@ -1822,6 +1976,7 @@ export function createGame(root, options) {
     els.finaleCanvas.setAttribute("aria-label", `Dibujo de ${drawing.label}`);
     finaleColoring = createColoring(els.finaleCanvas, drawing);
     fitFinale();
+    syncZoomButton();
   }
 
   function openWin() {
@@ -1888,15 +2043,91 @@ export function createGame(root, options) {
   listen(els.finaleCanvas, "contextmenu", (event) => event.preventDefault());
   listen(els.cells, "pointermove", onPointerMove);
   listen(window, "pointermove", onPointerMove);
-  listen(window, "pointerup", endStroke);
-  listen(window, "pointercancel", endStroke);
+  listen(window, "pointerup", releasePointer);
+  listen(window, "pointercancel", releasePointer);
   listen(els.cells, "contextmenu", (event) => event.preventDefault());
-  listen(els.cells, "touchstart", (event) => event.preventDefault(), { passive: false });
+  listen(els.cells, "transitionend", (event) => {
+    if (event.target !== sceneCanvas() || event.propertyName !== "transform") return;
+    sceneColoring?.resize();
+  });
+
+  function cellsPoint(clientX, clientY) {
+    const rect = els.cells.getBoundingClientRect();
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  }
+
+  function beginPinch(touches) {
+    if (!zoom.on || touches.length < 2) return;
+    endStroke();
+    const [a, b] = touches;
+    const mid = cellsPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    const box = loupeBox();
+    if (!box) return;
+    pinch = {
+      dist: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+      mid,
+      scale: zoom.scale,
+      center: { x: box.originX + zoom.x, y: box.originY + zoom.y },
+    };
+  }
+
+  function movePinch(touches) {
+    if (!pinch || touches.length < 2) return;
+    const [a, b] = touches;
+    const dist = Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
+    const mid = cellsPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    const scale = pinch.scale * (dist / pinch.dist);
+    const localX = (pinch.mid.x - pinch.center.x) / pinch.scale;
+    const localY = (pinch.mid.y - pinch.center.y) / pinch.scale;
+    const box = loupeBox();
+    if (!box) return;
+    const next = clampLoupe(
+      { scale, x: mid.x - localX * scale - box.originX, y: mid.y - localY * scale - box.originY },
+      box,
+    );
+    zoom.scale = next.scale;
+    zoom.x = next.x;
+    zoom.y = next.y;
+    applyZoom(false);
+  }
+
+  function endPinch(touches) {
+    if (touches.length >= 2 || !pinch) return;
+    pinch = null;
+    sceneColoring?.resize();
+  }
+
+  listen(
+    els.cells,
+    "touchstart",
+    (event) => {
+      event.preventDefault();
+      if (event.touches.length >= 2) beginPinch(event.touches);
+    },
+    { passive: false },
+  );
   listen(
     els.cells,
     "touchmove",
     (event) => {
-      if (stroke) event.preventDefault();
+      if (zoom.on || stroke || event.touches.length > 1) event.preventDefault();
+      if (event.touches.length >= 2) movePinch(event.touches);
+    },
+    { passive: false },
+  );
+  listen(
+    els.cells,
+    "touchend",
+    (event) => {
+      endPinch(event.touches);
+    },
+    { passive: false },
+  );
+  listen(
+    els.cells,
+    "touchcancel",
+    (event) => {
+      endPinch(event.touches);
     },
     { passive: false },
   );
@@ -1930,6 +2161,10 @@ export function createGame(root, options) {
       return;
     }
     showHint();
+  });
+  els.zoomBtn.addEventListener("click", () => {
+    audio.unlock();
+    toggleZoom();
   });
   els.wordSelect.addEventListener("change", () => {
     currentWord = wordByName(els.wordSelect.value);

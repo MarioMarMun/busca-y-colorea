@@ -250,3 +250,29 @@ export function strokeRegion(locked, hit, near) {
   if (hit === locked || near) return locked;
   return null;
 }
+
+function clampRange(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Mantiene la lupa dentro del tablero.
+ * Si el dibujo cabe, no se sale. Si es más grande, no deja hueco vacío.
+ * x e y desplazan el centro del dibujo, en píxeles del tablero.
+ */
+export function clampLoupe(view, box) {
+  const scale = clampRange(view.scale, box.min, box.max);
+  const visW = box.baseW * scale;
+  const visH = box.baseH * scale;
+  let left = box.originX + view.x - visW / 2;
+  let top = box.originY + view.y - visH / 2;
+  if (visW <= box.boardW) left = clampRange(left, 0, box.boardW - visW);
+  else left = clampRange(left, box.boardW - visW, 0);
+  if (visH <= box.boardH) top = clampRange(top, 0, box.boardH - visH);
+  else top = clampRange(top, box.boardH - visH, 0);
+  return {
+    scale,
+    x: left - box.originX + visW / 2,
+    y: top - box.originY + visH / 2,
+  };
+}
