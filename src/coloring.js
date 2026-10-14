@@ -222,15 +222,25 @@ export function createColoring(canvas, drawing) {
     }
   }
 
-  function resize() {
-    const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.max(1, Math.round(rect.width * dpr));
-    const height = Math.max(1, Math.round(rect.height * dpr));
+  function resize(box) {
+    const rect = box ? null : canvas.getBoundingClientRect();
+    const dpr = Math.min(box?.pixelRatio || window.devicePixelRatio || 1, 3);
+    let width = Math.max(1, Math.round((box?.cssWidth ?? rect.width) * dpr));
+    let height = Math.max(1, Math.round((box?.cssHeight ?? rect.height) * dpr));
+    const edge = Math.max(width, height);
+    if (edge > 3072) {
+      const fit = 3072 / edge;
+      width = Math.max(1, Math.round(width * fit));
+      height = Math.max(1, Math.round(height * fit));
+    }
     if (width < 2 || height < 2) return;
     if (canvas.width !== width || canvas.height !== height) {
+      const cssW = canvas.style.width;
+      const cssH = canvas.style.height;
       canvas.width = width;
       canvas.height = height;
+      if (cssW) canvas.style.width = cssW;
+      if (cssH) canvas.style.height = cssH;
     }
     render();
   }
@@ -255,20 +265,53 @@ function clampRange(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+/** Rectángulo 0–1 de la tinta dentro de la rejilla de cobertura. */
+export function coverBounds(cover, cells = 24) {
+  if (!cover || cover.length !== cells * cells) return { x: 0, y: 0, w: 1, h: 1 };
+  let minX = cells;
+  let minY = cells;
+  let maxX = -1;
+  let maxY = -1;
+  for (let index = 0; index < cover.length; index += 1) {
+    if (cover[index] !== "1") continue;
+    const x = index % cells;
+    const y = Math.floor(index / cells);
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  if (maxX < 0) return { x: 0, y: 0, w: 1, h: 1 };
+  return {
+    x: minX / cells,
+    y: minY / cells,
+    w: (maxX + 1 - minX) / cells,
+    h: (maxY + 1 - minY) / cells,
+  };
+}
+
 /**
- * Cámara del tablero. x e y son el desplazamiento del origen (0, 0),
- * después de escalar. Si el tablero ampliado tapa el visor, no deja
- * hueco; si cupiera entero, se queda centrado.
+ * Escala anclada al dibujo. x e y dejan el centro (cx, cy) en el centro del visor.
+ * No hay paneo: la cámara no se aparta del dibujo.
  */
-export function clampCamera(view, frame) {
-  const scale = clampRange(view.scale, frame.min, frame.max);
-  const visW = frame.boardW * scale;
-  const visH = frame.boardH * scale;
-  const x = visW <= frame.viewW + 0.5
-    ? (frame.viewW - visW) / 2
-    : clampRange(view.x, frame.viewW - visW, 0);
-  const y = visH <= frame.viewH + 0.5
-    ? (frame.viewH - visH) / 2
-    : clampRange(view.y, frame.viewH - visH, 0);
-  return { scale, x, y };
+export function frameCamera(scale, frame) {
+  const next = clampRange(scale, frame.min, frame.max);
+  return {
+    scale: next,
+    x: frame.viewW / 2 - frame.cx * next,
+    y: frame.viewH / 2 - frame.cy * next,
+  };
+}
+
+/** Cede un poco al pasar el límite y vuelve al soltar. Sin rebote. */
+export function rubberScale(scale, min, max) {
+  if (scale < min) {
+    const over = min - scale;
+    return min - (over * 0.22) / (1 + over * 0.35);
+  }
+  if (scale > max) {
+    const over = scale - max;
+    return max + (over * 0.22) / (1 + over * 0.35);
+  }
+  return scale;
 }

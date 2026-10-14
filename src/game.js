@@ -1,6 +1,6 @@
 import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
-import { clampCamera, createColoring } from "./coloring.js";
+import { coverBounds, createColoring, frameCamera, rubberScale } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { drawingFor, holeClipPath, holeForGrid } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
@@ -892,8 +892,10 @@ export function createGame(root, options) {
     els.cells.style.height = `${height}px`;
     els.colheads.style.width = `${width}px`;
     els.rowheads.style.height = `${height}px`;
-    if (zoom.on && !zoomMotion) holdZoom(false);
-    else if (!zoomMotion) sceneColoring?.resize();
+    if (!pinch) {
+      if (zoom.on && !zoomMotion) holdZoom(false);
+      else if (!zoomMotion) settleScene();
+    }
     if (finaleColoring && !els.finale.hidden) fitFinale();
     rebuildGlyphs(false);
     layoutLines();
@@ -1348,10 +1350,14 @@ export function createGame(root, options) {
       canvas.dataset.drawing = puzzle.word;
       canvas.setAttribute("aria-label", `Dibujo de ${drawing.label}`);
       const hole = puzzle.hole;
-      canvas.style.left = `${(hole.c / cols) * 100}%`;
-      canvas.style.top = `${(hole.r / rows) * 100}%`;
-      canvas.style.width = `${(hole.cols / cols) * 100}%`;
-      canvas.style.height = `${(hole.rows / rows) * 100}%`;
+      canvas.dataset.slotLeft = `${(hole.c / cols) * 100}%`;
+      canvas.dataset.slotTop = `${(hole.r / rows) * 100}%`;
+      canvas.dataset.slotWidth = `${(hole.cols / cols) * 100}%`;
+      canvas.dataset.slotHeight = `${(hole.rows / rows) * 100}%`;
+      canvas.style.left = canvas.dataset.slotLeft;
+      canvas.style.top = canvas.dataset.slotTop;
+      canvas.style.width = canvas.dataset.slotWidth;
+      canvas.style.height = canvas.dataset.slotHeight;
       const clip = holeClipPath(hole);
       if (clip) {
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -1491,23 +1497,51 @@ export function createGame(root, options) {
   }
 
   function sceneCanvas() {
-    return els.cells.querySelector("canvas.scene");
+    return root.querySelector("canvas.scene");
   }
 
-  function drawingLayout() {
-    const canvas = sceneCanvas();
-    if (!canvas) return null;
-    const w = canvas.offsetWidth;
-    const h = canvas.offsetHeight;
-    if (w < 2 || h < 2) return null;
-    let x = canvas.offsetLeft;
-    let y = canvas.offsetTop;
-    let node = canvas.offsetParent;
+  function holeBox() {
+    if (!puzzle?.hole) return null;
+    const cells = els.cells;
+    let x = 0;
+    let y = 0;
+    let node = cells;
     while (node && node !== els.boardView) {
       x += node.offsetLeft;
       y += node.offsetTop;
       node = node.offsetParent;
     }
+    const hole = puzzle.hole;
+    const width = cells.clientWidth;
+    const height = cells.clientHeight;
+    if (width < 2 || height < 2) return null;
+    return {
+      x: x + (hole.c / puzzle.cols) * width,
+      y: y + (hole.r / puzzle.rows) * height,
+      w: (hole.cols / puzzle.cols) * width,
+      h: (hole.rows / puzzle.rows) * height,
+    };
+  }
+
+  function inkInHole(hole) {
+    const drawing = drawingFor(puzzle?.word);
+    const aspect = drawing?.width && drawing?.height ? drawing.width / drawing.height : hole.w / hole.h;
+    const pad = Math.min(hole.w, hole.h) * 0.05;
+    const boxW = Math.max(1, hole.w - pad * 2);
+    const boxH = Math.max(1, hole.h - pad * 2);
+    let width = boxW;
+    let height = width / aspect;
+    if (height > boxH) {
+      height = boxH;
+      width = height * aspect;
+    }
+    const originX = hole.x + (hole.w - width) / 2;
+    const originY = hole.y + (hole.h - height) / 2;
+    const cover = coverBounds(drawing?.cover);
+    const x = originX + cover.x * width;
+    const y = originY + cover.y * height;
+    const w = cover.w * width;
+    const h = cover.h * height;
     return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
   }
 
@@ -1516,22 +1550,68 @@ export function createGame(root, options) {
     const viewH = els.boardView.clientHeight;
     const boardW = els.board.offsetWidth;
     const boardH = els.board.offsetHeight;
-    const draw = drawingLayout();
-    let focus = 1.7;
-    if (draw && viewW > 2 && viewH > 2) {
-      const contain = Math.min((viewW * 0.78) / draw.w, (viewH * 0.78) / draw.h);
-      focus = Math.max(1.35, contain);
+    const hole = holeBox();
+    const ink = hole ? inkInHole(hole) : null;
+    let focus = 1.8;
+    if (ink && viewW > 2 && viewH > 2 && ink.w > 2 && ink.h > 2) {
+      focus = Math.min((viewW * 0.925) / ink.w, (viewH * 0.925) / ink.h);
+      focus = Math.max(1.2, focus);
     }
     return {
       viewW,
       viewH,
       boardW,
       boardH,
-      min: 1,
-      max: Math.max(4.5, focus * 1.6),
+      cx: ink?.cx ?? boardW / 2,
+      cy: ink?.cy ?? boardH / 2,
+      min: zoom.on ? focus : 1,
+      max: Math.max(3, focus),
       focus,
-      draw,
+      hole,
+      ink,
     };
+  }
+
+  function mountScene(crisp) {
+    const canvas = sceneCanvas();
+    if (!canvas) return;
+    if (!crisp || !zoom.on) {
+      if (canvas.parentElement !== els.cells) els.cells.append(canvas);
+      canvas.style.left = canvas.dataset.slotLeft || canvas.style.left;
+      canvas.style.top = canvas.dataset.slotTop || canvas.style.top;
+      canvas.style.width = canvas.dataset.slotWidth || canvas.style.width;
+      canvas.style.height = canvas.dataset.slotHeight || canvas.style.height;
+      return;
+    }
+    const hole = holeBox();
+    if (!hole) return;
+    const left = hole.x * zoom.scale + zoom.x;
+    const top = hole.y * zoom.scale + zoom.y;
+    if (canvas.parentElement !== els.boardView) els.boardView.append(canvas);
+    const width = hole.w * zoom.scale;
+    const height = hole.h * zoom.scale;
+    canvas.style.left = `${left}px`;
+    canvas.style.top = `${top}px`;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    return { crisp: true, cssWidth: width, cssHeight: height };
+  }
+
+  function rasterScene(placed) {
+    const canvas = sceneCanvas();
+    if (!canvas || !sceneColoring) return;
+    const crisp = Boolean(placed?.crisp) || (zoom.on && canvas.parentElement === els.boardView);
+    const cssWidth = crisp && placed?.cssWidth ? placed.cssWidth : canvas.offsetWidth;
+    const cssHeight = crisp && placed?.cssHeight ? placed.cssHeight : canvas.offsetHeight;
+    sceneColoring.resize({
+      cssWidth,
+      cssHeight,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 3),
+    });
+  }
+
+  function settleScene() {
+    rasterScene(mountScene(zoom.on));
   }
 
   function reducedMotion() {
@@ -1546,6 +1626,7 @@ export function createGame(root, options) {
 
   function applyZoom(animate) {
     zoomMotion = Boolean(animate);
+    if (!zoom.on) mountScene(false);
     els.board.classList.toggle("is-live", !animate);
     if (animate) requestAnimationFrame(writeCamera);
     else writeCamera();
@@ -1561,12 +1642,12 @@ export function createGame(root, options) {
   function holdZoom(animate) {
     const frame = cameraFrame();
     if (frame.viewW < 2 || frame.boardW < 2) return;
-    const next = clampCamera(zoom, frame);
+    const next = frameCamera(zoom.scale, frame);
     zoom.scale = next.scale;
     zoom.x = next.x;
     zoom.y = next.y;
     applyZoom(animate);
-    if (!animate) sceneColoring?.resize();
+    if (!animate) settleScene();
   }
 
   function toggleZoom() {
@@ -1579,21 +1660,12 @@ export function createGame(root, options) {
       applyZoom(animate);
     } else {
       const frame = cameraFrame();
-      if (frame.viewW < 2 || frame.boardW < 2) return;
-      const scale = Math.min(frame.max, Math.max(frame.min, frame.focus));
-      const draw = frame.draw;
-      const next = clampCamera(
-        {
-          scale,
-          x: draw ? frame.viewW / 2 - draw.cx * scale : 0,
-          y: draw ? frame.viewH / 2 - draw.cy * scale : 0,
-        },
-        frame,
-      );
+      if (frame.viewW < 2 || frame.boardW < 2 || !frame.ink) return;
+      const next = frameCamera(frame.focus, frame);
       zoom = { on: true, scale: next.scale, x: next.x, y: next.y };
       applyZoom(animate);
     }
-    if (!animate) sceneColoring?.resize();
+    if (!animate) settleScene();
   }
 
   function paintDrawingAt(coloring, clientX, clientY, radiusScale = 1) {
@@ -2037,25 +2109,20 @@ export function createGame(root, options) {
   listen(els.board, "transitionend", (event) => {
     if (event.target !== els.board || event.propertyName !== "transform") return;
     zoomMotion = false;
-    sceneColoring?.resize();
+    if (pinch) return;
+    settleScene();
   });
-
-  function viewPoint(clientX, clientY) {
-    const rect = els.boardView.getBoundingClientRect();
-    return { x: clientX - rect.left, y: clientY - rect.top };
-  }
 
   function beginPinch(touches) {
     if (!zoom.on || touches.length < 2) return;
     endStroke();
+    mountScene(false);
+    const frame = cameraFrame();
     const [a, b] = touches;
-    const mid = viewPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
-    const scale = Math.max(zoom.scale, 0.01);
     pinch = {
       dist: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
       scale: zoom.scale,
-      layoutX: (mid.x - zoom.x) / scale,
-      layoutY: (mid.y - zoom.y) / scale,
+      frame,
     };
   }
 
@@ -2063,24 +2130,26 @@ export function createGame(root, options) {
     if (!pinch || touches.length < 2) return;
     const [a, b] = touches;
     const dist = Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
-    const mid = viewPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
-    const scale = pinch.scale * (dist / pinch.dist);
-    const frame = cameraFrame();
-    if (frame.viewW < 2) return;
-    const next = clampCamera(
-      { scale, x: mid.x - pinch.layoutX * scale, y: mid.y - pinch.layoutY * scale },
-      frame,
-    );
-    zoom.scale = next.scale;
-    zoom.x = next.x;
-    zoom.y = next.y;
+    const frame = pinch.frame;
+    const raw = pinch.scale * (dist / pinch.dist);
+    const scale = rubberScale(raw, frame.min, frame.max);
+    zoom.scale = scale;
+    zoom.x = frame.viewW / 2 - frame.cx * scale;
+    zoom.y = frame.viewH / 2 - frame.cy * scale;
     applyZoom(false);
   }
 
   function endPinch(touches) {
     if (touches.length >= 2 || !pinch) return;
+    const frame = pinch.frame;
     pinch = null;
-    sceneColoring?.resize();
+    const settled = frameCamera(zoom.scale, frame);
+    const release = Math.abs(settled.scale - zoom.scale) > 0.02 && !reducedMotion();
+    zoom.scale = settled.scale;
+    zoom.x = settled.x;
+    zoom.y = settled.y;
+    applyZoom(release);
+    if (!release) settleScene();
   }
 
   listen(
