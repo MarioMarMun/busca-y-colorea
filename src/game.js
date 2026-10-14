@@ -865,16 +865,14 @@ export function createGame(root, options) {
     return { availW, availH };
   }
 
-  function fitBoard() {
-    if (!puzzle) return;
-    const { cols, rows } = puzzle;
+  function boardCell(cols, rows) {
     const budget = gridBudget();
     const guess = budget.availW / cols;
     const side = Math.max(15, guess * 0.36);
     const head = Math.max(13, guess * 0.32);
     const availW = budget.availW - side;
     const availH = budget.availH - head;
-    if (availW < 48 || availH < 48) return;
+    if (availW < 48 || availH < 48) return null;
     const phone = window.innerWidth < 700;
     let cellW = availW / cols;
     let cellH = availH / rows;
@@ -884,7 +882,16 @@ export function createGame(root, options) {
     if (phone) cellH = Math.min(cellH, cellW * 1.42);
     else cellH = Math.min(cellH, cellW);
     if (cellH < cellW * 0.98) cellW = cellH;
-    if (cellW < 8) return;
+    if (cellW < 8) return null;
+    return { cellW, cellH };
+  }
+
+  function fitBoard() {
+    if (!puzzle) return;
+    const { cols, rows } = puzzle;
+    const sized = boardCell(cols, rows);
+    if (!sized) return;
+    const { cellW, cellH } = sized;
     const width = cellW * cols;
     const height = cellH * rows;
     els.board.style.setProperty("--cell", `${cellW}px`);
@@ -892,6 +899,7 @@ export function createGame(root, options) {
     els.cells.style.height = `${height}px`;
     els.colheads.style.width = `${width}px`;
     els.rowheads.style.height = `${height}px`;
+    placeScene();
     if (!pinch) {
       if (zoom.on && !zoomMotion) holdZoom(false);
       else if (!zoomMotion) settleScene();
@@ -1500,6 +1508,48 @@ export function createGame(root, options) {
     return root.querySelector("canvas.scene");
   }
 
+  function sceneFractions(hole, cols, rows) {
+    if (!hole?.refCols || !hole?.refRows) {
+      return { c: hole.c, r: hole.r, cols: hole.cols, rows: hole.rows };
+    }
+    const here = boardCell(cols, rows);
+    const ref = boardCell(8, 8);
+    if (!here || !ref) {
+      return { c: hole.c, r: hole.r, cols: hole.cols, rows: hole.rows };
+    }
+    const viewCols = Math.min(hole.cols, hole.refCols * (ref.cellW / here.cellW));
+    const viewRows = Math.min(hole.rows, hole.refRows * (ref.cellH / here.cellH));
+    return {
+      c: hole.c + (hole.cols - viewCols) / 2,
+      r: hole.r + (hole.rows - viewRows) / 2,
+      cols: viewCols,
+      rows: viewRows,
+    };
+  }
+
+  function placeScene() {
+    const canvas = sceneCanvas();
+    const hole = puzzle?.hole;
+    if (!canvas || !hole) return;
+    const slot = sceneFractions(hole, puzzle.cols, puzzle.rows);
+    canvas.dataset.slotLeft = `${(slot.c / puzzle.cols) * 100}%`;
+    canvas.dataset.slotTop = `${(slot.r / puzzle.rows) * 100}%`;
+    canvas.dataset.slotWidth = `${(slot.cols / puzzle.cols) * 100}%`;
+    canvas.dataset.slotHeight = `${(slot.rows / puzzle.rows) * 100}%`;
+    if (canvas.parentElement === els.cells) {
+      canvas.style.left = canvas.dataset.slotLeft;
+      canvas.style.top = canvas.dataset.slotTop;
+      canvas.style.width = canvas.dataset.slotWidth;
+      canvas.style.height = canvas.dataset.slotHeight;
+    }
+    const path = els.cells.querySelector("#scene-clip path");
+    if (path) {
+      const clip = holeClipPath(hole, slot);
+      path.setAttribute("d", clip);
+      canvas.style.clipPath = clip ? "url(#scene-clip)" : "";
+    }
+  }
+
   function holeBox() {
     if (!puzzle?.hole) return null;
     const cells = els.cells;
@@ -1511,15 +1561,15 @@ export function createGame(root, options) {
       y += node.offsetTop;
       node = node.offsetParent;
     }
-    const hole = puzzle.hole;
     const width = cells.clientWidth;
     const height = cells.clientHeight;
     if (width < 2 || height < 2) return null;
+    const slot = sceneFractions(puzzle.hole, puzzle.cols, puzzle.rows);
     return {
-      x: x + (hole.c / puzzle.cols) * width,
-      y: y + (hole.r / puzzle.rows) * height,
-      w: (hole.cols / puzzle.cols) * width,
-      h: (hole.rows / puzzle.rows) * height,
+      x: x + (slot.c / puzzle.cols) * width,
+      y: y + (slot.r / puzzle.rows) * height,
+      w: (slot.cols / puzzle.cols) * width,
+      h: (slot.rows / puzzle.rows) * height,
     };
   }
 
@@ -1902,7 +1952,8 @@ export function createGame(root, options) {
         });
         ctx.clip();
       }
-      ctx.drawImage(scene, hole.c * cell, hole.r * cell, hole.cols * cell, hole.rows * cell);
+      const slot = sceneFractions(hole, cols, rows);
+      ctx.drawImage(scene, slot.c * cell, slot.r * cell, slot.cols * cell, slot.rows * cell);
       ctx.restore();
     }
     ctx.lineCap = "round";

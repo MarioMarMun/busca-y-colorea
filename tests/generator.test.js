@@ -426,6 +426,52 @@ describe("dibujos", () => {
     assert.equal(countOccurrences(puzzle.grid, "GATO"), 6);
   });
 
+  it("mide el dibujo como en 8×8 en cada tamaño del selector", () => {
+    assert.deepEqual(
+      grids.map((grid) => grid.label),
+      ["8×8", "8×10", "10×10", "10×12", "12×12"],
+    );
+    for (const name of drawingWords()) {
+      const base = holeForGrid(8, 8, name);
+      assert.ok(base, name);
+      assert.equal(base.refCols, undefined, name);
+      for (const grid of grids) {
+        const hole = holeForGrid(grid.rows, grid.cols, name);
+        const scale = Math.max(grid.rows, grid.cols) / 8;
+        const viewC = base.cols * scale;
+        const viewR = base.rows * scale;
+        const label = `${name} ${grid.label}`;
+        assert.ok(viewC <= grid.cols + 1e-6, `${label} se recorta en ancho`);
+        assert.ok(viewR <= grid.rows + 1e-6, `${label} se recorta en alto`);
+        assert.ok(hole.cols + 1e-6 >= viewC, label);
+        assert.ok(hole.rows + 1e-6 >= viewR, label);
+        assert.ok(hole.r >= 0 && hole.c >= 0, label);
+        assert.ok(hole.r + hole.rows <= grid.rows, label);
+        assert.ok(hole.c + hole.cols <= grid.cols, label);
+        if (grid.rows === 8 && grid.cols === 8) {
+          assert.equal(hole.cols, base.cols, label);
+          assert.equal(hole.rows, base.rows, label);
+          assert.equal(hole.refCols, undefined, label);
+        } else {
+          assert.equal(hole.refCols, base.cols, label);
+          assert.equal(hole.refRows, base.rows, label);
+        }
+      }
+    }
+    for (const grid of grids) {
+      const hole = holeForGrid(grid.rows, grid.cols, "GATO");
+      const puzzle = generateWordSearch({
+        rows: grid.rows,
+        cols: grid.cols,
+        word: "GATO",
+        count: grid.count,
+        seed: 7,
+        hole,
+      });
+      assert.equal(countOccurrences(puzzle.grid, "GATO"), grid.count, grid.label);
+    }
+  });
+
   it("coloca exactamente N alrededor del dibujo", () => {
     const seeds = [1, 42, 99];
     for (const grid of grids) {

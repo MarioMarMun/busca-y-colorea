@@ -23,20 +23,20 @@ export function drawingMarkup(drawing) {
 }
 
 /**
- * Hueco del dibujo, más ancho que alto. El dibujo entra entero y centrado.
- * 5 columnas × 3 filas en 8×8, 8×10, 10×10 y 10×12.
- * 6×3 en 12×12. Por debajo de 8 no cabe.
- * Sin clave se queda abajo a la derecha. Con la palabra del nivel, el sitio
+ * Hueco del dibujo. En 8×8 el tamaño en pantalla es el que queda bien.
+ * En el resto, el dibujo ocupa las celdas que hagan falta para medir lo mismo:
+ * el rectángulo puede crecer, el dibujo no. Sin clave, 5×3 (6×3 en 12×12),
+ * abajo a la derecha. Por debajo de 8 no cabe. Con la palabra, el sitio
  * cambia (esquinas, lados o centro) y siempre es el mismo para esa palabra.
  */
 const HOLE_SLOTS = ["se", "sw", "ne", "nw", "n", "s", "e", "w", "c"];
 const COVER = 24;
 
-function spanFor(drawing, gridRows, gridCols) {
-  const wide = gridCols >= 12 && gridRows >= 12;
-  const maxC = Math.min(wide ? 6 : 5, gridCols);
-  const maxR = Math.min(wide ? 5 : 4, gridRows);
-  const budget = wide ? 14 : 12;
+/** Celdas que ocupa el dibujo en 8×8. El resto de tamaños sale de aquí. */
+function referenceSpan(drawing) {
+  const maxC = 5;
+  const maxR = 4;
+  const budget = 12;
   const aspect = drawing.width / Math.max(1, drawing.height);
   let best = null;
   for (let spanC = 3; spanC <= maxC; spanC += 1) {
@@ -50,7 +50,7 @@ function spanFor(drawing, gridRows, gridCols) {
     }
   }
   if (best) return { cols: best.cols, rows: best.rows };
-  return { cols: Math.min(wide ? 6 : 5, gridCols), rows: Math.min(3, gridRows) };
+  return { cols: 5, rows: 3 };
 }
 
 /** Celdas del rectángulo que de verdad pisa la silueta. El resto sigue con letra. */
@@ -80,18 +80,69 @@ function maskFor(drawing, rows, cols) {
   return null;
 }
 
-/** Recorte en unidades 0–1, para un clipPath de objectBoundingBox. */
-export function holeClipPath(hole) {
+/**
+ * Igual que maskFor, pero el dibujo no llena el rectángulo: está centrado
+ * en viewCols × viewRows. Las celdas que no toca la tinta siguen con letra.
+ */
+function maskForPlaced(drawing, rows, cols, viewRows, viewCols) {
+  const bits = drawing?.cover;
+  if (!bits || bits.length !== COVER * COVER) return null;
+  const ox = (cols - viewCols) / 2;
+  const oy = (rows - viewRows) / 2;
+  const mask = [];
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const x0 = Math.max(ox, c);
+      const x1 = Math.min(ox + viewCols, c + 1);
+      const y0 = Math.max(oy, r);
+      const y1 = Math.min(oy + viewRows, r + 1);
+      if (x1 <= x0 || y1 <= y0) {
+        mask.push(false);
+        continue;
+      }
+      let inside = 0;
+      let samples = 0;
+      const steps = 3;
+      for (let sy = 0; sy < steps; sy += 1) {
+        for (let sx = 0; sx < steps; sx += 1) {
+          const x = x0 + ((sx + 0.5) / steps) * (x1 - x0);
+          const y = y0 + ((sy + 0.5) / steps) * (y1 - y0);
+          samples += 1;
+          const u = (x - ox) / viewCols;
+          const v = (y - oy) / viewRows;
+          const cx = Math.min(COVER - 1, Math.max(0, Math.floor(u * COVER)));
+          const cy = Math.min(COVER - 1, Math.max(0, Math.floor(v * COVER)));
+          if (bits[cy * COVER + cx] === "1") inside += 1;
+        }
+      }
+      mask.push(samples > 0 && inside / samples >= 0.12);
+    }
+  }
+  const kept = mask.reduce((sum, on) => sum + (on ? 1 : 0), 0);
+  if (kept < rows * cols && kept >= Math.ceil(rows * cols * 0.5)) return mask;
+  return null;
+}
+
+/**
+ * Recorte en unidades 0–1 del lienzo. `slot` es el dibujo dentro del hueco;
+ * sin él, el lienzo llena el rectángulo.
+ */
+export function holeClipPath(hole, slot = null) {
   if (!hole?.mask) return "";
+  const originC = slot?.c ?? hole.c;
+  const originR = slot?.r ?? hole.r;
+  const spanC = slot?.cols ?? hole.cols;
+  const spanR = slot?.rows ?? hole.rows;
+  if (spanC <= 0 || spanR <= 0) return "";
   const parts = [];
   for (let index = 0; index < hole.mask.length; index += 1) {
     if (!hole.mask[index]) continue;
     const r = Math.floor(index / hole.cols);
     const c = index % hole.cols;
-    const x = c / hole.cols;
-    const y = r / hole.rows;
-    const w = 1 / hole.cols;
-    const h = 1 / hole.rows;
+    const x = (hole.c + c - originC) / spanC;
+    const y = (hole.r + r - originR) / spanR;
+    const w = 1 / spanC;
+    const h = 1 / spanR;
     parts.push(`M${x} ${y}H${x + w}V${y + h}H${x}Z`);
   }
   return parts.join("");
@@ -112,9 +163,18 @@ export function holeForGrid(rows, cols, key = "") {
   if (Math.min(rows, cols) < 8) return null;
   const wide = cols >= 12 && rows >= 12;
   const drawing = key ? drawingFor(key) : null;
-  const fitted = drawing ? spanFor(drawing, rows, cols) : null;
-  const spanC = fitted ? fitted.cols : Math.min(wide ? 6 : 5, cols);
-  const spanR = fitted ? fitted.rows : Math.min(3, rows);
+  const ref = drawing ? referenceSpan(drawing) : null;
+  const scale = Math.max(rows, cols) / 8;
+  let viewC = ref ? ref.cols * scale : 0;
+  let viewR = ref ? ref.rows * scale : 0;
+  let spanC = ref ? Math.ceil(viewC - 1e-6) : Math.min(wide ? 6 : 5, cols);
+  let spanR = ref ? Math.ceil(viewR - 1e-6) : Math.min(3, rows);
+  spanC = Math.min(cols, Math.max(1, spanC));
+  spanR = Math.min(rows, Math.max(1, spanR));
+  if (ref) {
+    viewC = Math.min(viewC, spanC);
+    viewR = Math.min(viewR, spanR);
+  }
   const maxR = rows - spanR;
   const maxC = cols - spanC;
   const midR = Math.round(maxR / 2);
@@ -130,8 +190,13 @@ export function holeForGrid(rows, cols, key = "") {
     rows: spanR,
     cols: spanC,
   };
+  if (ref && (rows !== 8 || cols !== 8)) {
+    hole.refCols = ref.cols;
+    hole.refRows = ref.rows;
+  }
   if (drawing) {
-    const mask = maskFor(drawing, spanR, spanC);
+    const fills = !ref || (Math.abs(viewC - spanC) < 0.05 && Math.abs(viewR - spanR) < 0.05);
+    const mask = fills ? maskFor(drawing, spanR, spanC) : maskForPlaced(drawing, spanR, spanC, viewR, viewC);
     if (mask) hole.mask = mask;
   }
   return hole;
