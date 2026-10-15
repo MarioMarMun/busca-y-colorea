@@ -1,6 +1,6 @@
 /**
- * Dioramas de papel, sin personajes: bosque, mar, otoño e invierno.
- * Cada pieza es un recorte con canto oscuro, para que se vea el grosor.
+ * Dioramas de origami, sin personajes.
+ * Cada pieza es un recorte con canto oscuro, para que se vea el pliegue.
  */
 
 function tree(leaf, dark) {
@@ -128,6 +128,97 @@ const WORLDS = {
       { style: "left:4%;bottom:18%;width:30%;--stand:52deg;--z:3;--d:.16s", svg: hedge("#6fbf62", "#2f6234") },
       { style: "right:2%;bottom:20%;width:34%;--stand:56deg;--z:4;--d:.26s;--dur:5.8s", svg: hedge("#8fd27a", "#3d7040") },
       { style: "left:38%;bottom:8%;width:22%;--stand:36deg;--z:5;--d:.2s", svg: bloom() },
+      { style: "left:22%;bottom:6%;width:14%;--stand:32deg;--z:5;--d:.4s", svg: bloom() },
+    ],
+  },
+  bosque: {
+    sky: "linear-gradient(180deg,#e7f3d4 0%,#8fbf6a 46%,#3e6b34 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:18%;width:120%;height:40%;--stand:50deg;--z:1", svg: hill("#6f9a48", "#2f5228", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:28%;--stand:28deg;--z:2", svg: hill("#3f6e32", "#1d3a18", HILL_B) },
+      { style: "left:-4%;bottom:16%;width:34%;--stand:58deg;--z:3;--d:.1s", svg: pine("#2f6a40", "#143022") },
+      { style: "left:28%;bottom:22%;width:30%;--stand:54deg;--z:4;--d:.2s", svg: pine("#3f8a52", "#1d4030") },
+      { style: "right:-2%;bottom:18%;width:38%;--stand:56deg;--z:4;--d:.32s;--dur:6s", svg: pine("#245c38", "#102818") },
+      { style: "left:18%;bottom:4%;width:28%;--stand:24deg;--z:5;--d:.16s", svg: bridge() },
+    ],
+  },
+  desierto: {
+    sky: "linear-gradient(180deg,#fff6df 0%,#f6d7a0 55%,#e7b56a 100%)",
+    pieces: [
+      { style: "left:-10%;bottom:16%;width:124%;height:42%;--stand:46deg;--z:1", svg: dune("#f0c98a", "#c4924a") },
+      { style: "left:-8%;bottom:0;width:120%;height:30%;--stand:26deg;--z:2", svg: dune("#e7b56a", "#a86e30") },
+      { style: "left:8%;bottom:20%;width:18%;--stand:52deg;--z:4;--d:.14s", svg: cactus() },
+      { style: "right:10%;bottom:24%;width:22%;--stand:56deg;--z:4;--d:.28s;--dur:5.8s", svg: cactus() },
+      { style: "left:42%;bottom:42%;width:16%;--stand:18deg;--z:3;--d:.2s", svg: sunDisc() },
+    ],
+  },
+  montana: {
+    sky: "linear-gradient(180deg,#f4f8fc 0%,#d5e4f2 48%,#c5d6c8 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:8%;width:70%;height:70%;--stand:58deg;--z:2;--d:.08s", svg: peak("#d5e0ea", "#8aa0b4", "#fff") },
+      { style: "right:-10%;bottom:4%;width:64%;height:62%;--stand:52deg;--z:3;--d:.2s", svg: peak("#c5d4e4", "#6e8aa4", "#f7fbfe") },
+      { style: "left:18%;bottom:0;width:70%;height:28%;--stand:24deg;--z:4", svg: hill("#9bb89a", "#4e6e48", HILL_B) },
+      { style: "left:30%;bottom:6%;width:36%;--stand:22deg;--z:5;--d:.16s", svg: bridge() },
+    ],
+  },
+  selva: {
+    sky: "linear-gradient(180deg,#e7f6c8 0%,#7ec86a 40%,#2f6a34 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:10%;width:120%;height:36%;--stand:44deg;--z:1", svg: hill("#3f8a42", "#1d4a22", HILL_A) },
+      { style: "left:-4%;bottom:18%;width:36%;--stand:56deg;--z:3;--d:.1s", svg: palm() },
+      { style: "right:-2%;bottom:14%;width:42%;--stand:52deg;--z:4;--d:.26s;--dur:5.6s", svg: palm() },
+      { style: "left:34%;bottom:8%;width:28%;--stand:48deg;--z:4;--d:.18s", svg: palm() },
+      { style: "left:20%;bottom:2%;width:24%;--stand:30deg;--z:5", svg: bloom() },
+    ],
+  },
+  polo: {
+    sky: "linear-gradient(180deg,#f7fbfe 0%,#d5eaf6 42%,#c5ddd8 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:20%;width:78%;height:46%;--stand:50deg;--z:2", svg: berg() },
+      { style: "right:-6%;bottom:14%;width:64%;height:40%;--stand:46deg;--z:3;--d:.18s", svg: berg() },
+      { style: "left:-6%;bottom:0;width:116%;height:24%;--stand:22deg;--z:4", svg: hill("#f7fbfe", "#b7cfe0", HILL_B) },
+      { style: "left:8%;top:8%;width:84%;height:18%;--stand:16deg;--z:1;--d:.1s", svg: aurora() },
+    ],
+  },
+  espacio: {
+    sky: "linear-gradient(180deg,#2c3358 0%,#4a4570 55%,#6a5878 100%)",
+    pieces: [
+      { style: "left:6%;bottom:28%;width:28%;--stand:24deg;--z:3;--d:.12s", svg: planet("#f0d48a", "#c4924a") },
+      { style: "right:8%;bottom:18%;width:34%;--stand:30deg;--z:3;--d:.28s", svg: planet("#e7eef8", "#8aa0c4") },
+      { style: "left:38%;bottom:46%;width:16%;--stand:12deg;--z:4;--d:.2s", svg: planet("#f6e2c4", "#d4a06a") },
+      { flutter: true, style: "left:18%;top:14%;width:8%;--z:5;--d:.2s", svg: paperStar() },
+      { flutter: true, style: "left:62%;top:10%;width:6%;--z:5;--d:.7s", svg: paperStar() },
+      { flutter: true, style: "left:78%;top:28%;width:5%;--z:5;--d:1.1s", svg: paperStar() },
+    ],
+  },
+  dulces: {
+    sky: "linear-gradient(180deg,#fff0f4 0%,#f7d0dc 48%,#f0c6a0 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:16%;width:118%;height:38%;--stand:46deg;--z:1", svg: hill("#f7c2d4", "#d4899a", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:26%;--stand:26deg;--z:2", svg: hill("#f0d0a4", "#c4926a", HILL_B) },
+      { style: "left:8%;bottom:18%;width:18%;--stand:50deg;--z:4;--d:.12s", svg: candy("#ec7aa6") },
+      { style: "right:10%;bottom:22%;width:20%;--stand:54deg;--z:4;--d:.26s", svg: candy("#f6b73c") },
+      { style: "left:40%;bottom:10%;width:16%;--stand:40deg;--z:5;--d:.2s", svg: candy("#f7b98f") },
+    ],
+  },
+  castillo: {
+    sky: "linear-gradient(180deg,#f8efe2 0%,#e7d3b4 50%,#c4a882 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:0;width:120%;height:32%;--stand:28deg;--z:1", svg: hill("#c4b49a", "#8a7860", HILL_B) },
+      { style: "left:6%;bottom:12%;width:28%;--stand:58deg;--z:3;--d:.1s", svg: tower() },
+      { style: "left:34%;bottom:16%;width:32%;--stand:62deg;--z:4;--d:.18s", svg: tower() },
+      { style: "right:4%;bottom:12%;width:26%;--stand:56deg;--z:3;--d:.3s", svg: tower() },
+      { style: "left:22%;bottom:8%;width:56%;height:16%;--stand:18deg;--z:2", svg: bridge() },
+    ],
+  },
+  pradera: {
+    sky: "linear-gradient(180deg,#fff8e8 0%,#e7f3c4 55%,#c5e09a 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:14%;width:120%;height:40%;--stand:44deg;--z:1", svg: hill("#d7eeb0", "#7eaa58", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:26%;--stand:24deg;--z:2", svg: hill("#b7dd8a", "#5e8a40", HILL_B) },
+      { style: "left:10%;bottom:16%;width:16%;--stand:36deg;--z:4;--d:.12s", svg: bloom() },
+      { style: "left:40%;bottom:12%;width:14%;--stand:32deg;--z:4;--d:.24s", svg: bloom() },
+      { style: "right:8%;bottom:18%;width:18%;--stand:40deg;--z:4;--d:.36s", svg: bloom() },
     ],
   },
 };
@@ -177,6 +268,138 @@ function leaf(color) {
 
 function flake() {
   return `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 4v22M6 9l18 12M6 21L24 9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="15" r="2" fill="#fff"/></svg>`;
+}
+
+function bridge() {
+  return `<svg viewBox="0 0 140 50" aria-hidden="true">
+    <path d="M8 28c20-18 40-18 62 0 16 12 32 10 58-4v16H8z" fill="#6a4630" transform="translate(0 8)"/>
+    <path d="M6 24c20-18 40-18 62 0 16 12 32 10 58-4v14H6z" fill="#c4a07a"/>
+    <path d="M6 24c20-18 40-18 62 0" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/>
+    <path d="M20 30v12M40 22v16M62 26v14M86 28v12M110 24v12" stroke="#8a6248" stroke-width="2"/>
+  </svg>`;
+}
+
+function cactus() {
+  return `<svg viewBox="0 0 70 110" aria-hidden="true">
+    <ellipse cx="36" cy="102" rx="18" ry="4" fill="rgba(80,50,10,.2)"/>
+    <path d="M28 96V40c0-10 16-10 16 0v56z" fill="#2f6a34" transform="translate(0 6)"/>
+    <path d="M28 92V36c0-10 16-10 16 0v56z" fill="#6fbf62"/>
+    <path d="M30 58H16c-8 0-8-14 2-14h12z" fill="#3f8a42"/>
+    <path d="M42 48h14c8 0 8 14-2 14H42z" fill="#8fd27a"/>
+    <path d="M34 40v40" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.5"/>
+  </svg>`;
+}
+
+function dune(color, dark) {
+  return `<svg viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 50c30-28 50 8 90-6 28-10 40 16 70 4 16-6 28 4 40-2v34H0z" fill="${dark}" transform="translate(0 12)"/>
+    <path d="M0 44c30-28 50 8 90-6 28-10 40 16 70 4 16-6 28 4 40-2v30H0z" fill="${color}"/>
+    <path d="M10 46c24-16 40 4 70-4" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2"/>
+  </svg>`;
+}
+
+function peak(snow, rock, cap) {
+  return `<svg viewBox="0 0 120 100" aria-hidden="true">
+    <path d="M10 96 L60 18 L110 96z" fill="#5c6e7c" transform="translate(0 8)"/>
+    <path d="M14 92 L60 16 L106 92z" fill="${rock}"/>
+    <path d="M60 16 L78 48 H42z" fill="${snow}"/>
+    <path d="M60 20 L72 42 H48z" fill="${cap}"/>
+    <path d="M60 16 L66 40" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="1.4"/>
+  </svg>`;
+}
+
+function palm() {
+  return `<svg viewBox="0 0 90 120" aria-hidden="true">
+    <ellipse cx="46" cy="112" rx="16" ry="4" fill="rgba(40,30,10,.2)"/>
+    <path d="M42 110c2-30 4-52 8-70" fill="none" stroke="#6a4630" stroke-width="7" stroke-linecap="round"/>
+    <path d="M40 108c2-30 4-52 8-70" fill="none" stroke="#c4926a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M46 40c-22 4-30 16-24 18 10-8 20-8 24 0z" fill="#1d4a22" transform="translate(0 6)"/>
+    <path d="M46 36c-22 4-30 16-24 18 10-8 20-8 24 0z" fill="#3f8a42"/>
+    <path d="M46 36c22 4 30 16 24 18-10-8-20-8-24 0z" fill="#6fbf62"/>
+    <path d="M46 34c-4-16 6-24 8-26-2 10 2 16 8 18-8 2-14 4-16 8z" fill="#8fd27a"/>
+  </svg>`;
+}
+
+function berg() {
+  return `<svg viewBox="0 0 120 90" aria-hidden="true">
+    <path d="M8 80 L40 28 L70 80z" fill="#9ec4de" transform="translate(0 8)"/>
+    <path d="M8 76 L40 22 L72 76z" fill="#e7f4fb"/>
+    <path d="M48 76 L78 18 L112 76z" fill="#b7d4ea"/>
+    <path d="M50 72 L78 16 L110 72z" fill="#f7fbfe"/>
+    <path d="M40 22 L52 48 H30z" fill="#fff"/>
+    <path d="M78 16 L90 40 H66z" fill="#fff"/>
+  </svg>`;
+}
+
+function aurora() {
+  return `<svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 24c20-16 30 8 50-4s28 10 48-2 30 8 52-6 28 6 50 0v18H0z" fill="rgba(126,196,160,.55)"/>
+    <path d="M0 20c24-14 28 10 54-2s24 8 46 0 32 6 50-4 28 4 50 2v10H0z" fill="rgba(196,160,220,.4)"/>
+  </svg>`;
+}
+
+function planet(color, dark) {
+  return `<svg viewBox="0 0 80 80" aria-hidden="true">
+    <ellipse cx="40" cy="62" rx="22" ry="5" fill="rgba(10,8,20,.28)"/>
+    <circle cx="40" cy="40" r="18" fill="${dark}" transform="translate(0 4)"/>
+    <circle cx="40" cy="36" r="18" fill="${color}"/>
+    <path d="M8 36c10-8 54-8 64 0-8 6-56 6-64 0z" fill="none" stroke="#fff6e4" stroke-width="3"/>
+    <path d="M18 28c8-4 20-4 28 0" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/>
+  </svg>`;
+}
+
+function paperStar() {
+  return `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3l3 8h8l-6 5 2 8-7-5-7 5 2-8-6-5h8z" fill="#ffe7a8"/></svg>`;
+}
+
+function candy(color) {
+  return `<svg viewBox="0 0 60 90" aria-hidden="true">
+    <ellipse cx="30" cy="84" rx="12" ry="3" fill="rgba(80,40,20,.18)"/>
+    <path d="M28 80V36" stroke="#f6e2c4" stroke-width="4"/>
+    <circle cx="30" cy="36" r="16" fill="#a85a48" transform="translate(0 5)"/>
+    <circle cx="30" cy="32" r="16" fill="${color}"/>
+    <path d="M22 26c6 2 12 2 16-2" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2"/>
+    <circle cx="30" cy="32" r="5" fill="#fff6e8"/>
+  </svg>`;
+}
+
+function tower() {
+  return `<svg viewBox="0 0 70 110" aria-hidden="true">
+    <ellipse cx="36" cy="104" rx="22" ry="4" fill="rgba(40,30,10,.2)"/>
+    <path d="M16 100V42h40v58z" fill="#8a7860" transform="translate(0 6)"/>
+    <path d="M14 96V38h40v58z" fill="#e7d7c0"/>
+    <path d="M14 38 L34 12 L54 38z" fill="#a84848" transform="translate(0 4)"/>
+    <path d="M14 36 L34 10 L54 36z" fill="#d45a4a"/>
+    <path d="M22 52h8v10h-8zM38 52h8v10h-8zM28 74h12v22H28z" fill="#6a5340"/>
+    <path d="M34 10v-8" stroke="#c4a07a" stroke-width="2"/>
+    <path d="M34 4h10l-3 4H34z" fill="#f6e2b8"/>
+  </svg>`;
+}
+
+function stone() {
+  return `<svg viewBox="0 0 50 36" aria-hidden="true">
+    <ellipse cx="26" cy="28" rx="16" ry="5" fill="rgba(40,30,10,.2)"/>
+    <path d="M8 24c2-10 10-14 18-14s16 6 18 14z" fill="#8a7860" transform="translate(0 4)"/>
+    <path d="M8 22c2-10 10-14 18-14s16 6 18 14z" fill="#d9c8b0"/>
+  </svg>`;
+}
+
+/** Recortes pequeños para el sendero del mapa. */
+export function trailMarkup(kind) {
+  const bank = {
+    tree: tree("#7dba62", "#3c6a34"),
+    flower: bloom(),
+    cloud: cloud(),
+    bridge: bridge(),
+    pine: pine("#3f8f62", "#1d5340"),
+    cactus: cactus(),
+    peak: peak("#e7f2fb", "#8aa0b4", "#fff"),
+    palm: palm(),
+    candy: candy("#f0a0b4"),
+    tower: tower(),
+    stone: stone(),
+  };
+  return bank[kind] || bank.tree;
 }
 
 function layers(bookId, withSky) {

@@ -5,18 +5,71 @@
 
 import { drawingFor } from "./drawings.js";
 
-const INK = ["#f4826c", "#6fcbae", "#f6b73c", "#b69ce0", "#f7b98f", "#45b3c8", "#ec7aa6", "#9ccb62"];
+/** Una familia de color por dibujo: cuerpo, sombra y un acento cercano. Nada de saltos al azar. */
+const LOOK = {
+  GATO: [28, 32, 74],
+  RANA: [128, 32, 46],
+  PATO: [40, 52, 66],
+  LEON: [34, 54, 52],
+  CONEJO: [26, 28, 78],
+  PERRO: [24, 40, 48],
+  ZORRO: [18, 58, 52],
+  CABALLO: [22, 36, 42],
+  PEZ: [198, 36, 56],
+  CONCHA: [28, 38, 74],
+  PULPO: [350, 28, 58],
+  CANGREJO: [10, 48, 52],
+  FOCA: [210, 12, 64],
+  BALLENA: [206, 20, 60],
+  HOJA: [22, 58, 46],
+  SETA: [8, 46, 50],
+  BELLOTA: [30, 44, 42],
+  ARDILLA: [22, 44, 46],
+  MANZANA: [4, 52, 48],
+  CALABAZA: [28, 64, 50],
+  VELA: [40, 48, 72],
+  CAMPANA: [42, 38, 60],
+  REGALO: [356, 36, 60],
+  ESTRELLA: [42, 62, 60],
+  COPO: [206, 16, 80],
+  ARBOL: [132, 30, 36],
+};
 
-function rgb(hex) {
-  const value = hex.slice(1);
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function hsl(h, s, l) {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = clamp(s, 12, 64) / 100;
+  const light = clamp(l, 30, 84) / 100;
+  const c = (1 - Math.abs(2 * light - 1)) * sat;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = light - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hue < 60) [r, g, b] = [c, x, 0];
+  else if (hue < 120) [r, g, b] = [x, c, 0];
+  else if (hue < 180) [r, g, b] = [0, c, x];
+  else if (hue < 240) [r, g, b] = [0, x, c];
+  else if (hue < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
   return [
-    Number.parseInt(value.slice(0, 2), 16),
-    Number.parseInt(value.slice(2, 4), 16),
-    Number.parseInt(value.slice(4, 6), 16),
+    Math.round((r + m) * 255),
+    Math.round((g + m) * 255),
+    Math.round((b + m) * 255),
   ];
 }
 
-const COLORS = INK.map(rgb);
+function tone(word, id) {
+  const [h, s, l] = LOOK[word] || [30, 34, 62];
+  const band = id % 5;
+  const light = l + (band - 2) * 6 + (id % 6 === 1 ? 10 : 0);
+  const hue = h + (id % 7 === 0 ? 12 : 0);
+  const sat = s - (band === 0 ? 6 : 0);
+  return hsl(hue, sat, light);
+}
 
 function assetUrl(path) {
   const base = import.meta.env?.BASE_URL ?? "./";
@@ -37,7 +90,7 @@ function paintColored(canvas, drawing, line, zone) {
   for (let index = 0; index < width * height; index += 1) {
     const id = src.data[index * 4];
     if (!id) continue;
-    const color = COLORS[(id * 3) % COLORS.length];
+    const color = tone(drawing.word || "", id);
     const offset = index * 4;
     out.data[offset] = color[0];
     out.data[offset + 1] = color[1];
@@ -69,7 +122,7 @@ export function mountColored(host, word) {
   const done = () => {
     ready += 1;
     if (ready < 2) return;
-    paintColored(canvas, drawing, line, zone);
+    paintColored(canvas, { ...drawing, word }, line, zone);
   };
   line.onload = done;
   zone.onload = done;

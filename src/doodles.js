@@ -189,8 +189,10 @@ const DECOR = {
 function paperSheet(id, d, fill, edge) {
   return `<g>
     <path d="${d}" fill="rgba(42,28,16,0.4)" transform="translate(0 9)" filter="url(#${id}-shade)"/>
-    <path d="${d}" fill="${edge}" transform="translate(0.3 -7)"/>
+    <path d="${d}" fill="${edge}" transform="translate(0.4 -10)"/>
     <path d="${d}" fill="${fill}"/>
+    <path d="${d}" fill="none" stroke="rgba(255,252,245,0.72)" stroke-width="0.7" transform="translate(0 -1.6)"/>
+    <path d="${d}" fill="none" stroke="rgba(90,50,20,0.28)" stroke-width="0.45" transform="translate(0.8 1.2)"/>
   </g>`;
 }
 

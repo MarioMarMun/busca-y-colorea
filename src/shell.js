@@ -19,7 +19,7 @@ import {
   weekStrip,
 } from "./daily.js";
 import { chapterScene, pathDecor } from "./doodles.js";
-import { atlasGround, dioramaMarkup } from "./diorama.js";
+import { atlasGround, dioramaMarkup, trailMarkup } from "./diorama.js";
 import { mountColored } from "./preview.js";
 import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
@@ -323,54 +323,138 @@ export function createShell(root, { words, grids, homeSeed }) {
     }
   }
 
-  const ATLAS_STOPS = [
-    { id: "animales", cx: 30, cy: 78, size: 44 },
-    { id: "mar", cx: 73, cy: 62, size: 38 },
-    { id: "otono", cx: 28, cy: 46, size: 38 },
-    { id: "navidad", cx: 74, cy: 32, size: 38 },
-    { id: "cielo", cx: 28, cy: 16, size: 34, soon: "Cielo" },
-    { id: "huerto", cx: 72, cy: 16, size: 34, soon: "Huerto" },
+  const JOURNEY = [
+    { id: "animales", x: 40 },
+    { id: "mar", x: 63 },
+    { id: "otono", x: 36 },
+    { id: "navidad", x: 64 },
+    { id: "huerto", x: 37, soon: "Huerto" },
+    { id: "cielo", x: 63, soon: "Cielo" },
+    { id: "bosque", x: 36, soon: "Bosque" },
+    { id: "desierto", x: 64, soon: "Desierto" },
+    { id: "montana", x: 38, soon: "Montaña" },
+    { id: "selva", x: 62, soon: "Selva" },
+    { id: "polo", x: 36, soon: "Polo" },
+    { id: "espacio", x: 63, soon: "Espacio" },
+    { id: "dulces", x: 38, soon: "Dulces" },
+    { id: "castillo", x: 60, soon: "Castillo" },
+    { id: "pradera", x: 46, soon: "Pradera" },
   ];
 
-  function atlasRoad(stops) {
+  const TRAIL = ["tree", "flower", "bridge", "cloud", "pine", "cactus", "peak", "palm", "cloud", "candy", "tower", "flower", "pine", "cloud"];
+
+  function layoutJourney() {
+    const step = 168;
+    const padTop = 88;
+    const padBottom = 188;
+    const count = JOURNEY.length;
+    const height = padTop + padBottom + step * (count - 1);
+    const stops = JOURNEY.map((stop, index) => {
+      const fromTop = count - 1 - index;
+      return {
+        ...stop,
+        y: padTop + fromTop * step,
+        far: fromTop < 5,
+        mist: fromTop < 2,
+      };
+    });
+    return { stops, height };
+  }
+
+  function journeyCurve(stops) {
+    let d = `M ${stops[0].x} ${stops[0].y}`;
+    for (let index = 1; index < stops.length; index += 1) {
+      const previous = stops[index - 1];
+      const next = stops[index];
+      const midY = (previous.y + next.y) / 2;
+      const bow = [ -16, 18, 8, -12 ][index % 4];
+      const midX = Math.min(84, Math.max(16, (previous.x + next.x) / 2 + bow));
+      d += ` C ${previous.x} ${previous.y + (midY - previous.y) * 0.45}, ${midX} ${previous.y + (midY - previous.y) * 0.15}, ${midX} ${midY}`;
+      d += ` C ${midX} ${midY + (next.y - midY) * 0.2}, ${next.x} ${midY + (next.y - midY) * 0.55}, ${next.x} ${next.y}`;
+    }
+    return d;
+  }
+
+  function atlasRoad(stops, height) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "atlas-road");
-    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("viewBox", `0 0 100 ${height}`);
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
-    let d = `M ${stops[0].cx} ${stops[0].cy}`;
-    for (let i = 1; i < stops.length; i += 1) {
-      const prev = stops[i - 1];
-      const cur = stops[i];
-      d += ` C ${prev.cx} ${prev.cy - 7}, ${cur.cx} ${cur.cy + 7}, ${cur.cx} ${cur.cy}`;
-    }
-    for (const [className, width] of [
-      ["atlas-bed", "18"],
-      ["atlas-top", "9"],
-    ]) {
+    const d = journeyCurve(stops);
+    const layers = [
+      ["atlas-shadow", "30", "translate(0 14)"],
+      ["atlas-lip", "22", ""],
+      ["atlas-bed", "14", ""],
+      ["atlas-fold", "5", "translate(-1.1 0)"],
+      ["atlas-top", "1.6", ""],
+      ["atlas-stone", "8", "translate(2.4 0)"],
+    ];
+    for (const [className, width, transform] of layers) {
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("class", className);
       path.setAttribute("d", d);
       path.setAttribute("fill", "none");
       path.setAttribute("stroke-width", width);
       path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
       path.setAttribute("vector-effect", "non-scaling-stroke");
+      if (transform) path.setAttribute("transform", transform);
       svg.append(path);
     }
     return svg;
   }
 
   function renderAtlas(here) {
+    const { stops, height } = layoutJourney();
     const atlas = document.createElement("div");
     atlas.className = "atlas";
     atlas.setAttribute("role", "group");
     atlas.setAttribute("aria-label", "Mapa de mundos");
+    const sheet = document.createElement("div");
+    sheet.className = "atlas-sheet";
+    sheet.style.height = `${height}px`;
     const ground = document.createElement("div");
     ground.className = "atlas-ground";
     ground.innerHTML = atlasGround();
     ground.setAttribute("aria-hidden", "true");
-    atlas.append(ground, atlasRoad(ATLAS_STOPS));
-    ATLAS_STOPS.forEach((stop, index) => {
+    sheet.append(ground, atlasRoad(stops, height));
+    for (let index = 0; index < stops.length - 1; index += 1) {
+      const previous = stops[index];
+      const next = stops[index + 1];
+      const bit = document.createElement("span");
+      bit.className = "atlas-bit pop";
+      const bow = [-10, 12, 6, -8][index % 4];
+      bit.style.left = `${Math.min(82, Math.max(18, (previous.x + next.x) / 2 + bow))}%`;
+      bit.style.top = `${(previous.y + next.y) / 2}px`;
+      bit.style.width = index % 5 === 2 ? "78px" : "52px";
+      bit.style.setProperty("--stand", index % 2 === 0 ? "42deg" : "28deg");
+      bit.style.setProperty("--z", "2");
+      bit.style.setProperty("--d", `${index * 0.35}s`);
+      bit.innerHTML = trailMarkup(TRAIL[index % TRAIL.length]);
+      bit.setAttribute("aria-hidden", "true");
+      sheet.append(bit);
+    }
+    for (const cloud of [
+      { x: 18, y: 36, w: 92 },
+      { x: 58, y: 90, w: 120 },
+      { x: 34, y: 150, w: 74 },
+    ]) {
+      const puff = document.createElement("span");
+      puff.className = "atlas-bit pop is-flutter";
+      puff.style.left = `${cloud.x}%`;
+      puff.style.top = `${cloud.y}px`;
+      puff.style.width = `${cloud.w}px`;
+      puff.style.zIndex = "720";
+      puff.innerHTML = trailMarkup("cloud");
+      puff.setAttribute("aria-hidden", "true");
+      sheet.append(puff);
+    }
+    const fog = document.createElement("div");
+    fog.className = "atlas-fog";
+    fog.setAttribute("aria-hidden", "true");
+    sheet.append(fog);
+    stops.forEach((stop, index) => {
       const book = stop.soon ? null : bookById(stop.id);
       const locked = book ? !chapterOpen(book.id, premium) : false;
       const current = Boolean(book && here.book?.id === book.id);
@@ -380,11 +464,12 @@ export function createShell(root, { words, grids, homeSeed }) {
       if (current) button.classList.add("is-here");
       if (locked) button.classList.add("is-lock");
       if (stop.soon) button.classList.add("is-soon");
-      button.style.left = `${stop.cx}%`;
-      button.style.top = `${stop.cy}%`;
-      button.style.width = `${stop.size}%`;
-      button.style.zIndex = String(Math.round(stop.cy) + (current ? 30 : 0));
-      button.style.animationDelay = `${index * 0.45}s`;
+      if (stop.far) button.classList.add("is-far");
+      if (stop.mist) button.classList.add("is-mist");
+      button.style.left = `${stop.x}%`;
+      button.style.top = `${stop.y}px`;
+      button.style.zIndex = String(Math.round(stop.y) + (current ? 40 : 0));
+      button.style.animationDelay = `${index * 0.35}s`;
       const stage = document.createElement("span");
       stage.className = "isle-stage";
       stage.innerHTML = dioramaMarkup(stop.id);
@@ -439,9 +524,24 @@ export function createShell(root, { words, grids, homeSeed }) {
         }
         showChapter(BOOKS.findIndex((item) => item.id === book.id));
       });
-      atlas.append(button);
+      sheet.append(button);
     });
+    atlas.append(sheet);
     return atlas;
+  }
+
+  function settleAtlas(atlas) {
+    const here = atlas.querySelector(".isle.is-here");
+    const go = () => {
+      if (!here || !atlas.clientHeight) {
+        atlas.scrollTop = atlas.scrollHeight;
+        return;
+      }
+      const top = here.offsetTop - atlas.clientHeight + here.offsetHeight + 16;
+      atlas.scrollTop = Math.max(0, top);
+    };
+    go();
+    requestAnimationFrame(go);
   }
 
   function renderHome() {
@@ -565,6 +665,7 @@ export function createShell(root, { words, grids, homeSeed }) {
 
     view.append(header, atlas, play, daily);
     homeRoot.append(view);
+    settleAtlas(atlas);
     armDailyClock();
     enterHome();
   }
@@ -608,8 +709,10 @@ export function createShell(root, { words, grids, homeSeed }) {
       disc.className = "lvl-disc";
       disc.textContent = String(index + 1);
       button.append(disc);
-      if (status === "done") {
-        const earned = starsOn(progress.stars, levelId(book.id, index), progress.completed);
+      if (status === "done" || status === "current") {
+        const earned = status === "done"
+          ? starsOn(progress.stars, levelId(book.id, index), progress.completed)
+          : 0;
         const row = document.createElement("span");
         row.className = "lvl-stars";
         row.setAttribute("aria-label", earned === 1 ? "1 estrella" : `${earned} estrellas`);
@@ -662,17 +765,25 @@ export function createShell(root, { words, grids, homeSeed }) {
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
     svg.style.setProperty("--road", roadColor(bookId));
-    for (const [className, width] of [
-      ["road-bed", "16"],
-      ["road-dash", "3"],
-    ]) {
+    const layers = [
+      ["road-shadow", "24", "translate(0 1.5)"],
+      ["road-lip", "18", ""],
+      ["road-bed", "12", ""],
+      ["road-crease", "2", ""],
+      ["road-dash", "2.2", ""],
+      ["road-stone", "9", ""],
+    ];
+    for (const [className, width, transform] of layers) {
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("class", className);
       path.setAttribute("d", layout.road);
       path.setAttribute("fill", "none");
       path.setAttribute("stroke-width", width);
       path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
       path.setAttribute("vector-effect", "non-scaling-stroke");
+      path.setAttribute("pathLength", "100");
+      if (transform) path.setAttribute("transform", transform);
       svg.append(path);
     }
     return svg;
