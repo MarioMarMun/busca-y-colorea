@@ -1,5 +1,5 @@
 /**
- * Una sola experiencia: inicio, capítulo, paywall, pista y álbum.
+ * Una sola experiencia: inicio, colección, paywall, pista y álbum.
  * La partida sigue en createGame.
  */
 
@@ -23,7 +23,6 @@ import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
 import { nextStop, starsFor, starsOn, chapterOpen } from "./journey.js";
-import { gridById } from "./levels.js";
 import { layoutChapter, nodeStatus, roadColor, stickerColor } from "./map.js";
 import { loadPremium, planById, PLANS, purchasePlan, restorePurchases } from "./premium.js";
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
@@ -147,7 +146,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     </div>
     <div id="home-settings" class="settings" hidden>
       <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="home-settings-title">
-        <p class="eyebrow">Cuaderno</p>
+        <p class="eyebrow">Ajustes</p>
         <h2 id="home-settings-title">Ajustes</h2>
         <div id="home-settings-body" class="settings-body"></div>
         <label class="setting-volume">
@@ -220,7 +219,7 @@ export function createShell(root, { words, grids, homeSeed }) {
 
   const homeControls = mountSettingControls(root.querySelector("#home-settings-body"), {
     onChange: (partial) => applyHomeSettings(partial),
-    onLocked: (text) => showNote("Todavía cerrado", text, "Cuaderno"),
+    onLocked: (text) => showNote("Todavía cerrado", text, "Colección"),
   });
 
   function syncHomeSettings() {
@@ -293,7 +292,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     const { book, level, index } = here;
     const done = bookProgress(progress.completed, book);
     const total = book.levels.length;
-    const grid = gridById(level.grid);
     const today = todayKey();
     const spec = dailySpec(today);
     const src = artSrc(level.word) || artSrc("GATO");
@@ -315,15 +313,11 @@ export function createShell(root, { words, grids, homeSeed }) {
 
     const journal = document.createElement("div");
     journal.className = "sheet flow-journal";
-    const tapeL = document.createElement("i");
-    tapeL.className = "tape tape-l";
-    const tapeR = document.createElement("i");
-    tapeR.className = "tape tape-r";
     const left = document.createElement("div");
     left.className = "jr-left";
     const kick = document.createElement("p");
     kick.className = "kick";
-    kick.textContent = `Capítulo ${BOOKS.indexOf(book) + 1}`;
+    kick.textContent = "Colección";
     const title = document.createElement("p");
     title.className = "jr-title";
     title.textContent = book.name;
@@ -355,20 +349,30 @@ export function createShell(root, { words, grids, homeSeed }) {
     scoreText.textContent = `${earnedStars} / ${maxStars}`;
     score.append(scoreText);
     score.title = "Una por terminar, otra sin pista y otra si cada letra queda llena.";
-    const mapBtn = document.createElement("button");
-    mapBtn.type = "button";
-    mapBtn.className = "jr-map";
-    mapBtn.textContent = "Ver el mapa";
-    mapBtn.addEventListener("click", () => {
-      audio.unlock();
-      showChapter(Math.max(0, BOOKS.indexOf(book)));
+    const packs = document.createElement("div");
+    packs.className = "pack-row";
+    packs.setAttribute("role", "list");
+    BOOKS.forEach((item, itemIndex) => {
+      const open = chapterOpen(item.id, premium);
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = item.id === book.id ? "pack on" : "pack";
+      if (!open) chip.classList.add("is-lock");
+      chip.textContent = item.name;
+      chip.setAttribute("aria-label", open ? `Colección ${item.name}` : `${item.name}, con Premium`);
+      chip.addEventListener("click", () => {
+        audio.unlock();
+        showChapter(itemIndex);
+        if (!open) openPaywall();
+      });
+      packs.append(chip);
     });
     const head = document.createElement("div");
     head.className = "jr-head";
     head.append(kick, title);
     const foot = document.createElement("div");
     foot.className = "jr-foot";
-    foot.append(prog, score, mapBtn);
+    foot.append(prog, score, packs);
     left.append(head, art, foot);
 
     const right = document.createElement("div");
@@ -382,20 +386,20 @@ export function createShell(root, { words, grids, homeSeed }) {
     const noteLine = document.createElement("p");
     noteLine.className = "jr-note";
     if (here.kind === "done") {
-      nextTitle.textContent = "Cuaderno completo";
-      noteLine.textContent = "Puedes repasar cualquier capítulo.";
+      nextTitle.textContent = "Todo listo";
+      noteLine.textContent = "Puedes volver a jugar cualquier colección.";
     } else if (here.kind === "paywall") {
       nextTitle.textContent = `Nivel ${index + 1} · «${titleWord(level.word)}»`;
-      noteLine.textContent = "Este capítulo es Premium. Animales y el reto diario siguen gratis.";
+      noteLine.textContent = "Esta colección es Premium. Animales y el reto de hoy siguen gratis.";
     } else {
       nextTitle.textContent = `Nivel ${index + 1} · «${titleWord(level.word)}»`;
-      noteLine.textContent = `Encuentra la palabra y colorea sus letras. Tamaño de la sopa: ${grid.label} (fijado por nivel)`;
+      noteLine.textContent = "Encuentra la palabra y colorea sus letras.";
     }
     const preview = document.createElement("div");
     preview.className = "jr-preview";
     preview.append(big);
     right.append(nextKick, nextTitle, preview, noteLine);
-    journal.append(tapeL, tapeR, left, right);
+    journal.append(left, right);
 
     const play = document.createElement("button");
     play.type = "button";
@@ -409,7 +413,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     playName.textContent = "Jugar";
     const playSub = document.createElement("small");
     if (here.kind === "paywall") playSub.textContent = `${book.name} · Premium`;
-    else if (here.kind === "done") playSub.textContent = "Cuaderno completo";
+    else if (here.kind === "done") playSub.textContent = "Todas las colecciones";
     else playSub.textContent = `Nivel ${index + 1} · ${book.name}`;
     playText.append(playName, playSub);
     play.append(playIcon, playText);
@@ -427,8 +431,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     daily.type = "button";
     daily.className = dailyDone ? "sheet flow-daily is-done" : "sheet flow-daily";
     daily.setAttribute("aria-label", dailyDone ? "Reto de hoy, hecho" : "Jugar el reto de hoy");
-    const dailyTape = document.createElement("i");
-    dailyTape.className = "tape tape-mid";
     const main = document.createElement("span");
     main.className = "daily-main";
     const artBox = document.createElement("span");
@@ -476,7 +478,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const top = document.createElement("span");
     top.className = "daily-top";
     top.append(main, go);
-    daily.append(dailyTape, top, week);
+    daily.append(top, week);
     daily.addEventListener("click", () => {
       audio.unlock();
       showDaily();
@@ -618,7 +620,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     heading.className = "flow-heading";
     const kick = document.createElement("p");
     kick.className = "kick on-wood";
-    kick.textContent = `Capítulo ${chapterIndex + 1} de ${BOOKS.length}`;
+    kick.textContent = `Colección ${chapterIndex + 1} de ${BOOKS.length}`;
     const name = document.createElement("h1");
     name.className = "flow-name";
     name.textContent = book.name;
@@ -635,8 +637,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     const paper = document.createElement("div");
     paper.className = "sheet flow-chapter";
     paper.dataset.book = book.id;
-    const tape = document.createElement("i");
-    tape.className = "tape tape-l";
     const phoneBoard = document.createElement("div");
     phoneBoard.className = "chapter-board is-phone";
     placeScene(phoneBoard, book.id);
@@ -657,12 +657,12 @@ export function createShell(root, { words, grids, homeSeed }) {
     footStars.append(document.createTextNode(`${stars} / ${maxStars} `));
     footStars.append(starIcon(true));
     foot.append(footDone, footStars);
-    paper.append(tape, phoneBoard, tabletBoard, foot);
+    paper.append(phoneBoard, tabletBoard, foot);
 
     const nav = document.createElement("nav");
     nav.className = "chapter-nav";
-    nav.setAttribute("aria-label", "Capítulos");
-    const prev = iconButton("Capítulo anterior", CHEV_L);
+    nav.setAttribute("aria-label", "Colecciones");
+    const prev = iconButton("Colección anterior", CHEV_L);
     prev.disabled = chapterIndex === 0;
     prev.addEventListener("click", () => showChapter(chapterIndex - 1));
     const pills = document.createElement("div");
@@ -686,7 +686,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       });
       pills.append(pill);
     });
-    const next = iconButton("Capítulo siguiente", CHEV_R);
+    const next = iconButton("Colección siguiente", CHEV_R);
     next.disabled = chapterIndex === BOOKS.length - 1;
     next.addEventListener("click", () => showChapter(chapterIndex + 1));
     nav.append(prev, pills, next);
@@ -731,8 +731,6 @@ export function createShell(root, { words, grids, homeSeed }) {
 
     const paper = document.createElement("div");
     paper.className = "sheet flow-album";
-    const tape = document.createElement("i");
-    tape.className = "tape tape-r";
     const grid = document.createElement("div");
     grid.className = "polaroid-grid";
     if (!pages.length) {
@@ -756,7 +754,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       const line = document.createElement("p");
       line.className = "album-empty";
       line.textContent = "Cuando termines un nivel, la página se queda aquí.";
-      paper.append(tape, grid, line);
+      paper.append(grid, line);
     } else {
       slice.forEach((page, index) => {
         const button = document.createElement("button");
@@ -782,7 +780,7 @@ export function createShell(root, { words, grids, homeSeed }) {
         button.addEventListener("click", () => openViewer(page));
         grid.append(button);
       });
-      paper.append(tape, grid);
+      paper.append(grid);
       if (pageCount > 1) {
         const dots = document.createElement("div");
         dots.className = "album-dots";
@@ -840,11 +838,11 @@ export function createShell(root, { words, grids, homeSeed }) {
     title.id = "pay-title";
     const sub = document.createElement("p");
     sub.className = "pay-sub";
-    sub.textContent = "Desbloquea el diario completo";
+    sub.textContent = "Todas las colecciones, sin anuncios";
     const list = document.createElement("ul");
     list.className = "pay-benefits";
     for (const [icon, name, detail] of [
-      [BOOK, "Todos los capítulos", "Mar, Otoño y Navidad"],
+      [BOOK, "Todas las colecciones", "Mar, Otoño y Navidad"],
       [PAL, "Todas las paletas", "Tropical, Pastel, Neón y más"],
       [BULB, "Pistas sin anuncios", "Pide ayuda cuando quieras"],
     ]) {
@@ -1023,7 +1021,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const premName = document.createElement("b");
     premName.textContent = "Hazte Premium";
     const premSmall = document.createElement("small");
-    premSmall.textContent = "Pistas sin anuncios y todos los capítulos";
+    premSmall.textContent = "Pistas sin anuncios y todas las colecciones";
     premCopy.append(premName, premSmall);
     prem.append(crown, premCopy);
     prem.addEventListener("click", () => {
@@ -1173,7 +1171,7 @@ export function createShell(root, { words, grids, homeSeed }) {
         }
         return { streak: streakEnding(progress.daily, todayKey()), dates: [...progress.daily] };
       },
-      onNotice: (item) => showNote(item.title, item.text, "Cuaderno"),
+      onNotice: (item) => showNote(item.title, item.text, "Colección"),
     });
   }
 

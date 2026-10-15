@@ -3,8 +3,22 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { maskReach } from "../src/game.js";
 
+const shell = readFileSync(new URL("../src/shell.js", import.meta.url), "utf8");
+
 const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
 const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
+
+describe("recorrido", () => {
+  it("no cuenta una historia y el tamaño se elige solo en la prueba", () => {
+    assert.equal(shell.includes("Lumi"), false);
+    assert.equal(shell.includes("Capítulo"), false);
+    assert.equal(shell.includes("Cuaderno"), false);
+    assert.match(shell, /Colección/);
+    assert.match(shell, /className = "flow-play"/);
+    assert.match(game, /prueba/);
+    assert.match(game, /showSizes = prueba \|\| settings\.debugGrid/);
+  });
+});
 
 describe("pista y relleno", () => {
   it("la pista brilla en el sitio, sin escala ni salto", () => {

@@ -346,7 +346,7 @@ export function createGame(root, options) {
     root.replaceChildren();
     const note = document.createElement("p");
     note.className = "hint";
-    note.textContent = "Este cuaderno todavía no se puede jugar.";
+    note.textContent = "Esta partida todavía no se puede jugar.";
     root.append(note);
     return;
   }
@@ -429,7 +429,7 @@ export function createGame(root, options) {
       <p id="hint" class="visually-hidden">Pinta el hueco. Al completar una palabra, se marca.</p>
       <div id="settings" class="settings" hidden>
         <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-          <p class="eyebrow">Cuaderno</p>
+          <p class="eyebrow">Partida</p>
           <h2 id="settings-title">Ajustes</h2>
           <p id="book-note" class="hint"></p>
           <div id="settings-body" class="settings-body"></div>
@@ -453,7 +453,7 @@ export function createGame(root, options) {
       </div>
       <div id="win" class="win" hidden>
         <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="win-title">
-          <p class="eyebrow">Cuaderno completo</p>
+          <p class="eyebrow">Nivel listo</p>
           <h2 id="win-title">¡Las pintaste todas!</h2>
           <p id="win-copy"></p>
           <div class="win-actions">
@@ -587,15 +587,16 @@ export function createGame(root, options) {
   }
 
   markSizes();
-  if (guided) {
+  if (guided || (params.get("prueba") !== "1" && !settings.debugGrid)) {
     const pick = els.wordSelect.closest(".word-pick");
     pick.hidden = true;
     if (pick.previousElementSibling) pick.previousElementSibling.hidden = true;
-    els.newGrid.textContent = "Otra vez";
   }
+  if (guided) els.newGrid.textContent = "Otra vez";
 
   function syncSizeTools() {
-    const showSizes = !guided || settings.debugGrid;
+    const prueba = new URLSearchParams(location.search).get("prueba") === "1";
+    const showSizes = prueba || settings.debugGrid;
     els.sizes.hidden = !showSizes;
     const sizeLabel = els.sizes.previousElementSibling;
     if (sizeLabel?.classList.contains("setting-label")) sizeLabel.hidden = !showSizes;
@@ -2046,7 +2047,7 @@ export function createGame(root, options) {
 
   function labelWin() {
     if (session?.kind === "daily") els.winNew.textContent = "Otra vez";
-    else if (session?.kind === "level") els.winNew.textContent = "Capítulo";
+    else if (session?.kind === "level") els.winNew.textContent = "Colección";
     else els.winNew.textContent = "Nueva cuadrícula";
     els.winHome.textContent = "Inicio";
     els.winHome.hidden = !guided;
