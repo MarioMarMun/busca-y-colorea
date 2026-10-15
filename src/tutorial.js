@@ -33,7 +33,7 @@ const STEPS = [
     title: "Luego, el dibujo",
     copy: "Cuando las encuentres todas, pinta el dibujo del centro.",
     hand: "is-paint",
-    pick: ["canvas.scene", "#board-view"],
+    pick: ["canvas.scene"],
   },
   {
     title: "Pista y lupa",
@@ -69,6 +69,18 @@ function boxOf(nodes, host) {
   };
 }
 
+/** The note sits in the free band above or below the area it teaches. */
+export function noteBand({ spotTop, spotHeight, hostHeight, noteHeight }) {
+  const aboveTop = spotTop - noteHeight - 8;
+  const belowTop = spotTop + spotHeight + 8;
+  const roomAbove = spotTop - 8;
+  const roomBelow = hostHeight - (spotTop + spotHeight) - 8;
+  if (roomAbove >= noteHeight) return { top: Math.max(8, aboveTop), side: "above" };
+  if (roomBelow >= noteHeight) return { top: belowTop, side: "below" };
+  if (roomAbove >= roomBelow) return { top: Math.max(4, aboveTop), side: "above" };
+  return { top: belowTop, side: "below" };
+}
+
 function targetsFor(host, pick) {
   const found = [];
   for (const selector of pick) {
@@ -101,6 +113,9 @@ export function mountTutorial(host, { onDone }) {
   const title = document.createElement("h2");
   title.id = "coach-title";
   const copy = document.createElement("p");
+  const arrow = document.createElement("i");
+  arrow.className = "coach-arrow";
+  arrow.setAttribute("aria-hidden", "true");
   const actions = document.createElement("div");
   actions.className = "coach-actions";
   const skip = document.createElement("button");
@@ -111,7 +126,7 @@ export function mountTutorial(host, { onDone }) {
   next.type = "button";
   next.className = "coach-next stamp";
   actions.append(skip, next);
-  note.append(kicker, title, copy, actions);
+  note.append(kicker, title, copy, actions, arrow);
   layer.append(scrim, hole, hand, note);
   host.append(layer);
 
@@ -133,34 +148,98 @@ export function mountTutorial(host, { onDone }) {
     copy.textContent = current.copy;
     next.textContent = step === STEPS.length - 1 ? "Listo" : "Siguiente";
     hand.className = `coach-hand ${current.hand}`;
-    const found = targetsFor(host, current.pick);
+    const board = host.querySelector("#board-view");
+    let found = targetsFor(host, current.pick);
+    if (!found.length && board) found = [board];
     const spot = boxOf(found, host);
+    const blocked = board ? boxOf([board, ...found], host) : spot;
     hole.style.left = `${spot.left}px`;
     hole.style.top = `${spot.top}px`;
     hole.style.width = `${spot.width}px`;
     hole.style.height = `${spot.height}px`;
     const hostBox = host.getBoundingClientRect();
-    const noteWidth = Math.min(300, hostBox.width - 28);
+    const gap = 14;
+    const word = host.querySelector("#word");
+    const wordRight = word ? word.getBoundingClientRect().right - hostBox.left + 10 : 14;
+    let noteWidth = Math.min(268, hostBox.width - 28);
     let noteLeft = spot.left + spot.width / 2 - noteWidth / 2;
-    noteLeft = Math.max(14, Math.min(noteLeft, hostBox.width - noteWidth - 14));
-    const noteHeight = 132;
-    const below = spot.top + spot.height + 10;
-    let noteTop;
-    if (spot.height > hostBox.height * 0.42) {
-      noteTop = Math.min(spot.top + 18, hostBox.height - noteHeight - 12);
-    } else if (below + noteHeight < hostBox.height - 8) {
-      noteTop = below;
+    const boardBottom = board ? board.getBoundingClientRect().bottom - hostBox.top : 0;
+    const targetTop = found.length
+      ? Math.min(...found.map((node) => node.getBoundingClientRect().top - hostBox.top))
+      : blocked.top;
+    const dock = board && found.length > 0 && targetTop >= boardBottom + 40
+      ? { top: boardBottom + 4, limit: targetTop - 4 }
+      : null;
+    note.classList.remove("is-tight", "is-dock");
+    if (dock) {
+      note.classList.add("is-dock");
+      noteLeft = 14;
+      noteWidth = hostBox.width - 28;
+    } else if (wordRight + 168 < hostBox.width - 14) {
+      noteLeft = wordRight;
+      noteWidth = Math.min(noteWidth, hostBox.width - 14 - noteLeft);
     } else {
-      noteTop = Math.max(12, spot.top - noteHeight - 8);
+      noteLeft = Math.max(14, Math.min(noteLeft, hostBox.width - noteWidth - 14));
     }
     note.style.width = `${noteWidth}px`;
+    let noteHeight = Math.max(note.offsetHeight, dock ? 64 : 96);
+    let band = dock
+      ? { top: dock.limit - noteHeight, side: "above" }
+      : noteBand({
+        spotTop: blocked.top,
+        spotHeight: blocked.height,
+        hostHeight: hostBox.height,
+        noteHeight,
+      });
+    const room = dock
+      ? dock.limit - dock.top
+      : band.side === "above"
+        ? blocked.top - gap - 4
+        : hostBox.height - (blocked.top + blocked.height + gap) - 4;
+    if (!dock && noteHeight > room) {
+      note.classList.add("is-tight");
+      noteHeight = Math.max(note.offsetHeight, 84);
+      band = noteBand({
+        spotTop: blocked.top,
+        spotHeight: blocked.height,
+        hostHeight: hostBox.height,
+        noteHeight,
+      });
+    }
+    if (dock && noteHeight > room) {
+      note.classList.remove("is-dock");
+      note.classList.add("is-tight");
+      noteLeft = wordRight + 168 < hostBox.width - 14 ? wordRight : 14;
+      noteWidth = Math.min(268, hostBox.width - 14 - noteLeft);
+      note.style.width = `${noteWidth}px`;
+      noteHeight = Math.max(note.offsetHeight, 84);
+      band = noteBand({
+        spotTop: blocked.top,
+        spotHeight: blocked.height,
+        hostHeight: hostBox.height,
+        noteHeight,
+      });
+    }
+    if (band.side === "above" && !note.classList.contains("is-dock")) band.top = Math.min(band.top, blocked.top - gap - noteHeight);
+    else if (band.side === "below") band.top = Math.max(band.top, blocked.top + blocked.height + gap);
+    else if (note.classList.contains("is-dock")) band.top = Math.max(dock.top, dock.limit - noteHeight);
+    band.top = Math.max(4, band.top);
     note.style.left = `${noteLeft}px`;
-    note.style.top = `${noteTop}px`;
-    const handLeft = Math.max(8, Math.min(spot.left + spot.width * 0.62, hostBox.width - 78));
-    let handTop = spot.top + Math.min(spot.height * 0.62, spot.height - 86);
-    if (handTop < noteTop + noteHeight && handTop + 72 > noteTop) handTop = Math.min(noteTop + noteHeight + 6, spot.top + spot.height - 76);
+    note.style.top = `${band.top}px`;
+    note.classList.toggle("is-above", band.side === "above");
+    note.classList.toggle("is-below", band.side === "below");
+    const aim = spot.left + spot.width / 2 - noteLeft - 9;
+    arrow.style.left = `${Math.max(16, Math.min(aim, noteWidth - 28))}px`;
+    arrow.style.top = "";
+    const handSize = spot.top > hostBox.height - 140 ? 52 : 72;
+    hand.style.width = `${handSize}px`;
+    hand.style.height = `${handSize}px`;
+    const handLeft = Math.max(8, Math.min(spot.left + spot.width * 0.62, hostBox.width - handSize - 8));
+    let handTop = spot.top + Math.min(spot.height * 0.42, 64);
+    if (note.classList.contains("is-dock")) handTop = Math.max(handTop, band.top + noteHeight - 8);
+    handTop = Math.max(8, Math.min(handTop, hostBox.height - handSize - 10));
     hand.style.left = `${handLeft}px`;
-    hand.style.top = `${Math.max(8, handTop)}px`;
+    hand.style.top = `${handTop}px`;
   }
 
   function go(nextStep) {

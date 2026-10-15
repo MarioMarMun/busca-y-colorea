@@ -19,7 +19,7 @@ import {
   weekStrip,
 } from "./daily.js";
 import { chapterScene, pathDecor } from "./doodles.js";
-import { dioramaMarkup, standingMarkup } from "./diorama.js";
+import { dioramaMarkup } from "./diorama.js";
 import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
@@ -757,22 +757,12 @@ export function createShell(root, { words, grids, homeSeed }) {
     placeScene(phoneBoard, book.id);
     phoneBoard.append(pathSvg(phone, book.id));
     placeDecor(phoneBoard, book.id, 3);
-    const phoneRim = document.createElement("div");
-    phoneRim.className = "popup-rim";
-    phoneRim.innerHTML = standingMarkup(book.id);
-    phoneRim.setAttribute("aria-hidden", "true");
-    phoneBoard.append(phoneRim);
     chapterNodes(book, phone, phoneBoard);
     const tabletBoard = document.createElement("div");
     tabletBoard.className = "chapter-board is-tablet";
     placeScene(tabletBoard, book.id);
     tabletBoard.append(pathSvg(tablet, book.id));
     placeDecor(tabletBoard, book.id, 4);
-    const tabletRim = document.createElement("div");
-    tabletRim.className = "popup-rim";
-    tabletRim.innerHTML = standingMarkup(book.id);
-    tabletRim.setAttribute("aria-hidden", "true");
-    tabletBoard.append(tabletRim);
     chapterNodes(book, tablet, tabletBoard);
     const foot = document.createElement("div");
     foot.className = "chapter-foot";

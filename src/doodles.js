@@ -186,6 +186,14 @@ const DECOR = {
   ],
 };
 
+function paperSheet(id, d, fill, edge) {
+  return `<g>
+    <path d="${d}" fill="rgba(42,28,16,0.28)" transform="translate(0 5.2)" filter="url(#${id}-shade)"/>
+    <path d="${d}" fill="${edge}" transform="translate(0.2 -3.1)"/>
+    <path d="${d}" fill="${fill}"/>
+  </g>`;
+}
+
 function ground(id, body) {
   return `<svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
@@ -193,17 +201,15 @@ function ground(id, body) {
       <linearGradient id="${id}-a" x1="0" y1="0" x2="0" y2="1">${body.a}</linearGradient>
       <linearGradient id="${id}-b" x1="0" y1="0" x2="0" y2="1">${body.b}</linearGradient>
       <linearGradient id="${id}-c" x1="0" y1="0" x2="0" y2="1">${body.c}</linearGradient>
-      <pattern id="${id}-grain" width="6" height="6" patternUnits="userSpaceOnUse">
-        <path d="M1 3.2h1.8M3.6 1v1.6M5.2 4.6h1.2" stroke="${body.grain}" stroke-width="0.55" stroke-linecap="round"/>
-        <circle cx="2.4" cy="5" r="0.35" fill="${body.grain}"/>
-      </pattern>
+      <filter id="${id}-shade" x="-15%" y="-25%" width="130%" height="160%">
+        <feGaussianBlur stdDeviation="0.85"/>
+      </filter>
     </defs>
     <rect width="100" height="150" fill="url(#${id}-sky)"/>
     ${body.far}
-    <path d="${body.hillA}" fill="url(#${id}-a)"/>
-    <path d="${body.hillB}" fill="url(#${id}-b)"/>
-    <path d="${body.hillC}" fill="url(#${id}-c)"/>
-    <rect width="100" height="150" fill="url(#${id}-grain)" opacity="0.62"/>
+    ${paperSheet(id, body.hillA, `url(#${id}-a)`, body.edge)}
+    ${paperSheet(id, body.hillB, `url(#${id}-b)`, body.edge)}
+    ${paperSheet(id, body.hillC, `url(#${id}-c)`, body.lip)}
     ${body.near}
   </svg>`;
 }
@@ -214,32 +220,30 @@ const GROUND = {
     a: `<stop offset="0" stop-color="#e7f3c8"/><stop offset="1" stop-color="#c9e4a4"/>`,
     b: `<stop offset="0" stop-color="#d5ebb4"/><stop offset="1" stop-color="#b4d68e"/>`,
     c: `<stop offset="0" stop-color="#c3e09a"/><stop offset="1" stop-color="#9ec87a"/>`,
-    grain: "#7eae58",
-    hillA: "M0 78c12-14 22-4 34-12 12-8 18 6 30-2 10-6 18 4 36 0v84H0z",
-    hillB: "M0 104c16-12 28 6 46-4 14-8 22 6 36 0 8-4 12 2 18 0v46H0z",
-    hillC: "M0 126c18-8 32 6 52-2 14-6 24 4 48 0v24H0z",
-    far: `<circle cx="58" cy="11" r="5.2" fill="#ffe7a3"/><circle cx="58" cy="11" r="3.6" fill="#f6c56a"/>
-      <g fill="none" stroke="#7eae58" stroke-width="0.7" stroke-linecap="round">
-        <path d="M6 36c2-7 4-7 5 0M10 35c2-8 4-8 5 0M90 40c2-6 3-6 4 0"/>
-      </g>
-      <ellipse cx="9" cy="40" rx="6" ry="2.4" fill="#b7d98a"/>
-      <ellipse cx="93" cy="44" rx="5" ry="2.2" fill="#9ccb62"/>`,
-    near: `<g fill="none" stroke="#6fa85a" stroke-width="0.6" stroke-linecap="round">
-        <path d="M30 112c1-4 2-4 2 0M33 113c1-5 2-5 2 0M70 118c1-4 2-4 2 0"/>
-      </g>
-      <circle cx="28" cy="116" r="1.1" fill="#f4826c"/>
-      <circle cx="74" cy="108" r="0.9" fill="#f6b73c"/>
-      <circle cx="40" cy="132" r="0.8" fill="#f7b98f"/>`,
+    edge: "#6d9a52",
+    lip: "#4f7a3c",
+    hillA: "M0 74c6-10 11 6 16-2 7-12 8 8 16-4 9-14 10 10 18-2 8-12 12 8 18 0 7-8 14 4 18-2 6-8 10 2 14 0v82H0z",
+    hillB: "M0 102c8-14 14 8 22-4 8-12 12 8 20-2 9-10 14 8 22 0 8-8 12 4 20-2 6-6 10 2 16 0v56H0z",
+    hillC: "M0 124c10-10 16 6 26-2 8-8 14 6 24-1 10-8 16 4 28 0 8-4 12 2 22 0v28H0z",
+    far: `<circle cx="58" cy="11" r="5.6" fill="#e7c56a"/><circle cx="58" cy="11" r="3.6" fill="#ffe7a3"/>
+      <ellipse cx="9" cy="42" rx="7" ry="2.6" fill="#8fbf6a"/>
+      <ellipse cx="9" cy="40" rx="6" ry="2.2" fill="#c5e6a4"/>
+      <ellipse cx="93" cy="46" rx="6" ry="2.4" fill="#6f9a48"/>
+      <ellipse cx="93" cy="44" rx="5" ry="2" fill="#b7d98a"/>`,
+    near: `<ellipse cx="28" cy="118" rx="2.2" ry="1.1" fill="#f4826c" transform="rotate(-18 28 118)"/>
+      <ellipse cx="74" cy="110" rx="1.8" ry="0.9" fill="#f6b73c" transform="rotate(16 74 110)"/>
+      <ellipse cx="40" cy="134" rx="1.4" ry="0.7" fill="#f7b98f"/>`,
   }),
   mar: ground("ma", {
     sky: `<stop offset="0" stop-color="#f4fbfe"/><stop offset="1" stop-color="#d7f0f8"/>`,
     a: `<stop offset="0" stop-color="#d9f1f8"/><stop offset="1" stop-color="#b7e2f2"/>`,
     b: `<stop offset="0" stop-color="#bfe6f4"/><stop offset="1" stop-color="#8fd0e4"/>`,
     c: `<stop offset="0" stop-color="#f6e2c4"/><stop offset="1" stop-color="#e7c9a0"/>`,
-    grain: "#7eb6c8",
-    hillA: "M0 58c14 6 24-8 38-2 14 6 22-8 36-2 12 4 16-2 26 2v94H0z",
-    hillB: "M0 86c12-8 24 8 40 2 16-8 26 8 40 0 8-4 14 2 20 0v64H0z",
-    hillC: "M0 118c16-8 30 6 48-2 14-6 26 6 52 0v32H0z",
+    edge: "#6aa8bc",
+    lip: "#d7b48a",
+    hillA: "M0 62c8 8 14-10 24-2 10 8 14-12 24-2 12 8 14-6 22 2 8 6 12-4 18 2 6 4 8-2 12 2v86H0z",
+    hillB: "M0 90c8-12 16 8 26 0 10-10 16 8 26 0 12-8 16 6 24-2 8-6 12 4 24 0v60H0z",
+    hillC: "M0 120c10-8 18 6 30-2 12-8 16 6 28-1 10-6 16 4 28 0 8-3 10 2 14 0v32H0z",
     far: `<ellipse cx="24" cy="16" rx="11" ry="3.4" fill="#fff"/><ellipse cx="72" cy="20" rx="14" ry="3.6" fill="#fff"/>
       <path d="M70 46c6-8 14-6 16 2 2-8 10-6 12 2v6H66z" fill="#cfe8d4"/>
       <path d="M76 48c3-3 6-2 6 2" fill="none" stroke="#7eae78" stroke-width="0.5"/>`,
@@ -258,10 +262,11 @@ const GROUND = {
     a: `<stop offset="0" stop-color="#f6d2ae"/><stop offset="1" stop-color="#e2b184"/>`,
     b: `<stop offset="0" stop-color="#efc496"/><stop offset="1" stop-color="#d9a36e"/>`,
     c: `<stop offset="0" stop-color="#e2b07a"/><stop offset="1" stop-color="#c48958"/>`,
-    grain: "#b07a4c",
-    hillA: "M0 82c14-16 26 2 40-8 12-8 20 8 34 0 10-6 16 4 26 0v76H0z",
-    hillB: "M0 108c16-10 30 8 48-2 14-8 24 6 52 0v42H0z",
-    hillC: "M0 128c18-6 34 6 54-2 14-4 26 4 46 0v22H0z",
+    edge: "#c48448",
+    lip: "#a86830",
+    hillA: "M0 80c8-16 12 8 20-6 8-14 12 10 20-4 10-14 12 10 20-2 8-10 14 6 22 0 6-6 10 2 18 0v78H0z",
+    hillB: "M0 108c10-12 16 8 28-2 10-10 16 8 28 0 12-8 16 6 26-2 8-6 12 4 18 0v44H0z",
+    hillC: "M0 128c12-8 18 6 30-2 10-6 16 4 28-1 12-6 16 4 26 0 8-3 10 2 16 0v24H0z",
     far: `<circle cx="70" cy="9" r="4.2" fill="#f6c56a"/><circle cx="70" cy="9" r="2.8" fill="#ffe29a"/>
       <ellipse cx="8" cy="48" rx="6.5" ry="3" fill="#d4925a"/>
       <ellipse cx="14" cy="46" rx="4.5" ry="2.4" fill="#e0a86a"/>
@@ -281,10 +286,11 @@ const GROUND = {
     a: `<stop offset="0" stop-color="#f7fbfe"/><stop offset="1" stop-color="#e4f0f8"/>`,
     b: `<stop offset="0" stop-color="#e7f2fa"/><stop offset="1" stop-color="#d5e6f2"/>`,
     c: `<stop offset="0" stop-color="#d5e6f2"/><stop offset="1" stop-color="#c5d8ea"/>`,
-    grain: "#9eb8cc",
-    hillA: "M0 84c16-12 30 6 48-2 16-6 26 8 52 0v66H0z",
-    hillB: "M0 110c18-8 34 6 54-2 16-6 26 6 46 2v40H0z",
-    hillC: "M0 130c18-6 36 4 58-2 16-4 26 4 42 0v20H0z",
+    edge: "#c5d6e6",
+    lip: "#aebfd0",
+    hillA: "M0 82c8-14 14 8 24-4 10-12 14 8 24-2 10-10 16 6 22 0 8-6 14 4 18-1 6-6 10 2 12 0v70H0z",
+    hillB: "M0 110c10-10 18 6 30-2 12-8 16 6 28 0 10-6 16 4 24-1 8-4 12 2 18 0v42H0z",
+    hillC: "M0 130c12-6 20 4 32-2 12-6 18 4 30 0 10-4 16 2 24 0 8-2 10 2 14 0v20H0z",
     far: `<circle cx="62" cy="12" r="3.2" fill="#fff"/><circle cx="62" cy="12" r="1.6" fill="#f7f3ea"/>
       <g fill="#fff">
         <circle cx="14" cy="18" r="0.7"/><circle cx="28" cy="10" r="0.5"/><circle cx="40" cy="22" r="0.6"/>

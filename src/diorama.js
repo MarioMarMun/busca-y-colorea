@@ -16,14 +16,16 @@ function tree(leaf, dark) {
 
 function hill(color, dark, path) {
   return `<svg viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
-    <path d="${path}" fill="${dark}" transform="translate(0 4)"/>
+    <path d="${path}" fill="rgba(42,28,16,0.22)" transform="translate(0 10)"/>
+    <path d="${path}" fill="${dark}" transform="translate(0 6)"/>
     <path d="${path}" fill="${color}"/>
   </svg>`;
 }
 
 function wave(color, dark) {
   return `<svg viewBox="0 0 220 48" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 20c18-14 32 12 54 0s32 12 54 0 32 12 54 0 30 10 58 0v28H0z" fill="${dark}" transform="translate(0 3)"/>
+    <path d="M0 22c18-14 32 12 54 0s32 12 54 0 32 12 54 0 30 10 58 0v26H0z" fill="rgba(30,50,70,0.2)" transform="translate(0 6)"/>
+    <path d="M0 20c18-14 32 12 54 0s32 12 54 0 32 12 54 0 30 10 58 0v28H0z" fill="${dark}" transform="translate(0 4)"/>
     <path d="M0 16c18-14 32 12 54 0s32 12 54 0 32 12 54 0 30 10 58 0v24H0z" fill="${color}"/>
   </svg>`;
 }
@@ -48,22 +50,22 @@ const WORLDS = {
   animales: {
     sky: "linear-gradient(180deg,#f6e7c4 0%,#d9f0c8 58%,#b7dd9a 100%)",
     pieces: [
-      { style: "left:-4%;bottom:16%;width:108%;height:34%;--stand:8deg;--z:1;--d:0s", svg: hill("#c5e6ae", "#8fbf78", HILL_A) },
-      { style: "left:-6%;bottom:0;width:112%;height:28%;--stand:4deg;--z:2;--d:.08s", svg: hill("#8ec96a", "#5ea248", HILL_B) },
-      { style: "left:2%;bottom:18%;width:34%;--stand:18deg;--z:3;--d:.16s;--dur:5.6s", svg: tree("#6fbf62", "#3e7a40") },
-      { style: "right:0;bottom:20%;width:38%;--stand:16deg;--z:3;--d:.28s;--dur:6.1s", svg: tree("#8fd27a", "#4d8c48") },
-      { style: "left:30%;bottom:8%;width:22%;--stand:14deg;--z:4;--d:.2s", svg: tree("#b6e39a", "#6aaa58") },
+      { style: "left:-6%;bottom:22%;width:114%;height:40%;--stand:28deg;--z:1;--d:0s", svg: hill("#c5e6ae", "#6f9a50", HILL_A) },
+      { style: "left:-8%;bottom:0;width:118%;height:34%;--stand:14deg;--z:3;--d:.08s", svg: hill("#8ec96a", "#3f7a38", HILL_B) },
+      { style: "left:-2%;bottom:20%;width:36%;--stand:34deg;--z:4;--d:.16s;--dur:5.6s", svg: tree("#6fbf62", "#2f6234") },
+      { style: "right:-2%;bottom:24%;width:40%;--stand:30deg;--z:4;--d:.28s;--dur:6.1s", svg: tree("#8fd27a", "#3d7040") },
+      { style: "left:34%;bottom:4%;width:24%;--stand:22deg;--z:5;--d:.2s", svg: tree("#b6e39a", "#5a9450") },
     ],
   },
   mar: {
     sky: "linear-gradient(180deg,#f3fbfe 0%,#c5ecf6 46%,#7ec4de 100%)",
     pieces: [
-      { style: "left:-8%;bottom:28%;width:46%;height:22%;--stand:10deg;--z:1;--d:.05s", svg: hill("#d7f4c8", "#a9d492", "M0 40c20-24 36 6 60-4 16-6 24 8 40 0v36H0z") },
-      { style: "left:-4%;bottom:18%;width:108%;height:22%;--stand:6deg;--z:2;--d:0s", svg: wave("#7ec8e0", "#4a9bb8") },
-      { style: "left:-6%;bottom:8%;width:112%;height:20%;--stand:5deg;--z:3;--d:.12s", svg: wave("#b7e4c7", "#7fbfa4") },
-      { style: "left:-2%;bottom:0;width:104%;height:16%;--stand:3deg;--z:4;--d:.2s", svg: wave("#e7f7fb", "#b9dce8") },
+      { style: "left:-8%;bottom:34%;width:48%;height:26%;--stand:24deg;--z:1;--d:.05s", svg: hill("#d7f4c8", "#7eae6a", "M0 40c20-24 36 6 60-4 16-6 24 8 40 0v36H0z") },
+      { style: "left:-6%;bottom:20%;width:112%;height:26%;--stand:18deg;--z:2;--d:0s", svg: wave("#7ec8e0", "#3d86a4") },
+      { style: "left:-8%;bottom:8%;width:116%;height:24%;--stand:12deg;--z:3;--d:.12s", svg: wave("#b7e4c7", "#5a9a84") },
+      { style: "left:-4%;bottom:0;width:108%;height:18%;--stand:8deg;--z:4;--d:.2s", svg: wave("#e7f7fb", "#9ec4d4") },
       {
-        style: "right:8%;bottom:24%;width:28%;--stand:20deg;--z:5;--d:.18s;--dur:5.4s",
+        style: "right:6%;bottom:26%;width:30%;--stand:32deg;--z:5;--d:.18s;--dur:5.4s",
         svg: `<svg viewBox="0 0 90 70" aria-hidden="true">
           <ellipse cx="46" cy="64" rx="26" ry="4" fill="rgba(30,50,70,.18)"/>
           <path d="M16 46h58l-8 8H24z" fill="#c9844a" transform="translate(0 3)"/>
@@ -78,10 +80,10 @@ const WORLDS = {
   otono: {
     sky: "linear-gradient(180deg,#f8e0b4 0%,#f3c98a 52%,#e7a15a 100%)",
     pieces: [
-      { style: "left:-4%;bottom:14%;width:108%;height:32%;--stand:7deg;--z:1", svg: hill("#e7b56a", "#c4843e", HILL_A) },
-      { style: "left:-4%;bottom:0;width:110%;height:24%;--stand:4deg;--z:2;--d:.06s", svg: hill("#dd8a48", "#b4632e", HILL_B) },
-      { style: "left:0;bottom:16%;width:36%;--stand:16deg;--z:3;--d:.14s", svg: tree("#e07a32", "#a84820") },
-      { style: "right:2%;bottom:18%;width:34%;--stand:15deg;--z:3;--d:.26s;--dur:5.8s", svg: tree("#f0a04a", "#c46828") },
+      { style: "left:-6%;bottom:20%;width:114%;height:38%;--stand:26deg;--z:1", svg: hill("#e7b56a", "#b46830", HILL_A) },
+      { style: "left:-6%;bottom:0;width:114%;height:30%;--stand:12deg;--z:2;--d:.06s", svg: hill("#dd8a48", "#8a4418", HILL_B) },
+      { style: "left:-2%;bottom:18%;width:38%;--stand:32deg;--z:3;--d:.14s", svg: tree("#e07a32", "#8a3818") },
+      { style: "right:0;bottom:20%;width:36%;--stand:28deg;--z:3;--d:.26s;--dur:5.8s", svg: tree("#f0a04a", "#a45418") },
       {
         style: "left:38%;bottom:10%;width:16%;--stand:12deg;--z:4;--d:.2s",
         svg: `<svg viewBox="0 0 60 70" aria-hidden="true">
@@ -99,10 +101,10 @@ const WORLDS = {
   navidad: {
     sky: "linear-gradient(180deg,#f7fbfe 0%,#d5e6f4 70%,#e7eef5 100%)",
     pieces: [
-      { style: "left:-4%;bottom:12%;width:108%;height:30%;--stand:6deg;--z:1", svg: hill("#f4f8fb", "#d5e2ee", HILL_A) },
-      { style: "left:-6%;bottom:0;width:112%;height:22%;--stand:3deg;--z:2;--d:.08s", svg: hill("#e7f0f7", "#c5d6e6", HILL_B) },
-      { style: "left:4%;bottom:14%;width:30%;--stand:16deg;--z:3;--d:.12s", svg: pine("#3f8f62", "#246246") },
-      { style: "right:6%;bottom:16%;width:34%;--stand:18deg;--z:3;--d:.24s;--dur:6s", svg: pine("#2f7a56", "#1d5340") },
+      { style: "left:-6%;bottom:18%;width:114%;height:36%;--stand:24deg;--z:1", svg: hill("#f4f8fb", "#b7c8d8", HILL_A) },
+      { style: "left:-8%;bottom:0;width:116%;height:28%;--stand:12deg;--z:2;--d:.08s", svg: hill("#e7f0f7", "#9eb0c4", HILL_B) },
+      { style: "left:2%;bottom:16%;width:32%;--stand:32deg;--z:3;--d:.12s", svg: pine("#3f8f62", "#1d5340") },
+      { style: "right:4%;bottom:18%;width:36%;--stand:28deg;--z:3;--d:.24s;--dur:6s", svg: pine("#2f7a56", "#143828") },
       { flutter: true, style: "left:22%;top:10%;width:7%;--z:5;--d:.2s;--dur:4.4s", svg: flake() },
       { flutter: true, style: "left:70%;top:14%;width:6%;--z:5;--d:.8s;--dur:5s", svg: flake() },
       { flutter: true, style: "left:48%;top:6%;width:5%;--z:5;--d:1.3s;--dur:3.6s", svg: flake() },

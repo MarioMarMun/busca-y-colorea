@@ -354,7 +354,6 @@ export function createGame(root, options) {
 
   root.innerHTML = `
     <div class="play">
-      <div class="washi" aria-hidden="true"></div>
       <header class="play-top">
         <button type="button" id="back" class="back">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>

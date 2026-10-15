@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { maskReach } from "../src/game.js";
-import { TUTORIAL_ID, tutorialPending } from "../src/tutorial.js";
+import { chapterScene } from "../src/doodles.js";
+import { TUTORIAL_ID, noteBand, tutorialPending } from "../src/tutorial.js";
 
 const shell = readFileSync(new URL("../src/shell.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
@@ -33,6 +34,16 @@ describe("recorrido", () => {
     assert.equal(tutorialPending({ completed: [], seen: [] }), true);
     assert.equal(tutorialPending({ completed: [], seen: [TUTORIAL_ID] }), false);
     assert.equal(tutorialPending({ completed: ["animales:0"], seen: [] }), false);
+    assert.equal(game.includes('class="washi"'), false);
+    const scene = chapterScene("animales");
+    assert.equal(scene.includes("<pattern"), false);
+    assert.match(scene, /translate/);
+    const above = noteBand({ spotTop: 180, spotHeight: 360, hostHeight: 664, noteHeight: 120 });
+    assert.equal(above.side, "above");
+    assert.ok(above.top + 120 <= 180);
+    const below = noteBand({ spotTop: 40, spotHeight: 80, hostHeight: 664, noteHeight: 120 });
+    assert.equal(below.side, "below");
+    assert.ok(below.top >= 120);
   });
 });
 
