@@ -1036,12 +1036,13 @@ h1 {
 
 #home-root.screen-in {
   transform-origin: left center;
-  animation: journal-in 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: journal-in 0.78s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes journal-in {
-  from { transform: perspective(1100px) rotateY(-14deg); opacity: 0.72; }
-  to { transform: none; opacity: 1; }
+  0% { transform: perspective(1400px) rotateY(-88deg) translateX(-6%); opacity: 0.15; }
+  60% { opacity: 1; }
+  100% { transform: perspective(1400px) rotateY(0deg); opacity: 1; }
 }
 
 .home {
@@ -3472,7 +3473,8 @@ body:has(#home-root:not([hidden])) {
 }
 
 .scene-bit.drift {
-  animation: floaty 6.5s ease-in-out infinite;
+  transform-origin: 50% 100%;
+  animation: floaty 5.8s ease-in-out infinite;
 }
 
 .flow-chapter[data-book="animales"] {
@@ -3549,9 +3551,9 @@ body:has(#home-root:not([hidden])) {
 .chapter-board .lvl-disc {
   border-radius: 48% 53% 49% 46% / 50% 46% 54% 48%;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
-    0 3px 0 rgba(90, 42, 32, 0.42),
-    0 8px 8px rgba(40, 24, 10, 0.2);
+    inset 0 2px 0 rgba(255, 255, 255, 0.7),
+    0 6px 0 rgba(90, 42, 32, 0.55),
+    0 14px 12px rgba(40, 24, 10, 0.32);
 }
 
 .chapter-board .lvl.is-locked .lvl-disc {
@@ -4358,8 +4360,8 @@ body:has(#home-root:not([hidden])) {
 }
 
 @keyframes floaty {
-  0%, 100% { transform: translate(-50%, -50%); }
-  50% { transform: translate(-50%, calc(-50% - 5px)); }
+  0%, 100% { transform: translate(-50%, -50%) rotate(-9deg); }
+  50% { transform: translate(-50%, calc(-50% - 10px)) rotate(10deg); }
 }
 
 @keyframes star-pop {
@@ -4443,11 +4445,12 @@ body:has(#home-root:not([hidden])) {
   position: absolute;
   z-index: var(--z, 1);
   transform-origin: 50% 100%;
-  transform: rotateX(var(--stand, 22deg));
+  transform: rotateX(var(--stand, 40deg));
   filter:
-    drop-shadow(0 5px 0 rgba(62, 36, 16, 0.28))
-    drop-shadow(0 16px 10px rgba(40, 24, 10, 0.34));
-  animation: pop-bob var(--dur, 5.2s) ease-in-out infinite;
+    drop-shadow(0 10px 0 rgba(62, 36, 16, 0.55))
+    drop-shadow(0 18px 0 rgba(62, 36, 16, 0.22))
+    drop-shadow(0 28px 14px rgba(40, 24, 10, 0.42));
+  animation: pop-bob var(--dur, 6.4s) ease-in-out infinite;
   animation-delay: var(--d, 0s);
 }
 
@@ -4475,10 +4478,10 @@ body:has(#home-root:not([hidden])) {
   z-index: 5;
   width: 42%;
   height: 48%;
-  transform: translateX(-50%) rotateX(8deg);
+  transform: translateX(-50%) rotateX(18deg);
   transform-origin: 50% 100%;
-  filter: drop-shadow(0 12px 6px rgba(40, 24, 10, 0.28));
-  animation: paper-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both, paper-bob 4.8s ease-in-out 0.7s infinite;
+  filter: drop-shadow(0 14px 0 rgba(62, 36, 16, 0.28)) drop-shadow(0 22px 10px rgba(40, 24, 10, 0.38));
+  animation: paper-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both, paper-bob 5.6s ease-in-out 0.7s infinite;
   pointer-events: none;
 }
 
@@ -4620,13 +4623,188 @@ body:has(#home-root:not([hidden])) {
   mask-image: radial-gradient(ellipse 52% 48% at 50% 46%, transparent 0 62%, #000 84%);
 }
 
+.atlas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 22px 30px 18px 24px;
+  background:
+    linear-gradient(180deg, #fff6df 0%, #d9f0c4 42%, #b7dd9a 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 8px 0 #c4a27a,
+    0 16px 0 #a07c52,
+    0 28px 24px rgba(40, 24, 10, 0.35);
+  perspective: 900px;
+}
+
+.atlas-ground,
+.atlas-road {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.atlas-ground { z-index: 0; }
+
+.atlas-road {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+
+.atlas-bed { stroke: #6a3e22; }
+.atlas-top { stroke: #f6e7c8; }
+
+.atlas-hill { pointer-events: none; }
+
+.isle {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transform: translate(-50%, -46%);
+  transform-origin: 50% 80%;
+  animation: isle-sway 6.2s ease-in-out infinite;
+}
+
+.isle-stage {
+  position: relative;
+  display: block;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 16px 20px 12px 14px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 8px 0 #6a3e22,
+    0 16px 0 rgba(90, 48, 22, 0.35),
+    0 24px 16px rgba(40, 24, 10, 0.38);
+  transform: rotateX(28deg);
+  transform-origin: 50% 100%;
+}
+
+.isle.is-here .isle-stage { height: 72px; }
+
+.isle-stage .dio-sky,
+.isle-stage .dio-grain,
+.isle-stage .pop { pointer-events: none; }
+
+.isle-figure {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  z-index: 3;
+  width: 78%;
+  height: 78px;
+  transform: translateX(-50%) rotateX(18deg);
+  transform-origin: 50% 100%;
+  filter:
+    drop-shadow(0 8px 0 rgba(62, 36, 16, 0.35))
+    drop-shadow(0 16px 8px rgba(40, 24, 10, 0.4));
+  animation: figure-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both, figure-sway 5.4s ease-in-out 0.8s infinite;
+  pointer-events: none;
+}
+
+.isle-figure canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.isle-plate {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin-top: 8px;
+  padding: 3px 8px 4px;
+  border-radius: 12px 14px 10px 12px;
+  background: #fffdf8;
+  box-shadow:
+    0 4px 0 #e0c8a4,
+    0 8px 10px rgba(40, 24, 10, 0.22);
+}
+
+.isle-plate b {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.isle-plate small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #6d6256;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.isle-plate .star { width: 11px; height: 11px; }
+
+.isle.is-lock .isle-stage,
+.isle.is-soon .isle-stage {
+  filter: saturate(0.45) brightness(0.96);
+}
+
+.isle-lock {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  z-index: 5;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  transform: translateX(-50%) rotate(-8deg);
+  border-radius: 8px 10px 7px 9px;
+  background: #fffdf8;
+  box-shadow: 0 3px 0 #e4d3b6, 0 8px 10px rgba(40, 24, 10, 0.25);
+}
+
+.isle-lock svg { width: 16px; height: 16px; }
+
+.isle-flap {
+  position: absolute;
+  top: 0;
+  right: 8%;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(135deg, transparent 50%, #efe4d2 50.5%);
+  filter: drop-shadow(-2px 3px 0 rgba(80, 50, 20, 0.28));
+}
+
+@keyframes isle-sway {
+  0%, 100% { transform: translate(-50%, -46%) rotate(-5deg); }
+  50% { transform: translate(-50%, -46%) rotate(6deg); }
+}
+
+@keyframes figure-rise {
+  from { transform: translateX(-50%) rotateX(74deg); }
+  to { transform: translateX(-50%) rotateX(18deg); }
+}
+
+@keyframes figure-sway {
+  0%, 100% { transform: translateX(-50%) rotateX(18deg) rotateZ(-8deg); }
+  50% { transform: translateX(-50%) rotateX(24deg) rotateZ(9deg); }
+}
+
 .paper-page {
   border-radius: 16px 22px 14px 18px;
   box-shadow:
     inset 0 1px 0 #fff,
-    0 3px 0 #e4d3b8,
-    0 8px 0 #d2bd9c,
-    0 16px 24px rgba(50, 22, 6, 0.24);
+    0 7px 0 #c9a882,
+    0 14px 0 #a88862,
+    0 24px 28px rgba(50, 22, 6, 0.34);
 }
 
 .fold {
@@ -4935,23 +5113,23 @@ body:has(#home-root:not([hidden])) {
 }
 
 @keyframes pop-bob {
-  0%, 100% { transform: rotateX(var(--stand, 12deg)) rotateZ(-1deg); }
-  50% { transform: rotateX(calc(var(--stand, 12deg) + 3deg)) rotateZ(1.3deg); }
+  0%, 100% { transform: rotateX(var(--stand, 40deg)) rotateZ(-9deg); }
+  50% { transform: rotateX(calc(var(--stand, 40deg) + 8deg)) rotateZ(10deg); }
 }
 
 @keyframes paper-flutter {
-  0%, 100% { transform: translateY(0) rotate(-8deg); }
-  50% { transform: translateY(12px) rotate(10deg); }
+  0%, 100% { transform: translateY(0) rotate(-18deg); }
+  50% { transform: translateY(18px) rotate(20deg); }
 }
 
 @keyframes paper-rise {
   from { transform: translateX(-50%) rotateX(78deg); }
-  to { transform: translateX(-50%) rotateX(8deg); }
+  to { transform: translateX(-50%) rotateX(18deg); }
 }
 
 @keyframes paper-bob {
-  0%, 100% { transform: translateX(-50%) rotateX(8deg) rotateZ(-1.1deg); }
-  50% { transform: translateX(-50%) rotateX(11deg) rotateZ(1.3deg); }
+  0%, 100% { transform: translateX(-50%) rotateX(18deg) rotateZ(-8deg); }
+  50% { transform: translateX(-50%) rotateX(24deg) rotateZ(9deg); }
 }
 
 @keyframes hand-drag {

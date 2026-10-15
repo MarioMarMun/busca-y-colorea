@@ -28,7 +28,10 @@ describe("recorrido", () => {
     assert.match(shell, /tutorialPending/);
     assert.match(shell, /dioramaMarkup/);
     assert.match(shell, /completed\.length >= 1/);
-    assert.match(shell, /completed\.length >= 3/);
+    assert.equal(shell.includes("completed.length >= 3"), false);
+    assert.match(shell, /className = "atlas"/);
+    assert.match(shell, /mountColored/);
+    assert.match(shell, /view.append\(header, atlas, play, daily\)/);
     assert.match(tutorial, /Saltar/);
     assert.match(settings, /Ver el tutorial/);
     assert.equal(tutorialPending({ completed: [], seen: [] }), true);

@@ -19,7 +19,8 @@ import {
   weekStrip,
 } from "./daily.js";
 import { chapterScene, pathDecor } from "./doodles.js";
-import { dioramaMarkup } from "./diorama.js";
+import { atlasGround, dioramaMarkup } from "./diorama.js";
+import { mountColored } from "./preview.js";
 import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
@@ -295,14 +296,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     homeSettingsClose.focus();
   }
 
-  function journeyIndex() {
-    const stop = nextStop(progress.completed, BOOKS, premium);
-    const at = Math.max(0, BOOKS.findIndex((item) => item.id === stop.bookId));
-    if (stop.kind === "paywall") return Math.max(0, at - 1);
-    if (stop.kind === "done") return BOOKS.length - 1;
-    return at;
-  }
-
   function endCoach() {
     coach?.destroy();
     coach = null;
@@ -327,16 +320,128 @@ export function createShell(root, { words, grids, homeSeed }) {
         text: "Tu dibujo se queda aquí, para verlo cuando quieras.",
         kicker: "Nuevo",
       };
-      return;
     }
-    if (progress.completed.length >= 3 && !progress.seen.includes("reto")) {
-      progress = saveProgress(withSeen(progress, ["reto"]));
-      pendingNote = {
-        title: "Reto de hoy",
-        text: "Cada día hay una palabra nueva. La tienes en el inicio.",
-        kicker: "Nuevo",
-      };
+  }
+
+  const ATLAS_STOPS = [
+    { id: "animales", cx: 30, cy: 78, size: 44 },
+    { id: "mar", cx: 73, cy: 62, size: 38 },
+    { id: "otono", cx: 28, cy: 46, size: 38 },
+    { id: "navidad", cx: 74, cy: 32, size: 38 },
+    { id: "cielo", cx: 28, cy: 16, size: 34, soon: "Cielo" },
+    { id: "huerto", cx: 72, cy: 16, size: 34, soon: "Huerto" },
+  ];
+
+  function atlasRoad(stops) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "atlas-road");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    let d = `M ${stops[0].cx} ${stops[0].cy}`;
+    for (let i = 1; i < stops.length; i += 1) {
+      const prev = stops[i - 1];
+      const cur = stops[i];
+      d += ` C ${prev.cx} ${prev.cy - 7}, ${cur.cx} ${cur.cy + 7}, ${cur.cx} ${cur.cy}`;
     }
+    for (const [className, width] of [
+      ["atlas-bed", "18"],
+      ["atlas-top", "9"],
+    ]) {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("class", className);
+      path.setAttribute("d", d);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke-width", width);
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.append(path);
+    }
+    return svg;
+  }
+
+  function renderAtlas(here) {
+    const atlas = document.createElement("div");
+    atlas.className = "atlas";
+    atlas.setAttribute("role", "group");
+    atlas.setAttribute("aria-label", "Mapa de mundos");
+    const ground = document.createElement("div");
+    ground.className = "atlas-ground";
+    ground.innerHTML = atlasGround();
+    ground.setAttribute("aria-hidden", "true");
+    atlas.append(ground, atlasRoad(ATLAS_STOPS));
+    ATLAS_STOPS.forEach((stop, index) => {
+      const book = stop.soon ? null : bookById(stop.id);
+      const locked = book ? !chapterOpen(book.id, premium) : false;
+      const current = Boolean(book && here.book?.id === book.id);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "isle";
+      if (current) button.classList.add("is-here");
+      if (locked) button.classList.add("is-lock");
+      if (stop.soon) button.classList.add("is-soon");
+      button.style.left = `${stop.cx}%`;
+      button.style.top = `${stop.cy}%`;
+      button.style.width = `${stop.size}%`;
+      button.style.zIndex = String(Math.round(stop.cy) + (current ? 30 : 0));
+      button.style.animationDelay = `${index * 0.45}s`;
+      const stage = document.createElement("span");
+      stage.className = "isle-stage";
+      stage.innerHTML = dioramaMarkup(stop.id);
+      button.append(stage);
+      if (current && here.level) {
+        const figure = document.createElement("span");
+        figure.className = "isle-figure";
+        mountColored(figure, here.level.word);
+        button.append(figure);
+      }
+      const plate = document.createElement("span");
+      plate.className = "isle-plate";
+      const name = document.createElement("b");
+      name.textContent = book ? book.name : stop.soon;
+      plate.append(name);
+      if (book) {
+        const done = bookProgress(progress.completed, book);
+        const stars = starsFor(progress.completed, book, progress.stars);
+        const meta = document.createElement("small");
+        meta.append(starIcon(stars > 0));
+        const text = document.createElement("span");
+        text.textContent = `${done}/${book.levels.length} · ${stars}`;
+        meta.append(text);
+        plate.append(meta);
+      } else {
+        const meta = document.createElement("small");
+        meta.textContent = "Pronto";
+        plate.append(meta);
+      }
+      button.append(plate);
+      if (locked || stop.soon) {
+        const mark = document.createElement("i");
+        mark.className = stop.soon ? "isle-flap" : "isle-lock";
+        if (locked) mark.innerHTML = LOCK;
+        mark.setAttribute("aria-hidden", "true");
+        button.append(mark);
+      }
+      if (book && locked) button.setAttribute("aria-label", `${book.name}, con Premium`);
+      else if (book) {
+        const done = bookProgress(progress.completed, book);
+        button.setAttribute("aria-label", `${book.name}, ${done} de ${book.levels.length}`);
+      } else button.setAttribute("aria-label", `${stop.soon}, pronto`);
+      button.addEventListener("click", () => {
+        audio.unlock();
+        if (stop.soon) {
+          showNote("Pronto", "Este mundo llega más adelante.", "Mapa");
+          return;
+        }
+        if (locked) {
+          openPaywall();
+          return;
+        }
+        showChapter(BOOKS.findIndex((item) => item.id === book.id));
+      });
+      atlas.append(button);
+    });
+    return atlas;
   }
 
   function renderHome() {
@@ -347,14 +452,9 @@ export function createShell(root, { words, grids, homeSeed }) {
       index = book.levels.length - 1;
       level = book.levels[index];
     }
-    const locked = here.kind === "paywall";
-    const done = bookProgress(progress.completed, book);
-    const total = book.levels.length;
     const today = todayKey();
     const spec = dailySpec(today);
-    const src = artSrc(level.word) || artSrc("GATO");
     const albumOpen = progress.completed.length >= 1;
-    const dailyOpen = progress.completed.length >= 3;
 
     homeRoot.replaceChildren();
     const view = document.createElement("div");
@@ -378,98 +478,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       header.append(gear, logo, ghost);
     }
 
-    const stage = document.createElement("div");
-    stage.className = "dio-wrap";
-    const dio = document.createElement("div");
-    dio.className = locked ? "dio is-locked" : "dio";
-    dio.dataset.world = book.id;
-    dio.innerHTML = dioramaMarkup(book.id);
-    const stand = document.createElement("div");
-    stand.className = "standee";
-    if (src) {
-      const img = document.createElement("img");
-      img.src = src;
-      img.alt = "";
-      img.draggable = false;
-      stand.append(img);
-    }
-    if (locked) {
-      const lock = document.createElement("span");
-      lock.className = "paper-lock";
-      lock.innerHTML = LOCK;
-      stand.append(lock);
-    }
-    const info = document.createElement("div");
-    info.className = "dio-card";
-    const kick = document.createElement("p");
-    kick.className = "kick";
-    const name = document.createElement("b");
-    name.textContent = book.name;
-    const sub = document.createElement("small");
-    if (here.kind === "done") {
-      kick.textContent = "Colección";
-      sub.textContent = "Todo el camino";
-    } else if (locked) {
-      kick.textContent = "Premium";
-      sub.textContent = "Se abre con la suscripción";
-    } else {
-      kick.textContent = "Colección";
-      sub.textContent = `Nivel ${index + 1} · ${titleWord(level.word)}`;
-    }
-    info.append(kick, name, sub);
-    if (!locked) {
-      const earnedStars = starsFor(progress.completed, book, progress.stars);
-      const maxStars = total * 3;
-      const prog = document.createElement("div");
-      prog.className = "jr-prog";
-      const bar = document.createElement("span");
-      bar.className = "jr-bar";
-      const fill = document.createElement("i");
-      fill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
-      bar.append(fill);
-      const count = document.createElement("span");
-      count.textContent = `${done} de ${total}`;
-      prog.append(bar, count);
-      const score = document.createElement("p");
-      score.className = "jr-score";
-      score.append(starIcon(earnedStars > 0));
-      const scoreText = document.createElement("span");
-      scoreText.textContent = `${earnedStars} / ${maxStars}`;
-      score.append(scoreText);
-      info.append(prog, score);
-    }
-    dio.append(stand, info);
-    const nextBook = BOOKS[BOOKS.indexOf(book) + 1];
-    if (nextBook && !locked) {
-      const peek = document.createElement("div");
-      peek.className = "dio-peek";
-      peek.innerHTML = dioramaMarkup(nextBook.id);
-      const peekName = document.createElement("span");
-      peekName.textContent = nextBook.name;
-      peek.append(peekName);
-      dio.append(peek);
-    }
-    const tab = document.createElement("button");
-    tab.type = "button";
-    tab.className = "path-tab";
-    tab.setAttribute("aria-label", "Ver el camino");
-    tab.addEventListener("click", (event) => {
-      event.stopPropagation();
-      audio.unlock();
-      showChapter(journeyIndex());
-    });
-    stage.append(dio, tab);
-    if (locked) {
-      const hit = document.createElement("button");
-      hit.type = "button";
-      hit.className = "dio-hit";
-      hit.setAttribute("aria-label", `${book.name}, con Premium`);
-      hit.addEventListener("click", () => {
-        audio.unlock();
-        openPaywall();
-      });
-      stage.append(hit);
-    }
+    const atlas = renderAtlas({ ...here, book, level, index });
 
     const play = document.createElement("button");
     play.type = "button";
@@ -554,11 +563,9 @@ export function createShell(root, { words, grids, homeSeed }) {
       showDaily();
     });
 
-    view.append(header, stage, play);
-    if (dailyOpen) view.append(daily);
+    view.append(header, atlas, play, daily);
     homeRoot.append(view);
-    if (dailyOpen) armDailyClock();
-    else stopDailyClock();
+    armDailyClock();
     enterHome();
   }
 
