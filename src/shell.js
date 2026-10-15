@@ -4,7 +4,7 @@
  */
 
 import { createAudio } from "./audio.js";
-import { BOOKS, bookById, bookProgress, levelId, levelSeed } from "./books.js";
+import { BOOKS, bookById, bookProgress, isBookComplete, levelId, levelSeed } from "./books.js";
 import { loadProgress, saveProgress, withBestTime, withDaily, withLevel, withSeen, withStars } from "./campaign.js";
 import {
   countdownLabel,
@@ -19,6 +19,7 @@ import {
   weekStrip,
 } from "./daily.js";
 import { chapterScene, pathDecor } from "./doodles.js";
+import { dioramaMarkup, standingMarkup } from "./diorama.js";
 import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
@@ -28,6 +29,7 @@ import { loadPremium, planById, PLANS, purchasePlan, restorePurchases } from "./
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { mountSettingControls } from "./settings-panel.js";
+import { TUTORIAL_ID, mountTutorial, tutorialPending } from "./tutorial.js";
 
 const INK = "#2E2724";
 const BUBBLE = ["#F4826C", "#F6B73C", "#6FCBAE", "#B69CE0", "#fffdf8", "#45B3C8", "#EC7AA6"];
@@ -35,7 +37,6 @@ const BUBBLE = ["#F4826C", "#F6B73C", "#6FCBAE", "#B69CE0", "#fffdf8", "#45B3C8"
 const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z" fill="#fff" stroke="${INK}" stroke-width="1.7"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.5 7.5 0 0 0-2.6-1.5L14 2.6h-4l-.5 2.4A7.5 7.5 0 0 0 6.9 6.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9a7.5 7.5 0 0 0 2.6 1.5l.5 2.4h4l.5-2.4a7.5 7.5 0 0 0 2.6-1.5l2.3.9 2-3.4Z" fill="#FBE3B8" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="${INK}" stroke-width="1.7"/></svg>`;
 const ALBUM = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="12" height="14" rx="1.5" transform="rotate(-8 9 12)" fill="#CFEFE4" stroke="${INK}" stroke-width="1.6"/><rect x="8" y="4" width="12.5" height="15" rx="1.5" transform="rotate(6 14 12)" fill="#fff" stroke="${INK}" stroke-width="1.6"/><path d="M10 14.5l2.5-3 2 2 1.5-1.5 2 2.5" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round" transform="rotate(6 14 12)"/><circle cx="16.5" cy="8.3" r="1.3" fill="#F6B73C" stroke="${INK}" stroke-width="1.1"/></svg>`;
 const BACK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const CHEV_L = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const CHEV_R = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5Z" fill="#fff"/></svg>`;
 const BULB = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V17h5v-1.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z" fill="#FFE29A" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.8 20h4.4M10.5 17v-3.2M13.5 17v-3.2" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/></svg>`;
@@ -198,6 +199,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   let adGrant = false;
   let dailyTimer = 0;
   let celeTimers = [];
+  let coach = null;
   const unlocks = { palettes: [], brushes: [], text: {} };
 
   function todayKey() {
@@ -220,6 +222,11 @@ export function createShell(root, { words, grids, homeSeed }) {
   const homeControls = mountSettingControls(root.querySelector("#home-settings-body"), {
     onChange: (partial) => applyHomeSettings(partial),
     onLocked: (text) => showNote("Todavía cerrado", text, "Colección"),
+    onTutorial: () => {
+      homeSettings.hidden = true;
+      homeSettings.classList.remove("is-in");
+      openLevel(BOOKS[0], 0, { tutorial: true });
+    },
   });
 
   function syncHomeSettings() {
@@ -258,6 +265,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function destroyGame() {
+    endCoach();
     game?.destroy();
     game = null;
     liveSession = null;
@@ -287,14 +295,66 @@ export function createShell(root, { words, grids, homeSeed }) {
     homeSettingsClose.focus();
   }
 
+  function journeyIndex() {
+    const stop = nextStop(progress.completed, BOOKS, premium);
+    const at = Math.max(0, BOOKS.findIndex((item) => item.id === stop.bookId));
+    if (stop.kind === "paywall") return Math.max(0, at - 1);
+    if (stop.kind === "done") return BOOKS.length - 1;
+    return at;
+  }
+
+  function endCoach() {
+    coach?.destroy();
+    coach = null;
+  }
+
+  function startCoach() {
+    endCoach();
+    coach = mountTutorial(playRoot, {
+      onDone: () => {
+        coach = null;
+        progress = saveProgress(withSeen(progress, [TUTORIAL_ID]));
+      },
+    });
+  }
+
+  function queueUnlocks() {
+    if (pendingNote) return;
+    if (progress.completed.length >= 1 && !progress.seen.includes("album")) {
+      progress = saveProgress(withSeen(progress, ["album"]));
+      pendingNote = {
+        title: "El álbum",
+        text: "Tu dibujo se queda aquí, para verlo cuando quieras.",
+        kicker: "Nuevo",
+      };
+      return;
+    }
+    if (progress.completed.length >= 3 && !progress.seen.includes("reto")) {
+      progress = saveProgress(withSeen(progress, ["reto"]));
+      pendingNote = {
+        title: "Reto de hoy",
+        text: "Cada día hay una palabra nueva. La tienes en el inicio.",
+        kicker: "Nuevo",
+      };
+    }
+  }
+
   function renderHome() {
     const here = place();
-    const { book, level, index } = here;
+    let { book, level, index } = here;
+    if (here.kind === "done") {
+      book = BOOKS[BOOKS.length - 1];
+      index = book.levels.length - 1;
+      level = book.levels[index];
+    }
+    const locked = here.kind === "paywall";
     const done = bookProgress(progress.completed, book);
     const total = book.levels.length;
     const today = todayKey();
     const spec = dailySpec(today);
     const src = artSrc(level.word) || artSrc("GATO");
+    const albumOpen = progress.completed.length >= 1;
+    const dailyOpen = progress.completed.length >= 3;
 
     homeRoot.replaceChildren();
     const view = document.createElement("div");
@@ -307,99 +367,109 @@ export function createShell(root, { words, grids, homeSeed }) {
     const logo = bubble("Busca y colorea", "logo-bub");
     logo.setAttribute("role", "heading");
     logo.setAttribute("aria-level", "1");
-    const album = iconButton("Álbum", ALBUM);
-    album.addEventListener("click", () => showAlbum());
-    header.append(gear, logo, album);
+    if (albumOpen) {
+      const album = iconButton("Álbum", ALBUM);
+      album.addEventListener("click", () => showAlbum());
+      header.append(gear, logo, album);
+    } else {
+      const ghost = document.createElement("span");
+      ghost.className = "round-btn is-ghost";
+      ghost.setAttribute("aria-hidden", "true");
+      header.append(gear, logo, ghost);
+    }
 
-    const journal = document.createElement("div");
-    journal.className = "sheet flow-journal";
-    const left = document.createElement("div");
-    left.className = "jr-left";
-    const kick = document.createElement("p");
-    kick.className = "kick";
-    kick.textContent = "Colección";
-    const title = document.createElement("p");
-    title.className = "jr-title";
-    title.textContent = book.name;
-    const art = document.createElement("div");
-    art.className = "jr-art";
+    const stage = document.createElement("div");
+    stage.className = "dio-wrap";
+    const dio = document.createElement("div");
+    dio.className = locked ? "dio is-locked" : "dio";
+    dio.dataset.world = book.id;
+    dio.innerHTML = dioramaMarkup(book.id);
+    const stand = document.createElement("div");
+    stand.className = "standee";
     if (src) {
       const img = document.createElement("img");
       img.src = src;
       img.alt = "";
       img.draggable = false;
-      art.append(img);
+      stand.append(img);
     }
-    const prog = document.createElement("div");
-    prog.className = "jr-prog";
-    const bar = document.createElement("span");
-    bar.className = "jr-bar";
-    const fill = document.createElement("i");
-    fill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
-    bar.append(fill);
-    const count = document.createElement("span");
-    count.textContent = `${done} de ${total}`;
-    prog.append(bar, count);
-    const earnedStars = starsFor(progress.completed, book, progress.stars);
-    const maxStars = total * 3;
-    const score = document.createElement("p");
-    score.className = "jr-score";
-    score.append(starIcon(earnedStars > 0));
-    const scoreText = document.createElement("span");
-    scoreText.textContent = `${earnedStars} / ${maxStars}`;
-    score.append(scoreText);
-    score.title = "Una por terminar, otra sin pista y otra si cada letra queda llena.";
-    const packs = document.createElement("div");
-    packs.className = "pack-row";
-    packs.setAttribute("role", "list");
-    BOOKS.forEach((item, itemIndex) => {
-      const open = chapterOpen(item.id, premium);
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = item.id === book.id ? "pack on" : "pack";
-      if (!open) chip.classList.add("is-lock");
-      chip.textContent = item.name;
-      chip.setAttribute("aria-label", open ? `Colección ${item.name}` : `${item.name}, con Premium`);
-      chip.addEventListener("click", () => {
-        audio.unlock();
-        showChapter(itemIndex);
-        if (!open) openPaywall();
-      });
-      packs.append(chip);
-    });
-    const head = document.createElement("div");
-    head.className = "jr-head";
-    head.append(kick, title);
-    const foot = document.createElement("div");
-    foot.className = "jr-foot";
-    foot.append(prog, score, packs);
-    left.append(head, art, foot);
-
-    const right = document.createElement("div");
-    right.className = "jr-right";
-    const nextKick = document.createElement("p");
-    nextKick.className = "kick";
-    nextKick.textContent = "Vista previa";
-    const nextTitle = document.createElement("p");
-    nextTitle.className = "jr-title";
-    const big = bubble(level.word, "word-bub");
-    const noteLine = document.createElement("p");
-    noteLine.className = "jr-note";
+    if (locked) {
+      const lock = document.createElement("span");
+      lock.className = "paper-lock";
+      lock.innerHTML = LOCK;
+      stand.append(lock);
+    }
+    const info = document.createElement("div");
+    info.className = "dio-card";
+    const kick = document.createElement("p");
+    kick.className = "kick";
+    const name = document.createElement("b");
+    name.textContent = book.name;
+    const sub = document.createElement("small");
     if (here.kind === "done") {
-      nextTitle.textContent = "Todo listo";
-      noteLine.textContent = "Puedes volver a jugar cualquier colección.";
-    } else if (here.kind === "paywall") {
-      nextTitle.textContent = `Nivel ${index + 1} · «${titleWord(level.word)}»`;
-      noteLine.textContent = "Esta colección es Premium. Animales y el reto de hoy siguen gratis.";
+      kick.textContent = "Colección";
+      sub.textContent = "Todo el camino";
+    } else if (locked) {
+      kick.textContent = "Premium";
+      sub.textContent = "Se abre con la suscripción";
     } else {
-      nextTitle.textContent = `Nivel ${index + 1} · «${titleWord(level.word)}»`;
-      noteLine.textContent = "Encuentra la palabra y colorea sus letras.";
+      kick.textContent = "Colección";
+      sub.textContent = `Nivel ${index + 1} · ${titleWord(level.word)}`;
     }
-    const preview = document.createElement("div");
-    preview.className = "jr-preview";
-    preview.append(big);
-    right.append(nextKick, nextTitle, preview, noteLine);
-    journal.append(left, right);
+    info.append(kick, name, sub);
+    if (!locked) {
+      const earnedStars = starsFor(progress.completed, book, progress.stars);
+      const maxStars = total * 3;
+      const prog = document.createElement("div");
+      prog.className = "jr-prog";
+      const bar = document.createElement("span");
+      bar.className = "jr-bar";
+      const fill = document.createElement("i");
+      fill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+      bar.append(fill);
+      const count = document.createElement("span");
+      count.textContent = `${done} de ${total}`;
+      prog.append(bar, count);
+      const score = document.createElement("p");
+      score.className = "jr-score";
+      score.append(starIcon(earnedStars > 0));
+      const scoreText = document.createElement("span");
+      scoreText.textContent = `${earnedStars} / ${maxStars}`;
+      score.append(scoreText);
+      info.append(prog, score);
+    }
+    dio.append(stand, info);
+    const nextBook = BOOKS[BOOKS.indexOf(book) + 1];
+    if (nextBook && !locked) {
+      const peek = document.createElement("div");
+      peek.className = "dio-peek";
+      peek.innerHTML = dioramaMarkup(nextBook.id);
+      const peekName = document.createElement("span");
+      peekName.textContent = nextBook.name;
+      peek.append(peekName);
+      dio.append(peek);
+    }
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "path-tab";
+    tab.setAttribute("aria-label", "Ver el camino");
+    tab.addEventListener("click", (event) => {
+      event.stopPropagation();
+      audio.unlock();
+      showChapter(journeyIndex());
+    });
+    stage.append(dio, tab);
+    if (locked) {
+      const hit = document.createElement("button");
+      hit.type = "button";
+      hit.className = "dio-hit";
+      hit.setAttribute("aria-label", `${book.name}, con Premium`);
+      hit.addEventListener("click", () => {
+        audio.unlock();
+        openPaywall();
+      });
+      stage.append(hit);
+    }
 
     const play = document.createElement("button");
     play.type = "button";
@@ -420,7 +490,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     play.addEventListener("click", () => {
       audio.unlock();
       if (here.kind === "paywall") openPaywall();
-      else if (here.kind === "done") showChapter(0);
+      else if (here.kind === "done") showChapter(BOOKS.length - 1);
       else openLevel(book, index);
     });
 
@@ -484,9 +554,11 @@ export function createShell(root, { words, grids, homeSeed }) {
       showDaily();
     });
 
-    view.append(header, journal, play, daily);
+    view.append(header, stage, play);
+    if (dailyOpen) view.append(daily);
     homeRoot.append(view);
-    armDailyClock();
+    if (dailyOpen) armDailyClock();
+    else stopDailyClock();
     enterHome();
   }
 
@@ -599,6 +671,49 @@ export function createShell(root, { words, grids, homeSeed }) {
     return svg;
   }
 
+  function renderPeek(index) {
+    const next = BOOKS[index + 1];
+    if (!next) {
+      const end = document.createElement("p");
+      end.className = "fold is-end";
+      end.textContent = "Fin del camino";
+      return end;
+    }
+    const ready = isBookComplete(progress.completed, BOOKS[index]);
+    const open = ready && chapterOpen(next.id, premium);
+    const premiumLock = ready && !chapterOpen(next.id, premium);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "fold";
+    if (premiumLock) button.classList.add("is-lock");
+    if (!ready) button.classList.add("is-soon");
+    button.disabled = !ready;
+    const state = premiumLock ? "con Premium" : ready ? "seguir" : "se abre al terminar esta colección";
+    button.setAttribute("aria-label", `${next.name}, ${state}`);
+    const sheet = document.createElement("span");
+    sheet.className = "fold-sheet";
+    const mini = document.createElement("span");
+    mini.className = "fold-dio";
+    mini.innerHTML = dioramaMarkup(next.id);
+    const label = document.createElement("span");
+    label.className = "fold-name";
+    label.textContent = next.name;
+    sheet.append(mini, label);
+    if (premiumLock) {
+      const lock = document.createElement("i");
+      lock.className = "fold-lock";
+      lock.innerHTML = LOCK;
+      sheet.append(lock);
+    }
+    button.append(sheet);
+    button.addEventListener("click", () => {
+      audio.unlock();
+      if (premiumLock) openPaywall();
+      else if (open) showChapter(index + 1);
+    });
+    return button;
+  }
+
   function renderChapter(index) {
     chapterIndex = Math.max(0, Math.min(BOOKS.length - 1, index));
     const book = BOOKS[chapterIndex];
@@ -635,19 +750,29 @@ export function createShell(root, { words, grids, homeSeed }) {
     header.append(back, heading, badge);
 
     const paper = document.createElement("div");
-    paper.className = "sheet flow-chapter";
+    paper.className = "sheet flow-chapter paper-page";
     paper.dataset.book = book.id;
     const phoneBoard = document.createElement("div");
     phoneBoard.className = "chapter-board is-phone";
     placeScene(phoneBoard, book.id);
     phoneBoard.append(pathSvg(phone, book.id));
     placeDecor(phoneBoard, book.id, 3);
+    const phoneRim = document.createElement("div");
+    phoneRim.className = "popup-rim";
+    phoneRim.innerHTML = standingMarkup(book.id);
+    phoneRim.setAttribute("aria-hidden", "true");
+    phoneBoard.append(phoneRim);
     chapterNodes(book, phone, phoneBoard);
     const tabletBoard = document.createElement("div");
     tabletBoard.className = "chapter-board is-tablet";
     placeScene(tabletBoard, book.id);
     tabletBoard.append(pathSvg(tablet, book.id));
     placeDecor(tabletBoard, book.id, 4);
+    const tabletRim = document.createElement("div");
+    tabletRim.className = "popup-rim";
+    tabletRim.innerHTML = standingMarkup(book.id);
+    tabletRim.setAttribute("aria-hidden", "true");
+    tabletBoard.append(tabletRim);
     chapterNodes(book, tablet, tabletBoard);
     const foot = document.createElement("div");
     foot.className = "chapter-foot";
@@ -659,39 +784,9 @@ export function createShell(root, { words, grids, homeSeed }) {
     foot.append(footDone, footStars);
     paper.append(phoneBoard, tabletBoard, foot);
 
-    const nav = document.createElement("nav");
-    nav.className = "chapter-nav";
-    nav.setAttribute("aria-label", "Colecciones");
-    const prev = iconButton("Colección anterior", CHEV_L);
-    prev.disabled = chapterIndex === 0;
-    prev.addEventListener("click", () => showChapter(chapterIndex - 1));
-    const pills = document.createElement("div");
-    pills.className = "chapter-pills";
-    BOOKS.forEach((item, itemIndex) => {
-      const pill = document.createElement("button");
-      pill.type = "button";
-      pill.className = itemIndex === chapterIndex ? "ch on" : "ch";
-      const open = chapterOpen(item.id, premium);
-      pill.textContent = item.name;
-      if (!open) {
-        const lock = document.createElement("i");
-        lock.className = "ch-lock";
-        lock.innerHTML = LOCK;
-        pill.append(lock);
-      }
-      pill.addEventListener("click", () => {
-        audio.unlock();
-        showChapter(itemIndex);
-        if (!open) openPaywall();
-      });
-      pills.append(pill);
-    });
-    const next = iconButton("Colección siguiente", CHEV_R);
-    next.disabled = chapterIndex === BOOKS.length - 1;
-    next.addEventListener("click", () => showChapter(chapterIndex + 1));
-    nav.append(prev, pills, next);
+    const peek = renderPeek(chapterIndex);
 
-    view.append(header, paper, nav);
+    view.append(header, paper, peek);
     homeRoot.append(view);
     enterHome();
   }
@@ -826,14 +921,26 @@ export function createShell(root, { words, grids, homeSeed }) {
       closePaywall();
     });
     const hero = document.createElement("div");
-    hero.className = "pay-hero";
-    const src = artSrc("GATO");
+    const lockedWorld = place();
+    const worldId = lockedWorld.kind === "paywall" ? lockedWorld.book.id : "mar";
+    hero.className = "pay-hero dio";
+    hero.dataset.world = worldId;
+    hero.innerHTML = dioramaMarkup(worldId);
+    const stand = document.createElement("div");
+    stand.className = "standee";
+    const src = artSrc(lockedWorld.level?.word || "PEZ");
     if (src) {
       const img = document.createElement("img");
       img.src = src;
       img.alt = "";
-      hero.append(img);
+      img.draggable = false;
+      stand.append(img);
     }
+    const lock = document.createElement("span");
+    lock.className = "paper-lock";
+    lock.innerHTML = LOCK;
+    stand.append(lock);
+    hero.append(stand);
     const title = bubble("Premium", "pay-bub");
     title.id = "pay-title";
     const sub = document.createElement("p");
@@ -1116,6 +1223,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       session: liveSession,
       unlocked: unlocks,
       onHintGate: () => openHintSheet(),
+      onReplayTutorial: () => startCoach(),
       onExit: (result) => {
         clearUrl();
         if (result?.dailyDone && result.dateKey) {
@@ -1173,9 +1281,10 @@ export function createShell(root, { words, grids, homeSeed }) {
       },
       onNotice: (item) => showNote(item.title, item.text, "Colección"),
     });
+    if (session.tutorial) requestAnimationFrame(() => requestAnimationFrame(() => startCoach()));
   }
 
-  function openLevel(book, index) {
+  function openLevel(book, index, options = {}) {
     if (!chapterOpen(book.id, premium)) {
       openPaywall();
       return;
@@ -1193,6 +1302,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       hasNext: index + 1 < book.levels.length,
       eyebrow: `${book.name} · ${index + 1}/${book.levels.length}`,
       galleryTitle: `${book.name} · ${level.word}`,
+      tutorial: Boolean(options.tutorial),
     });
   }
 
@@ -1349,28 +1459,34 @@ export function createShell(root, { words, grids, homeSeed }) {
     homeRoot.hidden = true;
     ceremony.replaceChildren();
     ceremony.hidden = false;
+    const book = bookById(bookId);
+    const bookDone = Boolean(book && isBookComplete(progress.completed, book));
     const card = document.createElement("div");
-    card.className = "sheet cele-card";
+    card.className = bookDone ? "sheet cele-card is-craft is-book" : "sheet cele-card is-craft";
+    card.dataset.world = bookId || "animales";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
     card.setAttribute("aria-labelledby", "cele-title");
-    const tape = document.createElement("i");
-    tape.className = "tape tape-mid";
     const kicker = document.createElement("p");
     kicker.className = "kick";
-    kicker.textContent = "Nivel listo";
+    kicker.textContent = bookDone ? "Colección lista" : "Nivel listo";
     const title = document.createElement("h2");
     title.id = "cele-title";
     title.textContent = titleWord(result.word) || "Qué bien";
-    const polaroid = document.createElement("div");
-    polaroid.className = "cele-polaroid";
-    const photo = document.createElement("span");
-    photo.className = "polaroid-photo";
+    const banner = document.createElement("p");
+    banner.className = "cele-banner";
+    banner.textContent = book ? `${book.name}, lista` : "Lista";
+    banner.hidden = !bookDone;
+    const stage = document.createElement("div");
+    stage.className = "cele-stage dio";
+    stage.innerHTML = dioramaMarkup(bookId || "animales");
+    const stand = document.createElement("div");
+    stand.className = "standee is-rise";
     const img = document.createElement("img");
     img.alt = "";
     img.src = result.image || artSrc(result.word) || artSrc("GATO");
-    photo.append(img);
-    polaroid.append(photo);
+    stand.append(img);
+    stage.append(stand);
     const row = document.createElement("div");
     row.className = "cele-stars";
     row.setAttribute("aria-label", stars === 1 ? "1 estrella" : `${stars} estrellas`);
@@ -1399,7 +1515,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       ceremony.replaceChildren();
       showChapter(Math.max(0, BOOKS.findIndex((item) => item.id === bookId)));
     });
-    card.append(tape, kicker, title, polaroid, row, rule, next);
+    card.append(kicker, title, banner, stage, row, rule, next);
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       for (let spark = 0; spark < 5; spark += 1) {
         const bit = document.createElement("i");
@@ -1430,6 +1546,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     closeHint();
     ceremony.hidden = true;
     homeMode = "home";
+    queueUnlocks();
     renderHome();
     audio.scene("menu");
     flushNote();
@@ -1506,5 +1623,6 @@ export function createShell(root, { words, grids, homeSeed }) {
   const params = new URLSearchParams(location.search);
   const deepLink = params.get("palabra") || params.get("semilla") || params.get("tamano") || params.get("modo");
   if (deepLink) openPlay({ kind: "free", eyebrow: "Juego libre" });
+  else if (tutorialPending(progress)) openLevel(BOOKS[0], 0, { tutorial: true });
   else showHome();
 }

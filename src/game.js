@@ -340,6 +340,7 @@ export function createGame(root, options) {
     onSolved = null,
     onNotice = null,
     onHintGate = null,
+    onReplayTutorial = null,
     unlocked = null,
   } = options;
   if (!words?.length || !grids?.length) {
@@ -743,6 +744,13 @@ export function createGame(root, options) {
       audio.unlock();
     },
     onLocked: (text) => onNotice?.({ title: "Todavía cerrado", text }),
+    onTutorial: onReplayTutorial
+      ? () => {
+          els.settings.hidden = true;
+          els.settings.classList.remove("is-in");
+          onReplayTutorial();
+        }
+      : null,
   });
 
   renderSwatches();

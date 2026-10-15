@@ -5,7 +5,7 @@
 
 import { BRUSHES } from "./brush.js";
 
-export function mountSettingControls(container, { onChange, onLocked }) {
+export function mountSettingControls(container, { onChange, onLocked, onTutorial }) {
   const switches = [];
   for (const option of [
     { key: "music", label: "Música" },
@@ -113,6 +113,15 @@ export function mountSettingControls(container, { onChange, onLocked }) {
   trialNote.className = "hint";
   trialNote.textContent = "Cada nivel ya trae su tamaño. Esto solo sirve para probar.";
   container.append(trialNote);
+
+  if (typeof onTutorial === "function") {
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.className = "setting-replay";
+    replay.textContent = "Ver el tutorial";
+    replay.addEventListener("click", () => onTutorial());
+    container.append(replay);
+  }
 
   function sync(settings, openBrushes = BRUSHES.map((brush) => brush.id), notes = {}) {
     for (const button of switches) {
