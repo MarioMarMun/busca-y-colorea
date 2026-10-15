@@ -65,16 +65,10 @@ const WORLDS = {
       { style: "left:-8%;bottom:8%;width:116%;height:24%;--stand:30deg;--z:3;--d:.12s", svg: wave("#b7e4c7", "#5a9a84") },
       { style: "left:-4%;bottom:0;width:108%;height:18%;--stand:24deg;--z:4;--d:.2s", svg: wave("#e7f7fb", "#9ec4d4") },
       {
-        style: "right:6%;bottom:26%;width:30%;--stand:56deg;--z:5;--d:.18s;--dur:5.4s",
-        svg: `<svg viewBox="0 0 90 70" aria-hidden="true">
-          <ellipse cx="46" cy="64" rx="26" ry="4" fill="rgba(30,50,70,.18)"/>
-          <path d="M16 46h58l-8 8H24z" fill="#c9844a" transform="translate(0 9)"/>
-          <path d="M14 42h58l-8 8H22z" fill="#f0c48a"/>
-          <path d="M46 42V16" stroke="#8a5a32" stroke-width="3"/>
-          <path d="M46 18c16 4 22 14 18 22H46z" fill="#f7f1e4" transform="translate(1 2)"/>
-          <path d="M46 16c16 4 22 14 18 22H46z" fill="#fffdf8"/>
-        </svg>`,
+        style: "right:2%;bottom:22%;width:34%;--stand:56deg;--z:5;--d:.18s;--dur:5.4s",
+        svg: boat(),
       },
+      { style: "left:8%;bottom:18%;width:22%;--stand:52deg;--z:5;--d:.12s", svg: lighthouse() },
     ],
   },
   otono: {
@@ -196,18 +190,19 @@ const WORLDS = {
     pieces: [
       { style: "left:-8%;bottom:16%;width:118%;height:38%;--stand:46deg;--z:1", svg: hill("#f7c2d4", "#d4899a", HILL_A) },
       { style: "left:-6%;bottom:0;width:116%;height:26%;--stand:26deg;--z:2", svg: hill("#f0d0a4", "#c4926a", HILL_B) },
-      { style: "left:8%;bottom:18%;width:18%;--stand:50deg;--z:4;--d:.12s", svg: candy("#ec7aa6") },
-      { style: "right:10%;bottom:22%;width:20%;--stand:54deg;--z:4;--d:.26s", svg: candy("#f6b73c") },
-      { style: "left:40%;bottom:10%;width:16%;--stand:40deg;--z:5;--d:.2s", svg: candy("#f7b98f") },
+      { style: "left:2%;bottom:16%;width:26%;--stand:54deg;--z:4;--d:.1s", svg: candy("#ec7aa6") },
+      { style: "left:34%;bottom:28%;width:30%;--stand:48deg;--z:5;--d:.18s", svg: candy("#f6b73c") },
+      { style: "right:0;bottom:18%;width:28%;--stand:58deg;--z:4;--d:.28s", svg: candy("#f07098") },
+      { style: "left:22%;bottom:6%;width:20%;--stand:36deg;--z:5;--d:.22s", svg: candy("#f7b98f") },
     ],
   },
   castillo: {
     sky: "linear-gradient(180deg,#f8efe2 0%,#e7d3b4 50%,#c4a882 100%)",
     pieces: [
       { style: "left:-8%;bottom:0;width:120%;height:32%;--stand:28deg;--z:1", svg: hill("#c4b49a", "#8a7860", HILL_B) },
-      { style: "left:6%;bottom:12%;width:28%;--stand:58deg;--z:3;--d:.1s", svg: tower() },
-      { style: "left:34%;bottom:16%;width:32%;--stand:62deg;--z:4;--d:.18s", svg: tower() },
-      { style: "right:4%;bottom:12%;width:26%;--stand:56deg;--z:3;--d:.3s", svg: tower() },
+      { style: "left:0;bottom:10%;width:36%;--stand:60deg;--z:3;--d:.1s", svg: tower() },
+      { style: "left:30%;bottom:16%;width:42%;--stand:64deg;--z:5;--d:.18s", svg: tower() },
+      { style: "right:-2%;bottom:10%;width:34%;--stand:58deg;--z:4;--d:.3s", svg: tower() },
       { style: "left:22%;bottom:8%;width:56%;height:16%;--stand:18deg;--z:2", svg: bridge() },
     ],
   },
@@ -216,9 +211,10 @@ const WORLDS = {
     pieces: [
       { style: "left:-8%;bottom:14%;width:120%;height:40%;--stand:44deg;--z:1", svg: hill("#d7eeb0", "#7eaa58", HILL_A) },
       { style: "left:-6%;bottom:0;width:116%;height:26%;--stand:24deg;--z:2", svg: hill("#b7dd8a", "#5e8a40", HILL_B) },
-      { style: "left:10%;bottom:16%;width:16%;--stand:36deg;--z:4;--d:.12s", svg: bloom() },
-      { style: "left:40%;bottom:12%;width:14%;--stand:32deg;--z:4;--d:.24s", svg: bloom() },
-      { style: "right:8%;bottom:18%;width:18%;--stand:40deg;--z:4;--d:.36s", svg: bloom() },
+      { style: "left:0;bottom:14%;width:34%;--stand:52deg;--z:4;--d:.1s", svg: tree("#8fd27a", "#3d7040") },
+      { style: "right:0;bottom:16%;width:32%;--stand:56deg;--z:4;--d:.22s", svg: tree("#6fbf62", "#2f6234") },
+      { style: "left:28%;bottom:8%;width:18%;--stand:34deg;--z:5;--d:.16s", svg: bloom() },
+      { style: "left:48%;bottom:12%;width:16%;--stand:30deg;--z:5;--d:.3s", svg: bloom() },
     ],
   },
 };
@@ -384,6 +380,86 @@ function stone() {
   </svg>`;
 }
 
+function boat() {
+  return `<svg viewBox="0 0 90 70" aria-hidden="true">
+    <ellipse cx="46" cy="64" rx="26" ry="4" fill="rgba(30,50,70,.18)"/>
+    <path d="M16 46h58l-8 8H24z" fill="#c9844a" transform="translate(0 9)"/>
+    <path d="M14 42h58l-8 8H22z" fill="#f0c48a"/>
+    <path d="M46 42V16" stroke="#8a5a32" stroke-width="3"/>
+    <path d="M46 18c16 4 22 14 18 22H46z" fill="#f7f1e4" transform="translate(1 2)"/>
+    <path d="M46 16c16 4 22 14 18 22H46z" fill="#fffdf8"/>
+  </svg>`;
+}
+
+function lighthouse() {
+  return `<svg viewBox="0 0 60 110" aria-hidden="true">
+    <ellipse cx="30" cy="104" rx="16" ry="4" fill="rgba(20,40,60,.22)"/>
+    <path d="M16 100 L22 46 h16 l6 54z" fill="#c45a48" transform="translate(0 4)"/>
+    <path d="M18 96 L23 42 h14 l5 54z" fill="#f4efe4"/>
+    <path d="M23 70h14M23 56h14" stroke="#e25b4a" stroke-width="4"/>
+    <path d="M20 42h20l-2 8H22z" fill="#3d6e88"/>
+    <path d="M24 28h12v12H24z" fill="#ffe7a3"/>
+    <path d="M22 26h16l-8-10z" fill="#d45a4a"/>
+    <path d="M30 16v-8" stroke="#8a5a32" stroke-width="2"/>
+  </svg>`;
+}
+
+function bird() {
+  return `<svg viewBox="0 0 80 36" aria-hidden="true">
+    <path d="M6 20c14-2 22-12 30-12 6 8 14 12 24 8-10 2-16 10-24 12C24 32 12 28 6 20z" fill="#f7f1e4" transform="translate(0 3)"/>
+    <path d="M8 18c14-2 22-12 30-12 6 8 14 12 24 8-10 2-16 10-24 12C26 30 14 26 8 18z" fill="#fffdf8"/>
+    <path d="M40 10c12-8 26-4 32 4-12 0-22 2-32 0z" fill="#e7c9a0"/>
+    <path d="M14 18c8 2 14 2 20 0" fill="none" stroke="#c4a07a" stroke-width="1.4"/>
+  </svg>`;
+}
+
+function confetti() {
+  return `<svg viewBox="0 0 28 28" aria-hidden="true">
+    <rect x="8" y="8" width="12" height="12" rx="1" fill="#f6b73c" transform="rotate(18 14 14)"/>
+    <rect x="11" y="4" width="6" height="6" fill="#ec7aa6" transform="rotate(-20 14 7)"/>
+  </svg>`;
+}
+
+const ISLE_INK = {
+  animales: ["#8ed45f", "#d7f0b4", "#3d6e32"],
+  mar: ["#6ec4e4", "#d7f4fb", "#2a6e8c"],
+  otono: ["#e8943a", "#f6d7a4", "#8a4418"],
+  navidad: ["#f7fbfe", "#d5e6f4", "#7a94aa"],
+  huerto: ["#8fd27a", "#e7f6c8", "#3d6e28"],
+  cielo: ["#d7eef8", "#fff", "#6aa4c4"],
+  bosque: ["#3f8a42", "#b7dd8a", "#1d3a18"],
+  desierto: ["#f0c46a", "#fff0c8", "#a86e30"],
+  montana: ["#d5e4f0", "#f7fbfe", "#5c7388"],
+  selva: ["#2f8a42", "#b7e08a", "#145028"],
+  polo: ["#f7fbfe", "#d5eaf4", "#7aa0b8"],
+  espacio: ["#8a84b4", "#d4cee8", "#2a2448"],
+  dulces: ["#f48ab0", "#ffe0c4", "#c45a78"],
+  castillo: ["#e4d2b4", "#f7efe2", "#8a6848"],
+  pradera: ["#b7e07a", "#f3f8d4", "#5e8a38"],
+};
+
+const ISLE_CUT = [
+  "M30 78c-16-6-18-28-2-40 14-14 28-8 40-16 18-10 40-6 58 4 16 8 28 6 40-2 10 16 8 36-6 46-16 14-40 18-70 16-22-2-42 0-60-8z",
+  "M22 74c-8-18 6-36 24-42 16-8 24-18 46-18 20 2 36 8 52 2 18-6 32 4 40 18 8 18-2 38-16 48-18 12-48 16-78 10-20-4-52-4-68-18z",
+  "M36 84c-18-4-24-26-10-40 8-12 14-22 36-26 22-4 30 6 48 4 16-2 28 6 36 16 10 16 6 34-8 44-18 14-46 16-72 10-12-2-22-4-30-8z",
+];
+
+function islandBase(bookId) {
+  const [top, mid, lip] = ISLE_INK[bookId] || ISLE_INK.animales;
+  let n = 0;
+  for (const ch of bookId) n += ch.charCodeAt(0);
+  const d = ISLE_CUT[n % ISLE_CUT.length];
+  return `<svg class="isle-land" viewBox="0 0 200 120" aria-hidden="true">
+    <path d="${d}" fill="${lip}" transform="translate(0 9)"/>
+    <path d="${d}" fill="${mid}" transform="translate(1.5 4)"/>
+    <path d="${d}" fill="${top}"/>
+    <path d="M62 46l28 26-34 10z" fill="#fff" opacity=".28"/>
+    <path d="M108 42l34 18-16 22z" fill="${lip}" opacity=".45"/>
+    <path d="M64 48l26 22M108 44l30 16" fill="none" stroke="rgba(255,252,245,.75)" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M90 70l22 8" fill="none" stroke="rgba(50,28,12,.28)" stroke-width="1.3"/>
+  </svg>`;
+}
+
 /** Recortes pequeños para el sendero del mapa. */
 export function trailMarkup(kind) {
   const bank = {
@@ -398,6 +474,10 @@ export function trailMarkup(kind) {
     candy: candy("#f0a0b4"),
     tower: tower(),
     stone: stone(),
+    bird: bird(),
+    star: paperStar(),
+    confetti: confetti(),
+    planet: planet("#f0d48a", "#c4924a"),
   };
   return bank[kind] || bank.tree;
 }
@@ -416,6 +496,22 @@ function layers(bookId, withSky) {
 
 export function dioramaMarkup(bookId) {
   return layers(bookId, true);
+}
+
+/** Isla suelta: terreno irregular y los recortes, sin el rectángulo del cielo. */
+export function islandMarkup(bookId) {
+  const world = WORLDS[bookId] || WORLDS.animales;
+  const props = world.pieces
+    .filter((piece) => {
+      const width = Number((piece.style.match(/width:\s*(\d+)/) || [])[1] || 0);
+      return width > 0 && width < 80;
+    })
+    .map((piece) => {
+      const flutter = piece.flutter ? " is-flutter" : "";
+      return `<div class="pop${flutter}" style="${piece.style}">${piece.svg}</div>`;
+    })
+    .join("");
+  return `${islandBase(bookId)}${props}`;
 }
 
 export function standingMarkup(bookId) {

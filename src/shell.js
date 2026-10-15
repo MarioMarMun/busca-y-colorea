@@ -19,7 +19,7 @@ import {
   weekStrip,
 } from "./daily.js";
 import { chapterScene, pathDecor } from "./doodles.js";
-import { atlasGround, dioramaMarkup, trailMarkup } from "./diorama.js";
+import { dioramaMarkup, islandMarkup, trailMarkup } from "./diorama.js";
 import { mountColored } from "./preview.js";
 import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
@@ -324,29 +324,27 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   const JOURNEY = [
-    { id: "animales", x: 40 },
-    { id: "mar", x: 63 },
-    { id: "otono", x: 36 },
-    { id: "navidad", x: 64 },
-    { id: "huerto", x: 37, soon: "Huerto" },
-    { id: "cielo", x: 63, soon: "Cielo" },
-    { id: "bosque", x: 36, soon: "Bosque" },
-    { id: "desierto", x: 64, soon: "Desierto" },
-    { id: "montana", x: 38, soon: "Montaña" },
-    { id: "selva", x: 62, soon: "Selva" },
-    { id: "polo", x: 36, soon: "Polo" },
-    { id: "espacio", x: 63, soon: "Espacio" },
-    { id: "dulces", x: 38, soon: "Dulces" },
-    { id: "castillo", x: 60, soon: "Castillo" },
-    { id: "pradera", x: 46, soon: "Pradera" },
+    { id: "animales", x: 27 },
+    { id: "mar", x: 74 },
+    { id: "otono", x: 26 },
+    { id: "navidad", x: 75 },
+    { id: "huerto", x: 28, soon: "Huerto" },
+    { id: "cielo", x: 73, soon: "Cielo" },
+    { id: "bosque", x: 26, soon: "Bosque" },
+    { id: "desierto", x: 75, soon: "Desierto" },
+    { id: "montana", x: 28, soon: "Montaña" },
+    { id: "selva", x: 73, soon: "Selva" },
+    { id: "polo", x: 26, soon: "Polo" },
+    { id: "espacio", x: 74, soon: "Espacio" },
+    { id: "dulces", x: 28, soon: "Dulces" },
+    { id: "castillo", x: 72, soon: "Castillo" },
+    { id: "pradera", x: 30, soon: "Pradera" },
   ];
 
-  const TRAIL = ["tree", "flower", "bridge", "cloud", "pine", "cactus", "peak", "palm", "cloud", "candy", "tower", "flower", "pine", "cloud"];
-
   function layoutJourney() {
-    const step = 168;
-    const padTop = 88;
-    const padBottom = 188;
+    const step = 198;
+    const padTop = 110;
+    const padBottom = 200;
     const count = JOURNEY.length;
     const height = padTop + padBottom + step * (count - 1);
     const stops = JOURNEY.map((stop, index) => {
@@ -361,16 +359,23 @@ export function createShell(root, { words, grids, homeSeed }) {
     return { stops, height };
   }
 
+  function channelX(stop) {
+    return stop.x < 50 ? Math.min(47, stop.x + 16) : Math.max(53, stop.x - 16);
+  }
+
   function journeyCurve(stops) {
-    let d = `M ${stops[0].x} ${stops[0].y}`;
+    const first = channelX(stops[0]);
+    let d = `M ${first} ${stops[0].y}`;
     for (let index = 1; index < stops.length; index += 1) {
       const previous = stops[index - 1];
       const next = stops[index];
+      const ax = channelX(previous);
+      const bx = channelX(next);
       const midY = (previous.y + next.y) / 2;
-      const bow = [ -16, 18, 8, -12 ][index % 4];
-      const midX = Math.min(84, Math.max(16, (previous.x + next.x) / 2 + bow));
-      d += ` C ${previous.x} ${previous.y + (midY - previous.y) * 0.45}, ${midX} ${previous.y + (midY - previous.y) * 0.15}, ${midX} ${midY}`;
-      d += ` C ${midX} ${midY + (next.y - midY) * 0.2}, ${next.x} ${midY + (next.y - midY) * 0.55}, ${next.x} ${next.y}`;
+      const bow = [ -8, 10, -4, 7 ][index % 4];
+      const midX = Math.min(62, Math.max(38, (ax + bx) / 2 + bow));
+      d += ` C ${ax + bow * 0.3} ${previous.y + (midY - previous.y) * 0.35}, ${midX} ${previous.y + (midY - previous.y) * 0.2}, ${midX} ${midY}`;
+      d += ` C ${midX} ${midY + (next.y - midY) * 0.25}, ${bx - bow * 0.2} ${midY + (next.y - midY) * 0.6}, ${bx} ${next.y}`;
     }
     return d;
   }
@@ -383,12 +388,12 @@ export function createShell(root, { words, grids, homeSeed }) {
     svg.setAttribute("aria-hidden", "true");
     const d = journeyCurve(stops);
     const layers = [
-      ["atlas-shadow", "30", "translate(0 14)"],
-      ["atlas-lip", "22", ""],
-      ["atlas-bed", "14", ""],
-      ["atlas-fold", "5", "translate(-1.1 0)"],
-      ["atlas-top", "1.6", ""],
-      ["atlas-stone", "8", "translate(2.4 0)"],
+      ["atlas-shadow", "46", "translate(0 16)"],
+      ["atlas-lip", "36", ""],
+      ["atlas-bed", "26", ""],
+      ["atlas-fold", "9", "translate(-1.4 0)"],
+      ["atlas-top", "2.2", ""],
+      ["atlas-stone", "7", ""],
     ];
     for (const [className, width, transform] of layers) {
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -414,41 +419,29 @@ export function createShell(root, { words, grids, homeSeed }) {
     const sheet = document.createElement("div");
     sheet.className = "atlas-sheet";
     sheet.style.height = `${height}px`;
-    const ground = document.createElement("div");
-    ground.className = "atlas-ground";
-    ground.innerHTML = atlasGround();
-    ground.setAttribute("aria-hidden", "true");
-    sheet.append(ground, atlasRoad(stops, height));
-    for (let index = 0; index < stops.length - 1; index += 1) {
-      const previous = stops[index];
-      const next = stops[index + 1];
+    sheet.append(atlasRoad(stops, height));
+    const meadow = ["tree", "flower", "pine", "flower", "tree", "bird"];
+    const sky = ["cloud", "bird", "star", "cloud", "bird", "confetti"];
+    const space = ["star", "planet", "cloud", "star", "confetti", "bird"];
+    const count = Math.round(height / 78);
+    for (let index = 0; index < count; index += 1) {
+      const y = 36 + (index * (height - 90)) / count;
+      const band = y / height;
+      const kinds = band < 0.22 ? space : band < 0.55 ? sky : meadow;
+      const kind = kinds[index % kinds.length];
       const bit = document.createElement("span");
-      bit.className = "atlas-bit pop";
-      const bow = [-10, 12, 6, -8][index % 4];
-      bit.style.left = `${Math.min(82, Math.max(18, (previous.x + next.x) / 2 + bow))}%`;
-      bit.style.top = `${(previous.y + next.y) / 2}px`;
-      bit.style.width = index % 5 === 2 ? "78px" : "52px";
-      bit.style.setProperty("--stand", index % 2 === 0 ? "42deg" : "28deg");
+      const flutter = kind === "bird" || kind === "star" || kind === "confetti" || kind === "cloud";
+      bit.className = flutter ? "atlas-bit pop is-flutter" : "atlas-bit pop";
+      const side = index % 2 === 0 ? 6 + (index % 3) * 4 : 82 + (index % 3) * 4;
+      bit.style.left = `${side}%`;
+      bit.style.top = `${y}px`;
+      bit.style.width = kind === "star" || kind === "confetti" ? "28px" : kind === "cloud" ? "78px" : "48px";
+      bit.style.setProperty("--stand", flutter ? "8deg" : "34deg");
       bit.style.setProperty("--z", "2");
-      bit.style.setProperty("--d", `${index * 0.35}s`);
-      bit.innerHTML = trailMarkup(TRAIL[index % TRAIL.length]);
+      bit.style.setProperty("--d", `${(index % 7) * 0.4}s`);
+      bit.innerHTML = trailMarkup(kind);
       bit.setAttribute("aria-hidden", "true");
       sheet.append(bit);
-    }
-    for (const cloud of [
-      { x: 18, y: 36, w: 92 },
-      { x: 58, y: 90, w: 120 },
-      { x: 34, y: 150, w: 74 },
-    ]) {
-      const puff = document.createElement("span");
-      puff.className = "atlas-bit pop is-flutter";
-      puff.style.left = `${cloud.x}%`;
-      puff.style.top = `${cloud.y}px`;
-      puff.style.width = `${cloud.w}px`;
-      puff.style.zIndex = "720";
-      puff.innerHTML = trailMarkup("cloud");
-      puff.setAttribute("aria-hidden", "true");
-      sheet.append(puff);
     }
     const fog = document.createElement("div");
     fog.className = "atlas-fog";
@@ -472,7 +465,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       button.style.animationDelay = `${index * 0.35}s`;
       const stage = document.createElement("span");
       stage.className = "isle-stage";
-      stage.innerHTML = dioramaMarkup(stop.id);
+      stage.innerHTML = islandMarkup(stop.id);
       button.append(stage);
       if (current && here.level) {
         const figure = document.createElement("span");
@@ -742,6 +735,28 @@ export function createShell(root, { words, grids, homeSeed }) {
     layer.innerHTML = chapterScene(bookId);
     layer.setAttribute("aria-hidden", "true");
     board.append(layer);
+    const edge = {
+      animales: ["tree", "flower", "pine", "flower"],
+      mar: ["cloud", "palm", "bird", "flower"],
+      otono: ["tree", "flower", "pine", "confetti"],
+      navidad: ["pine", "star", "pine", "cloud"],
+    }[bookId] || ["tree", "flower", "cloud", "star"];
+    [
+      { x: 5, y: 14, w: 64 },
+      { x: 95, y: 18, w: 58 },
+      { x: 7, y: 86, w: 52 },
+      { x: 93, y: 80, w: 56 },
+    ].forEach((spot, index) => {
+      const el = document.createElement("span");
+      el.className = "scene-bit drift chapter-pop";
+      el.style.left = `${spot.x}%`;
+      el.style.top = `${spot.y}%`;
+      el.style.setProperty("--bit", `${spot.w}px`);
+      el.style.animationDelay = `${index * 0.4}s`;
+      el.innerHTML = trailMarkup(edge[index]);
+      el.setAttribute("aria-hidden", "true");
+      board.append(el);
+    });
   }
 
   function placeDecor(board, bookId, columns) {
@@ -766,12 +781,12 @@ export function createShell(root, { words, grids, homeSeed }) {
     svg.setAttribute("aria-hidden", "true");
     svg.style.setProperty("--road", roadColor(bookId));
     const layers = [
-      ["road-shadow", "24", "translate(0 1.5)"],
-      ["road-lip", "18", ""],
-      ["road-bed", "12", ""],
-      ["road-crease", "2", ""],
-      ["road-dash", "2.2", ""],
-      ["road-stone", "9", ""],
+      ["road-shadow", "34", "translate(0 2)"],
+      ["road-lip", "26", ""],
+      ["road-bed", "18", ""],
+      ["road-crease", "2.4", ""],
+      ["road-dash", "2.4", ""],
+      ["road-stone", "11", ""],
     ];
     for (const [className, width, transform] of layers) {
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");

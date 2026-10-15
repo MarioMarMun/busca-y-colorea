@@ -41,8 +41,8 @@ function clamp(value, min, max) {
 
 function hsl(h, s, l) {
   const hue = ((h % 360) + 360) % 360;
-  const sat = clamp(s, 12, 64) / 100;
-  const light = clamp(l, 30, 84) / 100;
+  const sat = clamp(s, 22, 76) / 100;
+  const light = clamp(l, 32, 78) / 100;
   const c = (1 - Math.abs(2 * light - 1)) * sat;
   const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
   const m = light - c / 2;
@@ -67,7 +67,7 @@ function tone(word, id) {
   const band = id % 5;
   const light = l + (band - 2) * 6 + (id % 6 === 1 ? 10 : 0);
   const hue = h + (id % 7 === 0 ? 12 : 0);
-  const sat = s - (band === 0 ? 6 : 0);
+  const sat = s + 8 - (band === 0 ? 4 : 0);
   return hsl(hue, sat, light);
 }
 
