@@ -410,12 +410,44 @@ export function createShell(root, { words, grids, homeSeed }) {
     return svg;
   }
 
-  function renderAtlas(here) {
-    const { stops, height } = layoutJourney();
-    const atlas = document.createElement("div");
-    atlas.className = "atlas";
-    atlas.setAttribute("role", "group");
-    atlas.setAttribute("aria-label", "Mapa de mundos");
+  function stopMeta(stop, here) {
+    const book = stop.soon ? null : bookById(stop.id);
+    const locked = book ? !chapterOpen(book.id, premium) : false;
+    const current = Boolean(book && here.book?.id === book.id);
+    const done = book ? bookProgress(progress.completed, book) : 0;
+    const stars = book ? starsFor(progress.completed, book, progress.stars) : 0;
+    let label = stop.soon ? `${stop.soon}, pronto` : book.name;
+    if (book && locked) label = `${book.name}, con Premium`;
+    else if (book) label = `${book.name}, ${done} de ${book.levels.length}`;
+    return {
+      id: stop.id,
+      name: book ? book.name : stop.soon,
+      soon: Boolean(stop.soon),
+      locked,
+      current,
+      meta: book ? `${done}/${book.levels.length} · ${stars}` : "Pronto",
+      label,
+      book,
+    };
+  }
+
+  function openStop(stop) {
+    audio.unlock();
+    const book = stop.soon ? null : bookById(stop.id);
+    const locked = book ? !chapterOpen(book.id, premium) : false;
+    if (stop.soon) {
+      showNote("Pronto", "Este mundo llega más adelante.", "Mapa");
+      return;
+    }
+    if (locked) {
+      openPaywall();
+      return;
+    }
+    showChapter(BOOKS.findIndex((item) => item.id === book.id));
+  }
+
+  function flatSheet(stops, here) {
+    const { height } = layoutJourney();
     const sheet = document.createElement("div");
     sheet.className = "atlas-sheet";
     sheet.style.height = `${height}px`;
@@ -448,26 +480,24 @@ export function createShell(root, { words, grids, homeSeed }) {
     fog.setAttribute("aria-hidden", "true");
     sheet.append(fog);
     stops.forEach((stop, index) => {
-      const book = stop.soon ? null : bookById(stop.id);
-      const locked = book ? !chapterOpen(book.id, premium) : false;
-      const current = Boolean(book && here.book?.id === book.id);
+      const meta = stopMeta(stop, here);
       const button = document.createElement("button");
       button.type = "button";
       button.className = "isle";
-      if (current) button.classList.add("is-here");
-      if (locked) button.classList.add("is-lock");
+      if (meta.current) button.classList.add("is-here");
+      if (meta.locked) button.classList.add("is-lock");
       if (stop.soon) button.classList.add("is-soon");
       if (stop.far) button.classList.add("is-far");
       if (stop.mist) button.classList.add("is-mist");
       button.style.left = `${stop.x}%`;
       button.style.top = `${stop.y}px`;
-      button.style.zIndex = String(Math.round(stop.y) + (current ? 40 : 0));
+      button.style.zIndex = String(Math.round(stop.y) + (meta.current ? 40 : 0));
       button.style.animationDelay = `${index * 0.35}s`;
       const stage = document.createElement("span");
       stage.className = "isle-stage";
       stage.innerHTML = islandMarkup(stop.id);
       button.append(stage);
-      if (current && here.level) {
+      if (meta.current && here.level) {
         const figure = document.createElement("span");
         figure.className = "isle-figure";
         mountColored(figure, here.level.word);
@@ -476,55 +506,86 @@ export function createShell(root, { words, grids, homeSeed }) {
       const plate = document.createElement("span");
       plate.className = "isle-plate";
       const name = document.createElement("b");
-      name.textContent = book ? book.name : stop.soon;
+      name.textContent = meta.name;
       plate.append(name);
-      if (book) {
-        const done = bookProgress(progress.completed, book);
-        const stars = starsFor(progress.completed, book, progress.stars);
-        const meta = document.createElement("small");
-        meta.append(starIcon(stars > 0));
+      const note = document.createElement("small");
+      if (meta.book) {
+        note.append(starIcon(Number(meta.meta.split("·")[1]) > 0));
         const text = document.createElement("span");
-        text.textContent = `${done}/${book.levels.length} · ${stars}`;
-        meta.append(text);
-        plate.append(meta);
-      } else {
-        const meta = document.createElement("small");
-        meta.textContent = "Pronto";
-        plate.append(meta);
-      }
+        text.textContent = meta.meta;
+        note.append(text);
+      } else note.textContent = "Pronto";
+      plate.append(note);
       button.append(plate);
-      if (locked || stop.soon) {
+      if (meta.locked || stop.soon) {
         const mark = document.createElement("i");
         mark.className = stop.soon ? "isle-flap" : "isle-lock";
-        if (locked) mark.innerHTML = LOCK;
+        if (meta.locked) mark.innerHTML = LOCK;
         mark.setAttribute("aria-hidden", "true");
         button.append(mark);
       }
-      if (book && locked) button.setAttribute("aria-label", `${book.name}, con Premium`);
-      else if (book) {
-        const done = bookProgress(progress.completed, book);
-        button.setAttribute("aria-label", `${book.name}, ${done} de ${book.levels.length}`);
-      } else button.setAttribute("aria-label", `${stop.soon}, pronto`);
-      button.addEventListener("click", () => {
-        audio.unlock();
-        if (stop.soon) {
-          showNote("Pronto", "Este mundo llega más adelante.", "Mapa");
-          return;
-        }
-        if (locked) {
-          openPaywall();
-          return;
-        }
-        showChapter(BOOKS.findIndex((item) => item.id === book.id));
-      });
+      button.setAttribute("aria-label", meta.label);
+      button.addEventListener("click", () => openStop(stop));
       sheet.append(button);
     });
-    atlas.append(sheet);
+    return sheet;
+  }
+
+  function renderAtlas(here) {
+    const { stops } = layoutJourney();
+    const atlas = document.createElement("div");
+    atlas.className = "atlas";
+    atlas.setAttribute("role", "group");
+    atlas.setAttribute("aria-label", "Mapa de mundos");
+    const view = document.createElement("div");
+    view.className = "atlas-view";
+    atlas.append(view);
+    const holder = document.createElement("span");
+    holder.className = "inked-hold";
+    if (here.level) mountColored(holder, here.level.word);
+    atlas.append(holder);
+    const nav = document.createElement("div");
+    nav.className = "atlas-nav";
+    stops.forEach((stop) => {
+      const meta = stopMeta(stop, here);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "isle";
+      if (meta.current) button.classList.add("is-here");
+      if (meta.locked) button.classList.add("is-lock");
+      if (stop.soon) button.classList.add("is-soon");
+      button.setAttribute("aria-label", meta.label);
+      button.addEventListener("click", () => openStop(stop));
+      nav.append(button);
+    });
+    atlas.append(nav);
+    const spec = stops.map((stop) => stopMeta(stop, here));
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    import("./world3d.js")
+      .then((mod) => {
+        if (!atlas.isConnected || !mod.webglOk()) throw new Error("nowebgl");
+        mod.mountWorld(view, {
+          stops: spec,
+          reduced: calm,
+          animal: holder.querySelector("canvas"),
+          onPick: (id) => {
+            const stop = stops.find((item) => item.id === id);
+            if (stop) openStop(stop);
+          },
+        });
+      })
+      .catch(() => {
+        if (!atlas.isConnected) return;
+        atlas.classList.add("is-flat");
+        view.replaceChildren(flatSheet(stops, here));
+        settleAtlas(atlas);
+      });
     return atlas;
   }
 
   function settleAtlas(atlas) {
-    const here = atlas.querySelector(".isle.is-here");
+    if (!atlas.classList.contains("is-flat")) return;
+    const here = atlas.querySelector(".atlas-sheet .isle.is-here");
     const go = () => {
       if (!here || !atlas.clientHeight) {
         atlas.scrollTop = atlas.scrollHeight;
@@ -729,12 +790,27 @@ export function createShell(root, { words, grids, homeSeed }) {
     });
   }
 
-  function placeScene(board, bookId) {
+  function placeScene(board, bookId, layout) {
     const layer = document.createElement("div");
     layer.className = "chapter-scene";
     layer.innerHTML = chapterScene(bookId);
     layer.setAttribute("aria-hidden", "true");
     board.append(layer);
+    const gl = document.createElement("canvas");
+    gl.className = "path-gl";
+    gl.setAttribute("aria-hidden", "true");
+    board.append(gl);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wide = window.matchMedia("(min-width: 700px)").matches;
+    const shown = wide ? board.classList.contains("is-tablet") : board.classList.contains("is-phone");
+    if (!shown) return;
+    import("./world3d.js")
+      .then((mod) => {
+        if (!board.isConnected || !mod.webglOk()) return;
+        mod.mountInterior(gl, { bookId, nodes: layout?.nodes || [], reduced: calm });
+        board.classList.add("has-gl");
+      })
+      .catch(() => {});
     const edge = {
       animales: ["tree", "flower", "pine", "flower"],
       mar: ["cloud", "palm", "bird", "flower"],
@@ -887,13 +963,13 @@ export function createShell(root, { words, grids, homeSeed }) {
     paper.dataset.book = book.id;
     const phoneBoard = document.createElement("div");
     phoneBoard.className = "chapter-board is-phone";
-    placeScene(phoneBoard, book.id);
+    placeScene(phoneBoard, book.id, phone);
     phoneBoard.append(pathSvg(phone, book.id));
     placeDecor(phoneBoard, book.id, 3);
     chapterNodes(book, phone, phoneBoard);
     const tabletBoard = document.createElement("div");
     tabletBoard.className = "chapter-board is-tablet";
-    placeScene(tabletBoard, book.id);
+    placeScene(tabletBoard, book.id, tablet);
     tabletBoard.append(pathSvg(tablet, book.id));
     placeDecor(tabletBoard, book.id, 4);
     chapterNodes(book, tablet, tabletBoard);

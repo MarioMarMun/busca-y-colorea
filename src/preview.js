@@ -7,7 +7,7 @@ import { drawingFor } from "./drawings.js";
 
 /** Una familia de color por dibujo: cuerpo, sombra y un acento cercano. Nada de saltos al azar. */
 const LOOK = {
-  GATO: [28, 32, 74],
+  GATO: [22, 64, 46],
   RANA: [128, 32, 46],
   PATO: [40, 52, 66],
   LEON: [34, 54, 52],
@@ -42,7 +42,7 @@ function clamp(value, min, max) {
 function hsl(h, s, l) {
   const hue = ((h % 360) + 360) % 360;
   const sat = clamp(s, 22, 76) / 100;
-  const light = clamp(l, 32, 78) / 100;
+  const light = clamp(l, 30, 70) / 100;
   const c = (1 - Math.abs(2 * light - 1)) * sat;
   const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
   const m = light - c / 2;
@@ -65,7 +65,7 @@ function hsl(h, s, l) {
 function tone(word, id) {
   const [h, s, l] = LOOK[word] || [30, 34, 62];
   const band = id % 5;
-  const light = l + (band - 2) * 6 + (id % 6 === 1 ? 10 : 0);
+  const light = l + (band - 2) * 5 + (id % 6 === 1 ? 6 : 0);
   const hue = h + (id % 7 === 0 ? 12 : 0);
   const sat = s + 8 - (band === 0 ? 4 : 0);
   return hsl(hue, sat, light);
@@ -106,6 +106,7 @@ function paintColored(canvas, drawing, line, zone) {
   view.imageSmoothingEnabled = true;
   view.drawImage(reader, 0, 0, canvas.width, canvas.height);
   view.drawImage(line, 0, 0, canvas.width, canvas.height);
+  canvas.dispatchEvent(new Event("inked"));
 }
 
 /** Pinta el animal terminado dentro de `host`. */
