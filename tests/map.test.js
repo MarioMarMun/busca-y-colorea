@@ -56,6 +56,72 @@ function pathSamples(d) {
   return ys;
 }
 
+function pathSegments(d) {
+  const parts = d.match(/[MLQC]|-?\d+(?:\.\d+)?/g) || [];
+  const segments = [];
+  let index = 0;
+  let command = "";
+  let x = 0;
+  let y = 0;
+  const num = () => Number(parts[index++]);
+  while (index < parts.length) {
+    if (/[MLQC]/.test(parts[index])) command = parts[index++];
+    if (command === "M") {
+      x = num();
+      y = num();
+    } else if (command === "L" || command === "Q" || command === "C") {
+      const start = { x, y };
+      let end = start;
+      let curve = null;
+      if (command === "L") {
+        end = { x: num(), y: num() };
+      } else if (command === "Q") {
+        curve = { cx: num(), cy: num() };
+        end = { x: num(), y: num() };
+      } else {
+        curve = { c1x: num(), c1y: num(), c2x: num(), c2y: num() };
+        end = { x: num(), y: num() };
+      }
+      const points = [];
+      for (let t = 0.08; t <= 0.92; t += 0.08) {
+        const u = 1 - t;
+        if (command === "L") {
+          points.push({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t });
+        } else if (command === "Q") {
+          points.push({
+            x: u * u * start.x + 2 * u * t * curve.cx + t * t * end.x,
+            y: u * u * start.y + 2 * u * t * curve.cy + t * t * end.y,
+          });
+        } else {
+          points.push({
+            x: u * u * u * start.x + 3 * u * u * t * curve.c1x + 3 * u * t * t * curve.c2x + t * t * t * end.x,
+            y: u * u * u * start.y + 3 * u * u * t * curve.c1y + 3 * u * t * t * curve.c2y + t * t * t * end.y,
+          });
+        }
+      }
+      segments.push(points);
+      x = end.x;
+      y = end.y;
+    } else break;
+  }
+  return segments;
+}
+
+function segmentGap(d) {
+  const segments = pathSegments(d);
+  let gap = Infinity;
+  for (let left = 0; left < segments.length; left += 1) {
+    for (let right = left + 2; right < segments.length; right += 1) {
+      for (const a of segments[left]) {
+        for (const b of segments[right]) {
+          gap = Math.min(gap, Math.hypot(a.x - b.x, a.y - b.y));
+        }
+      }
+    }
+  }
+  return gap;
+}
+
 describe("mapa del cuaderno", () => {
   it("serpentea por cada nivel, separado y lejos del borde", () => {
     for (const book of BOOKS) {
@@ -156,6 +222,23 @@ describe("mapa del cuaderno", () => {
         for (const y of pathSamples(page.road)) {
           assert.ok(y >= 48, `${book.id} ${columns} curva en ${y}`);
         }
+        const ys = [...new Set(page.nodes.map((node) => node.y))].sort((a, b) => a - b);
+        const xs = [...new Set(page.nodes.map((node) => node.x))].sort((a, b) => a - b);
+        assert.equal(ys.length, page.rows);
+        if (ys.length > 2) {
+          const gap = ys[1] - ys[0];
+          for (let index = 2; index < ys.length; index += 1) {
+            assert.ok(Math.abs(ys[index] - ys[index - 1] - gap) < 0.2);
+          }
+        }
+        if (xs.length > 2) {
+          const gap = xs[1] - xs[0];
+          for (let index = 2; index < xs.length; index += 1) {
+            assert.ok(Math.abs(xs[index] - xs[index - 1] - gap) < 0.2);
+          }
+        }
+        const apart = segmentGap(page.road);
+        assert.ok(apart > 6, `${book.id} ${columns} se cruza a ${apart}`);
       }
     }
   });
