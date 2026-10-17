@@ -1000,18 +1000,23 @@ export function createShell(root, { words, grids, homeSeed }) {
         photo.append(img);
         const caption = document.createElement("b");
         caption.textContent = titleWord(page.word) || page.title || "Dibujo";
-        if (page.kind === "daily") {
-          const mark = document.createElement("span");
-          mark.className = "reto-mark";
-          mark.innerHTML = `${RETO_MARK}<span>Reto del día</span>`;
-          photo.append(mark);
-        }
-        const when = formatPainted(paintedOn(page));
         button.append(photo, caption);
-        if (when) {
-          const small = document.createElement("small");
-          small.textContent = when;
-          button.append(small);
+        const when = formatPainted(paintedOn(page));
+        if (when || page.kind === "daily") {
+          const foot = document.createElement("span");
+          foot.className = "polaroid-foot";
+          if (when) {
+            const small = document.createElement("small");
+            small.textContent = when;
+            foot.append(small);
+          }
+          if (page.kind === "daily") {
+            const mark = document.createElement("span");
+            mark.className = "reto-mark";
+            mark.innerHTML = `${RETO_MARK}<span>Reto del día</span>`;
+            foot.append(mark);
+          }
+          button.append(foot);
         }
         button.addEventListener("click", () => openViewer(page));
         grid.append(button);

@@ -2528,17 +2528,6 @@ body:has(#home-root:not([hidden])) {
   font-weight: 650;
 }
 
-.polaroid::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  width: 48px;
-  height: 14px;
-  transform: translateX(-50%) rotate(-3deg);
-  background: rgba(246, 183, 60, 0.62);
-}
-
 .ceremony {
   position: fixed;
   inset: 0;
@@ -3483,31 +3472,17 @@ body:has(#home-root:not([hidden])) {
 .chapter-scene img {
   position: absolute;
   left: 50%;
-  top: 36%;
-  width: 118%;
-  height: 70%;
+  top: 0;
+  width: 100%;
+  height: 38%;
   max-width: none;
   object-fit: contain;
   object-position: center center;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   mix-blend-mode: multiply;
-  -webkit-mask-image: radial-gradient(ellipse 78% 70% at 50% 48%, #000 62%, transparent 86%);
-  mask-image: radial-gradient(ellipse 78% 70% at 50% 48%, #000 62%, transparent 86%);
+  -webkit-mask-image: radial-gradient(ellipse 68% 74% at 50% 52%, #000 60%, transparent 90%);
+  mask-image: radial-gradient(ellipse 68% 74% at 50% 52%, #000 60%, transparent 90%);
   pointer-events: none;
-}
-
-.flow-chapter[data-book="animales"] .chapter-scene img {
-  left: 50%;
-  top: 46%;
-  width: 96%;
-  height: 50%;
-}
-
-.flow-chapter[data-book="mar"] .chapter-scene img {
-  left: 62%;
-  top: 38%;
-  width: 100%;
-  height: 46%;
 }
 
 .road-shadow { stroke: rgba(50, 28, 12, 0.38); }
@@ -3813,11 +3788,12 @@ body:has(#home-root:not([hidden])) {
   margin: 0;
   padding: 6px 6px 4px;
   border: 0;
-  background: #fff;
+  border-radius: 12px;
+  background: #fffdf8;
   color: inherit;
   font: inherit;
   text-align: center;
-  box-shadow: 0 1px 0 #eadfcb, 0 8px 16px rgba(80, 50, 20, 0.18);
+  box-shadow: 0 10px 22px rgba(72, 48, 24, 0.13);
   transform: rotate(var(--tilt, -2deg));
   cursor: pointer;
 }
@@ -3838,30 +3814,45 @@ body:has(#home-root:not([hidden])) {
   background: #f4efe4;
 }
 
-.reto-mark {
-  position: absolute;
-  top: 8px;
-  right: 0;
-  z-index: 2;
+.polaroid-foot {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 1px;
+  margin: 1px 0 0;
+  font-weight: 500;
+}
+
+.polaroid .reto-mark {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 4px;
-  max-width: calc(100% - 10px);
-  padding: 3px 8px 3px 5px;
-  border-radius: 10px 0 0 10px;
-  background: linear-gradient(180deg, rgba(255, 250, 243, 0.96), rgba(242, 230, 210, 0.94));
-  color: #7a6856;
-  font-size: 9px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 2px 2px;
+  border-radius: 0;
+  background: none;
+  color: #8d7b68;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  line-height: 1;
-  box-shadow: 0 1px 2px rgba(80, 56, 30, 0.08);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  box-shadow: none;
   pointer-events: none;
 }
 
+.polaroid .reto-mark span {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
 .reto-mark svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   flex: none;
 }
 

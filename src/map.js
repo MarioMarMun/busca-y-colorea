@@ -104,6 +104,9 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+/** La ilustración ocupa la franja de arriba. El camino no entra ahí. */
+const PATH_FLOOR = 48;
+
 export function pathStyle(bookId) {
   return PATH_STYLE[bookId] || PATH_STYLE.animales;
 }
@@ -127,22 +130,22 @@ export function chapterPath(nodes, width = 100, style = PATH_STYLE.animales) {
       const kick = index % 2 === 0 ? 1 : -1;
       const midX = (previous.x + next.x) / 2 + (horizontal ? 0 : kick * 9);
       const midY = (previous.y + next.y) / 2 + (horizontal ? kick * -7.5 : 0);
-      path += ` L ${round(clamp(midX, 6, 94))} ${round(clamp(midY, 8, 92))} L ${next.x} ${next.y}`;
+      path += ` L ${round(clamp(midX, 6, 94))} ${round(clamp(midY, PATH_FLOOR, 92))} L ${next.x} ${next.y}`;
     } else if (shape === "meander") {
       const len = Math.hypot(dx, dy) || 1;
       const swing = (index % 2 === 0 ? 1 : -1) * 20;
       const px = (-dy / len) * swing;
       const py = (dx / len) * swing * 0.72;
       const c1x = clamp(previous.x + dx * 0.25 + px, 3, 97);
-      const c1y = clamp(previous.y + dy * 0.15 + py, 6, 94);
+      const c1y = clamp(previous.y + dy * 0.15 + py, PATH_FLOOR, 92);
       const c2x = clamp(next.x - dx * 0.2 - px * 0.25, 3, 97);
-      const c2y = clamp(next.y - dy * 0.15 - py * 0.35, 6, 94);
+      const c2y = clamp(next.y - dy * 0.15 - py * 0.35, PATH_FLOOR, 92);
       path += ` C ${round(c1x)} ${round(c1y)} ${round(c2x)} ${round(c2y)} ${next.x} ${next.y}`;
     } else if (shape === "loop") {
       const horizontal = Math.abs(dy) < Math.abs(dx);
       if (horizontal) {
         const lift = (index % 2 === 0 ? -1 : 1) * 18;
-        path += ` C ${round(previous.x + dx * 0.15)} ${round(clamp(previous.y + lift, 8, 92))} ${round(next.x - dx * 0.15)} ${round(clamp(next.y + lift, 8, 92))} ${next.x} ${next.y}`;
+        path += ` C ${round(previous.x + dx * 0.15)} ${round(clamp(previous.y + lift, PATH_FLOOR, 92))} ${round(next.x - dx * 0.15)} ${round(clamp(next.y + lift, PATH_FLOOR, 92))} ${next.x} ${next.y}`;
       } else {
         const bow = (index % 2 === 0 ? -1 : 1) * 26;
         path += ` C ${round(clamp(previous.x + bow, 4, 96))} ${round(previous.y + dy * 0.28)} ${round(clamp(next.x - bow * 0.7, 4, 96))} ${round(previous.y + dy * 0.72)} ${next.x} ${next.y}`;
@@ -150,7 +153,7 @@ export function chapterPath(nodes, width = 100, style = PATH_STYLE.animales) {
     } else if (Math.abs(dy) < 12) {
       const midX = (previous.x + next.x) / 2;
       const lift = (index % 2 === 0 ? -1 : 1) * 7.6;
-      path += ` Q ${round(midX)} ${round(clamp(previous.y + lift, 8, 92))} ${next.x} ${next.y}`;
+      path += ` Q ${round(midX)} ${round(clamp(previous.y + lift, PATH_FLOOR, 92))} ${next.x} ${next.y}`;
     } else {
       const side = (index % 2 === 0 ? -1 : 1) * 16;
       path += ` C ${round(clamp(previous.x + side, 6, 94))} ${round(previous.y + dy * 0.32)} ${round(clamp(next.x - side, 6, 94))} ${round(previous.y + dy * 0.74)} ${next.x} ${next.y}`;
@@ -171,8 +174,8 @@ export function layoutChapter(count, columns, bookId = "animales") {
   const height = 100;
     const mx = cols >= 4 ? 14 : 17;
     const style = pathStyle(bookId);
-    const my = rows <= 2 ? 30 : 18;
-    const span = rows <= 2 ? 40 : 64;
+    const my = rows <= 2 ? 64 : 56;
+    const span = rows <= 2 ? 22 : 28;
     const nodes = [];
     for (let index = 0; index < total; index += 1) {
       const row = Math.floor(index / cols);
@@ -184,7 +187,7 @@ export function layoutChapter(count, columns, bookId = "animales") {
       if (style.shape === "zig") wave = (visualCol % 2 === 0 ? -1 : 1) * 6.4;
       else if (style.shape === "meander") wave = Math.sin(visualCol * 1.65 + style.phase + row) * 5.6;
       else if (style.shape === "loop") wave = Math.cos(index * 0.95 + style.phase) * 4.8;
-      const y = Math.min(86, Math.max(14, baseY + wave));
+      const y = Math.min(88, Math.max(PATH_FLOOR + 6, baseY + wave));
       nodes.push({ index, x: round(x), y: round(y) });
     }
   return {
