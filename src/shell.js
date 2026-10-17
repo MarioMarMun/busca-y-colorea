@@ -5,7 +5,7 @@
 
 import { createAudio } from "./audio.js";
 import { BOOKS, bookById, bookProgress, isBookComplete, levelId, levelSeed } from "./books.js";
-import { loadProgress, saveProgress, withBestTime, withDaily, withLevel, withPainted, withSeen, withStars } from "./campaign.js";
+import { loadProgress, saveProgress, withBestTime, withDaily, withLevel, withSeen, withStars } from "./campaign.js";
 import {
   countdownLabel,
   dailySpec,
@@ -61,19 +61,6 @@ function titleWord(word) {
   if (!text) return "";
   return text.charAt(0) + text.slice(1).toLocaleLowerCase("es-ES");
 }
-
-function formatPainted(dateKey) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || "")) return "";
-  const [year, month, day] = dateKey.split("-").map(Number);
-  return new Intl.DateTimeFormat("es-ES", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
-}
-
-const RETO_MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="#e4c48a"/><g fill="none" stroke="#b89a68" stroke-width="1.4" stroke-linecap="round"><path d="M12 3.4v2M12 18.6v2M3.4 12h2M18.6 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/></g></svg>`;
 
 function bubble(text, className = "") {
   const el = document.createElement("span");
@@ -911,26 +898,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     return window.matchMedia("(min-width: 700px)").matches ? 9 : 6;
   }
 
-  function paintedOn(page) {
-    if (page?.kind === "level" && page.bookId != null && Number.isInteger(page.levelIndex)) {
-      const stored = progress.painted?.[levelId(page.bookId, page.levelIndex)];
-      if (stored) return stored;
-    }
-    if (page?.kind === "daily" && page.dateKey) {
-      const stored = progress.painted?.[`daily:${page.dateKey}`];
-      if (stored) return stored;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(page.dateKey)) return page.dateKey;
-    }
-    if (typeof page?.at === "number" && page.at > 0) {
-      try {
-        return madridDateKey(new Date(page.at));
-      } catch {
-        return "";
-      }
-    }
-    return "";
-  }
-
   function renderAlbum(pages) {
     albumPages = pages;
     const size = albumPageSize();
@@ -1000,24 +967,14 @@ export function createShell(root, { words, grids, homeSeed }) {
         photo.append(img);
         const caption = document.createElement("b");
         caption.textContent = titleWord(page.word) || page.title || "Dibujo";
-        button.append(photo, caption);
-        const when = formatPainted(paintedOn(page));
-        if (when || page.kind === "daily") {
-          const foot = document.createElement("span");
-          foot.className = "polaroid-foot";
-          if (when) {
-            const small = document.createElement("small");
-            small.textContent = when;
-            foot.append(small);
-          }
-          if (page.kind === "daily") {
-            const mark = document.createElement("span");
-            mark.className = "reto-mark";
-            mark.innerHTML = `${RETO_MARK}<span>Reto del día</span>`;
-            foot.append(mark);
-          }
-          button.append(foot);
-        }
+        const small = document.createElement("small");
+        const stored =
+          page.kind === "level"
+            ? starsOn(progress.stars, levelId(page.bookId, page.levelIndex), progress.completed) || page.stars || 1
+            : 0;
+        small.textContent =
+          page.kind === "level" ? (stored === 1 ? "1 estrella" : `${stored} estrellas`) : page.title || "Reto";
+        button.append(photo, caption, small);
         button.addEventListener("click", () => openViewer(page));
         grid.append(button);
       });
@@ -1395,12 +1352,8 @@ export function createShell(root, { words, grids, homeSeed }) {
           const id = levelId(info.bookId, info.levelIndex);
           progress = withLevel(progress, id);
           progress = withStars(progress, id, info.stars || 1);
-          progress = withPainted(progress, id, madridDateKey());
         }
-        if (info.kind === "daily" && info.dateKey) {
-          progress = withDaily(progress, info.dateKey);
-          progress = withPainted(progress, `daily:${info.dateKey}`, info.dateKey);
-        }
+        if (info.kind === "daily" && info.dateKey) progress = withDaily(progress, info.dateKey);
         const fresh = freshRewards(progress, BOOKS, todayKey());
         progress = withSeen(progress, fresh.map((reward) => reward.id));
         progress = saveProgress(progress);

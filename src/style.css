@@ -2528,6 +2528,17 @@ body:has(#home-root:not([hidden])) {
   font-weight: 650;
 }
 
+.polaroid::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 48px;
+  height: 14px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(246, 183, 60, 0.62);
+}
+
 .ceremony {
   position: fixed;
   inset: 0;
@@ -2794,10 +2805,6 @@ body:has(#home-root:not([hidden])) {
   color: #3c342c;
   letter-spacing: 0.02em;
   font-weight: 600;
-}
-
-.flow-hdr .logo-bub span {
-  color: #3c342c !important;
 }
 
 .word-bub {
@@ -3469,19 +3476,22 @@ body:has(#home-root:not([hidden])) {
   height: 100%;
 }
 
+.chapter-scene {
+  -webkit-mask-image: radial-gradient(ellipse 100% 100% at 50% 48%, #000 68%, transparent 96%);
+  mask-image: radial-gradient(ellipse 100% 100% at 50% 48%, #000 68%, transparent 96%);
+}
+
 .chapter-scene img {
   position: absolute;
   left: 50%;
-  top: 0;
-  width: 100%;
-  height: 38%;
+  top: 48%;
+  width: 180%;
+  height: 148%;
   max-width: none;
-  object-fit: contain;
-  object-position: center center;
-  transform: translateX(-50%);
+  object-fit: cover;
+  object-position: center 42%;
+  transform: translate(-50%, -50%);
   mix-blend-mode: multiply;
-  -webkit-mask-image: radial-gradient(ellipse 68% 74% at 50% 52%, #000 60%, transparent 90%);
-  mask-image: radial-gradient(ellipse 68% 74% at 50% 52%, #000 60%, transparent 90%);
   pointer-events: none;
 }
 
@@ -3788,12 +3798,11 @@ body:has(#home-root:not([hidden])) {
   margin: 0;
   padding: 6px 6px 4px;
   border: 0;
-  border-radius: 12px;
-  background: #fffdf8;
+  background: #fff;
   color: inherit;
   font: inherit;
   text-align: center;
-  box-shadow: 0 10px 22px rgba(72, 48, 24, 0.13);
+  box-shadow: 0 1px 0 #eadfcb, 0 8px 16px rgba(80, 50, 20, 0.18);
   transform: rotate(var(--tilt, -2deg));
   cursor: pointer;
 }
@@ -3805,55 +3814,12 @@ body:has(#home-root:not([hidden])) {
 }
 
 .polaroid-photo {
-  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
   place-items: center;
   overflow: hidden;
   background: #f4efe4;
-}
-
-.polaroid-foot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  margin: 1px 0 0;
-  font-weight: 500;
-}
-
-.polaroid .reto-mark {
-  position: static;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  max-width: 100%;
-  margin: 0;
-  padding: 0 2px 2px;
-  border-radius: 0;
-  background: none;
-  color: #8d7b68;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1.2;
-  box-shadow: none;
-  pointer-events: none;
-}
-
-.polaroid .reto-mark span {
-  display: inline;
-  margin: 0;
-  font-size: inherit;
-  font-weight: inherit;
-}
-
-.reto-mark svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
 }
 
 .polaroid-photo img {
@@ -4866,11 +4832,7 @@ body:has(#home-root:not([hidden])) {
   animation: world-float 7.5s ease-in-out infinite;
 }
 
-.world.is-here {
-  z-index: 3;
-  width: 176px;
-  height: 168px;
-}
+.world.is-here { z-index: 3; }
 
 .world-art {
   position: absolute;
@@ -4878,36 +4840,6 @@ body:has(#home-root:not([hidden])) {
   pointer-events: none;
   -webkit-mask-image: radial-gradient(circle closest-side, #000 52%, transparent 78%);
   mask-image: radial-gradient(circle closest-side, #000 52%, transparent 78%);
-}
-
-.world.is-here .world-art {
-  inset: 0;
-  -webkit-mask-image: radial-gradient(ellipse 100% 100% at 50% 48%, #000 78%, transparent 100%);
-  mask-image: radial-gradient(ellipse 100% 100% at 50% 48%, #000 78%, transparent 100%);
-}
-
-.world.is-here .world-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  top: 50%;
-}
-
-.world.is-here::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 62%;
-  z-index: 0;
-  width: 78%;
-  height: 36%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(ellipse at center, rgba(206, 158, 112, 0.42), rgba(206, 158, 112, 0) 72%);
-  pointer-events: none;
-}
-
-.world.is-here::after {
-  content: none;
 }
 
 .world-art img {
@@ -4924,6 +4856,17 @@ body:has(#home-root:not([hidden])) {
 
 .world.is-lock .world-art img {
   filter: saturate(0.42) brightness(1.04);
+}
+
+.world.is-here::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px rgba(255, 250, 243, 0.95),
+    0 0 0 5px rgba(196, 140, 100, 0.4);
+  pointer-events: none;
 }
 
 .world-name {

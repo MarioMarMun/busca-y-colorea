@@ -16,46 +16,6 @@ import {
 import { pathDecor, sceneMarkup } from "../src/doodles.js";
 import { chapterOpen, nextStop, starsEarned, starsFor, starsOn } from "../src/journey.js";
 
-function pathSamples(d) {
-  const parts = d.match(/[MLQC]|-?\d+(?:\.\d+)?/g) || [];
-  const ys = [];
-  let index = 0;
-  let command = "";
-  let y = 0;
-  const num = () => Number(parts[index++]);
-  while (index < parts.length) {
-    if (/[MLQC]/.test(parts[index])) command = parts[index++];
-    if (command === "M" || command === "L") {
-      num();
-      y = num();
-      ys.push(y);
-    } else if (command === "Q") {
-      num();
-      const cy = num();
-      num();
-      const y2 = num();
-      for (let t = 0; t <= 1; t += 0.25) {
-        const u = 1 - t;
-        ys.push(u * u * y + 2 * u * t * cy + t * t * y2);
-      }
-      y = y2;
-    } else if (command === "C") {
-      num();
-      const c1y = num();
-      num();
-      const c2y = num();
-      num();
-      const y2 = num();
-      for (let t = 0; t <= 1; t += 0.25) {
-        const u = 1 - t;
-        ys.push(u * u * u * y + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y2);
-      }
-      y = y2;
-    } else break;
-  }
-  return ys;
-}
-
 describe("mapa del cuaderno", () => {
   it("serpentea por cada nivel, separado y lejos del borde", () => {
     for (const book of BOOKS) {
@@ -143,20 +103,6 @@ describe("mapa del cuaderno", () => {
       const page = layoutChapter(book.levels.length, 3, book.id);
       assert.equal(page.road.startsWith("M "), true);
       assert.ok(page.nodes[0].x < page.nodes[1].x);
-    }
-  });
-
-  it("el camino queda debajo de la isla en todos los mundos", () => {
-    for (const book of BOOKS) {
-      for (const columns of [3, 4]) {
-        const page = layoutChapter(book.levels.length, columns, book.id);
-        for (const node of page.nodes) {
-          assert.ok(node.y >= 54, `${book.id} ${columns} nodo ${node.index} en ${node.y}`);
-        }
-        for (const y of pathSamples(page.road)) {
-          assert.ok(y >= 48, `${book.id} ${columns} curva en ${y}`);
-        }
-      }
     }
   });
 
