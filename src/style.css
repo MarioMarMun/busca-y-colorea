@@ -3457,6 +3457,8 @@ body:has(#home-root:not([hidden])) {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  -webkit-mask-image: radial-gradient(ellipse 100% 100% at 50% 48%, #000 68%, transparent 96%);
+  mask-image: radial-gradient(ellipse 100% 100% at 50% 48%, #000 68%, transparent 96%);
 }
 
 .chapter-scene svg {
@@ -3467,39 +3469,23 @@ body:has(#home-root:not([hidden])) {
 
 .chapter-scene img {
   position: absolute;
-  inset: 4% 0;
-  margin: auto;
-  width: min(92%, 720px);
-  height: min(86%, 720px);
-  max-width: 100%;
-  object-fit: contain;
-  object-position: center center;
+  left: 50%;
+  top: 48%;
+  width: 180%;
+  height: 148%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center 42%;
+  transform: translate(-50%, -50%);
   mix-blend-mode: multiply;
   image-rendering: auto;
-  -webkit-mask-image: radial-gradient(circle closest-side, #000 82%, transparent 100%);
-  mask-image: radial-gradient(circle closest-side, #000 82%, transparent 100%);
   pointer-events: none;
-}
-
-@media (min-resolution: 2dppx) {
-  .chapter-scene img {
-    width: min(92%, 720px);
-    height: min(86%, 720px);
-  }
-}
-
-@media (min-resolution: 2.5dppx) {
-  .chapter-scene img {
-    width: min(92%, 480px);
-    height: min(86%, 480px);
-  }
 }
 
 .amb {
   position: absolute;
   z-index: 1;
   pointer-events: none;
-  opacity: 0.9;
 }
 
 .amb svg {
@@ -3510,62 +3496,72 @@ body:has(#home-root:not([hidden])) {
 }
 
 .amb-cloud {
-  width: 56px;
-  height: 28px;
-  opacity: 0.82;
-  animation: amb-drift 28s ease-in-out infinite alternate;
+  width: 76px;
+  height: 40px;
+  opacity: 0.92;
+  animation: amb-drift 12s ease-in-out infinite alternate;
 }
 
 .amb-flutter {
-  width: 26px;
-  height: 16px;
-  animation: amb-drift 20s ease-in-out infinite alternate;
-  animation-delay: -7s;
+  width: 32px;
+  height: 20px;
+  animation: amb-fly 10s ease-in-out infinite alternate;
 }
 
 .amb-gull {
-  width: 34px;
-  height: 14px;
-  opacity: 0.8;
-  animation: amb-drift 24s ease-in-out infinite alternate;
-}
-
-.amb-shimmer {
-  width: 78px;
+  width: 36px;
   height: 18px;
-  opacity: 0.55;
-  animation: amb-shimmer 10s ease-in-out infinite;
+  animation: amb-cross 13s ease-in-out infinite alternate;
 }
 
 .amb-leaf {
-  width: 18px;
-  height: 22px;
-  animation: amb-drift 22s ease-in-out infinite alternate;
-  animation-delay: -4s;
+  width: 28px;
+  height: 34px;
+  animation: amb-fly 11s ease-in-out infinite alternate;
+  animation-delay: -3s;
 }
 
 .amb-spark {
-  width: 14px;
-  height: 14px;
-  opacity: 0.75;
-  animation: amb-spark 8s ease-in-out infinite;
+  width: 20px;
+  height: 20px;
+  opacity: 0.85;
+  animation: amb-twinkle 2.4s ease-in-out infinite;
 }
 
-.amb-spark-b { animation-delay: -3.5s; }
+.amb-spark-b { animation-delay: -0.8s; }
+.amb-spark-c { animation-delay: -1.6s; }
+
+.wing {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wing-flap 1.05s ease-in-out infinite;
+}
+
+.wing-r { animation-delay: -0.12s; }
 
 @keyframes amb-drift {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(6px, 3px, 0); }
+  to { transform: translate3d(72px, 10px, 0); }
 }
 
-@keyframes amb-shimmer {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.72; }
+@keyframes amb-fly {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-86px, 36px, 0); }
 }
 
-@keyframes amb-spark {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.9; }
+@keyframes amb-cross {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(62vw, 18px, 0); }
+}
+
+@keyframes amb-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.82); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes wing-flap {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.42); }
 }
 
 .road-shadow { stroke: rgba(50, 28, 12, 0.38); }
@@ -3846,6 +3842,29 @@ body:has(#home-root:not([hidden])) {
 }
 
 .ch-lock svg { width: 12px; height: 12px; }
+
+.album-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.album-track {
+  display: flex;
+  height: 100%;
+}
+
+.album-track.is-snap {
+  transition: transform 0.34s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.album-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+}
 
 .polaroid-grid {
   flex: 1;
@@ -5052,6 +5071,44 @@ body:has(#home-root:not([hidden])) {
 .map-sand { stroke: #d8c09a; }
 .map-cream { stroke: #f7f1e6; }
 
+.atlas-band {
+  stroke: #d7c09a;
+  stroke-opacity: 0.4;
+}
+
+.atlas-stitch { stroke: #a56b45; }
+
+.trail { stroke: #a56b45; }
+.trail-soft { stroke: rgba(176, 132, 92, 0.55); }
+
+.map-life {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.map-amb {
+  position: absolute;
+  pointer-events: none;
+}
+
+.map-cloud {
+  width: 78px;
+  height: 40px;
+  opacity: 0.92;
+  animation: amb-drift 12s ease-in-out infinite alternate;
+}
+
+.map-cloud-b { animation-delay: -4s; }
+.map-cloud-c { animation-delay: -8s; }
+
+.map-bird {
+  width: 34px;
+  height: 16px;
+  animation: amb-cross 14s ease-in-out infinite alternate;
+}
+
 .inked-hold {
   position: absolute;
   width: 1px;
@@ -5067,8 +5124,8 @@ body:has(#home-root:not([hidden])) {
 .world {
   position: absolute;
   z-index: 2;
-  width: 128px;
-  height: 128px;
+  width: min(62vw, 270px);
+  height: min(62vw, 270px);
   margin: 0;
   padding: 0;
   border: 0;
@@ -5085,7 +5142,7 @@ body:has(#home-root:not([hidden])) {
 
 .world-art {
   position: absolute;
-  inset: -16%;
+  inset: -4%;
   pointer-events: none;
 }
 

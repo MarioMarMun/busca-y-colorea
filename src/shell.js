@@ -77,28 +77,34 @@ const RETO_MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" c
 const SCROLL_LEAF = `<svg class="map-scroll-leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c3.2 4.6 7.2 6.4 7.2 11.2a7.2 7.2 0 0 1-14.4 0C4.8 8.6 8.8 6.8 12 2.2Z" fill="#9dcc78" stroke="#5f7d45" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 8.2v9.2" stroke="#5f7d45" stroke-width="1.1" stroke-linecap="round"/></svg>`;
 const SCROLL_HINT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="#8a5a32" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const AMB_CLOUD = `<svg viewBox="0 0 64 32" aria-hidden="true"><ellipse cx="24" cy="20" rx="14" ry="8" fill="#fff"/><ellipse cx="40" cy="18" rx="16" ry="9" fill="#fff"/><ellipse cx="32" cy="13" rx="11" ry="8" fill="#fff"/></svg>`;
-const AMB_WING = `<svg viewBox="0 0 32 18" aria-hidden="true"><ellipse cx="9" cy="9" rx="8" ry="5.5" fill="#f3c3cf"/><ellipse cx="23" cy="9" rx="8" ry="5.5" fill="#e4c4ee"/><rect x="15" y="5" width="2" height="9" rx="1" fill="#6b5344"/></svg>`;
-const AMB_GULL = `<svg viewBox="0 0 36 16" aria-hidden="true"><path d="M2 11c6-7 10-7 16-2 6-5 10-5 16-1" fill="none" stroke="#8aa4b8" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-const AMB_WAVE = `<svg viewBox="0 0 80 18" aria-hidden="true"><path d="M2 6c6 4 10 4 16 0s10-4 16 0 10 4 16 0 10-4 16 0" fill="none" stroke="#7eb8c9" stroke-width="1.6" stroke-linecap="round"/><path d="M2 12c6 3 10 3 16 0s10-3 16 0 10 3 16 0 10-3 16 0" fill="none" stroke="#c5e4ee" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+const AMB_WING = `<svg viewBox="0 0 36 20" aria-hidden="true"><g class="wing wing-l"><ellipse cx="10" cy="11" rx="9" ry="6" fill="#f3c3cf"/></g><g class="wing wing-r"><ellipse cx="26" cy="11" rx="9" ry="6" fill="#e4c4ee"/></g><rect x="16.2" y="6" width="2.4" height="10" rx="1.1" fill="#6b5344"/></svg>`;
+const AMB_GULL = `<svg viewBox="0 0 40 18" aria-hidden="true"><path class="wing wing-l" d="M20 11C13 4 7 6 2 10" fill="none" stroke="#6f93ab" stroke-width="2" stroke-linecap="round"/><path class="wing wing-r" d="M20 11c7-7 13-5 18-1" fill="none" stroke="#6f93ab" stroke-width="2" stroke-linecap="round"/></svg>`;
+const AMB_WAVE = `<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3.2 16.2 11l8 2.2-8 2.4L14 23.4 11.8 15.6 4 13.2l7.8-2.2Z" fill="#f6e7a8"/></svg>`;
 const AMB_LEAF = `<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 2c4 6 8 8 8 13a8 8 0 0 1-16 0C2 10 6 8 10 2Z" fill="#e0a05a"/><path d="M10 8v11" stroke="#a56b32" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>`;
 const AMB_SPARK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 9.2 5.6 13.6 6.8 9.2 8.2 8 12.8 6.8 8.2 2.4 6.8 6.8 5.6Z" fill="#f6d78a"/></svg>`;
 
 const AMBIENT = {
   animales: [
-    ["amb amb-cloud", AMB_CLOUD, "left:7%;top:6%"],
-    ["amb amb-flutter", AMB_WING, "right:9%;top:13%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:4%;top:8%"],
+    ["amb amb-flutter", AMB_WING, "left:62%;top:16%"],
+    ["amb amb-gull", AMB_GULL, "left:6%;top:28%"],
   ],
   mar: [
-    ["amb amb-gull", AMB_GULL, "left:68%;top:11%"],
-    ["amb amb-shimmer", AMB_WAVE, "left:12%;top:74%"],
+    ["amb amb-gull", AMB_GULL, "left:4%;top:12%"],
+    ["amb amb-spark", AMB_WAVE, "left:18%;top:70%"],
+    ["amb amb-spark amb-spark-b", AMB_WAVE, "left:62%;top:76%"],
+    ["amb amb-spark amb-spark-c", AMB_WAVE, "left:40%;top:64%"],
   ],
   otono: [
-    ["amb amb-leaf", AMB_LEAF, "left:10%;top:11%"],
-    ["amb amb-flutter", AMB_WING, "right:8%;top:16%"],
+    ["amb amb-leaf", AMB_LEAF, "left:8%;top:12%"],
+    ["amb amb-flutter", AMB_WING, "left:58%;top:18%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:6%;top:34%"],
   ],
   navidad: [
-    ["amb amb-spark", AMB_SPARK, "left:12%;top:10%"],
-    ["amb amb-spark amb-spark-b", AMB_SPARK, "right:14%;top:18%"],
+    ["amb amb-spark", AMB_SPARK, "left:12%;top:14%"],
+    ["amb amb-spark amb-spark-b", AMB_SPARK, "left:70%;top:22%"],
+    ["amb amb-spark amb-spark-c", AMB_SPARK, "left:28%;top:36%"],
+    ["amb amb-gull", AMB_GULL, "left:8%;top:48%"],
   ],
 };
 
@@ -163,7 +169,7 @@ const MAP_KEY = "busca-mapa";
 function mountWorldImage(img, id, sizes) {
   const base = import.meta.env?.BASE_URL ?? "./";
   img.src = `${base}mundos/${id}.jpg`;
-  img.srcset = `${base}mundos/${id}.jpg 720w, ${base}mundos/${id}@2x.webp 1440w`;
+  img.srcset = `${base}mundos/${id}.jpg 720w, ${base}mundos/${id}@2x.webp 1440w, ${base}mundos/${id}@4x.webp 2880w`;
   img.sizes = sizes;
   img.alt = "";
   img.draggable = false;
@@ -444,61 +450,126 @@ export function createShell(root, { words, grids, homeSeed }) {
     showChapter(BOOKS.findIndex((item) => item.id === book.id));
   }
 
-  function layoutStops(mode) {
+  function layoutStops(mode, viewW, viewH, island) {
     const count = JOURNEY.length;
+    const size = Math.max(120, island || Math.min(viewW * 0.62, 270));
+    const peek = size * 0.36;
     if (mode === "horizontal") {
-      const step = 176;
-      const pad = 90;
-      const width = pad * 2 + step * (count - 1);
+      const inset = 14;
+      const step = Math.max(size * 0.9, viewW - inset - peek);
+      const pad = size / 2 + inset;
+      const width = Math.ceil(pad + step * (count - 1) + size / 2 + inset);
       const stops = JOURNEY.map((stop, index) => ({
         ...stop,
         x: pad + index * step,
-        y: index % 2 === 0 ? 44 : 54,
+        y: index % 2 === 0 ? 32 : 68,
       }));
-      return { stops, width, height: 100, mode };
+      return { stops, width, height: viewH, mode, island: size };
     }
-    const step = 196;
-    const padTop = 78;
-    const padBottom = 108;
-    const height = padTop + padBottom + step * (count - 1);
+    const margin = 36;
+    const step = Math.max(size * 0.9, viewH - margin - peek);
+    const padTop = size / 2 + 36;
+    const padBottom = size / 2 + margin;
+    const height = Math.ceil(padTop + padBottom + step * (count - 1));
     const stops = JOURNEY.map((stop, index) => ({
       ...stop,
       x: index % 2 === 0 ? 34 : 66,
       y: height - padBottom - index * step,
     }));
-    return { stops, width: 100, height, mode };
+    return { stops, width: viewW, height, mode, island: size };
   }
 
-  function mapCurve(stops) {
-    let d = `M ${stops[0].x} ${stops[0].y}`;
-    for (let index = 1; index < stops.length; index += 1) {
-      const previous = stops[index - 1];
-      const next = stops[index];
-      const bow = index % 2 === 0 ? 5 : -5;
-      d += ` C ${previous.x + bow} ${previous.y + (next.y - previous.y) * 0.45}, ${next.x - bow} ${previous.y + (next.y - previous.y) * 0.55}, ${next.x} ${next.y}`;
+  function roadPoints(layout, width, height) {
+    const horizontal = layout.mode === "horizontal";
+    return layout.stops.map((stop) => ({
+      x: horizontal ? stop.x : (stop.x / 100) * width,
+      y: horizontal ? (stop.y / 100) * height : stop.y,
+    }));
+  }
+
+  function stitchCurve(points, radius) {
+    const cmds = [];
+    for (let index = 1; index < points.length; index += 1) {
+      const from = points[index - 1];
+      const to = points[index];
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const reach = Math.min(radius, len * 0.46);
+      const x0 = from.x + ux * reach;
+      const y0 = from.y + uy * reach;
+      const x1 = to.x - ux * reach;
+      const y1 = to.y - uy * reach;
+      const gap = Math.hypot(x1 - x0, y1 - y0);
+      const bow = (index % 2 === 0 ? -1 : 1) * Math.min(16, Math.max(6, gap * 0.14));
+      const mx = (x0 + x1) / 2 - uy * bow;
+      const my = (y0 + y1) / 2 + ux * bow;
+      cmds.push(`M ${x0.toFixed(1)} ${y0.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`);
     }
-    return d;
+    return cmds.join(" ");
   }
 
-  function mapRoad(layout) {
+  function blankRoad() {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "atlas-road");
-    svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
-    svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
-    const d = mapCurve(layout.stops);
-    for (const [className, width] of [["map-sand", "22"], ["map-cream", "8"]]) {
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("class", className);
-      path.setAttribute("d", d);
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke-width", width);
-      path.setAttribute("stroke-linecap", "round");
-      path.setAttribute("stroke-linejoin", "round");
-      path.setAttribute("vector-effect", "non-scaling-stroke");
-      svg.append(path);
-    }
     return svg;
+  }
+
+  function drawRoad(svg, layout, width, height, radius) {
+    if (width < 20 || height < 20) return;
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    const d = stitchCurve(roadPoints(layout, width, height), radius);
+    svg.replaceChildren();
+    const band = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    band.setAttribute("class", "atlas-band");
+    band.setAttribute("d", d);
+    band.setAttribute("fill", "none");
+    band.setAttribute("stroke-width", "12");
+    band.setAttribute("stroke-linecap", "round");
+    band.setAttribute("stroke-linejoin", "round");
+    const stitch = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    stitch.setAttribute("class", "atlas-stitch");
+    stitch.setAttribute("d", d);
+    stitch.setAttribute("fill", "none");
+    stitch.setAttribute("stroke-width", "3");
+    stitch.setAttribute("stroke-linecap", "round");
+    stitch.setAttribute("stroke-linejoin", "round");
+    stitch.setAttribute("stroke-dasharray", "7 10");
+    svg.append(band, stitch);
+  }
+
+  function drawLife(layer, layout, width, height) {
+    const points = roadPoints(layout, width, height);
+    const marks = [
+      ["map-bird", AMB_GULL, 0, 0.42, 1, 34, 16],
+      ["map-cloud", AMB_CLOUD, 0, 0.64, -1, 78, 40],
+      ["map-cloud map-cloud-1", AMB_CLOUD, 3, 0.5, 1, 78, 40],
+      ["map-cloud map-cloud-2", AMB_CLOUD, 7, 0.5, -1, 78, 40],
+      ["map-cloud map-cloud-3", AMB_CLOUD, 11, 0.5, 1, 78, 40],
+    ];
+    layer.replaceChildren();
+    marks.forEach(([className, html, index, along, side, markW, markH], nth) => {
+      const from = points[index];
+      const to = points[index + 1];
+      if (!from || !to) return;
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const off = (className.includes("bird") ? 48 : 62) * side;
+      const x = from.x + dx * along + (-dy / len) * off;
+      const y = from.y + dy * along + (dx / len) * off;
+      const bit = document.createElement("span");
+      bit.className = `map-amb ${className}`;
+      bit.style.left = `${x - markW / 2}px`;
+      bit.style.top = `${y - markH / 2}px`;
+      bit.style.animationDelay = `${-nth * 3.2}s`;
+      bit.innerHTML = html;
+      layer.append(bit);
+    });
   }
 
   function worldButton(stop, here, index, mode) {
@@ -515,7 +586,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const art = document.createElement("span");
     art.className = "world-art";
     const img = document.createElement("img");
-    mountWorldImage(img, stop.id, "180px");
+    mountWorldImage(img, stop.id, "(min-resolution: 2dppx) 480px, 280px");
     art.append(img);
     const name = document.createElement("span");
     name.className = "world-name";
@@ -556,19 +627,47 @@ export function createShell(root, { words, grids, homeSeed }) {
     holder.className = "inked-hold";
     if (here.level) mountColored(holder, here.level.word);
     const paint = (mode) => {
-      const layout = layoutStops(mode);
       vertical.setAttribute("aria-pressed", mode === "vertical" ? "true" : "false");
       horizontal.setAttribute("aria-pressed", mode === "horizontal" ? "true" : "false");
       scroll.className = `atlas-scroll is-${mode}`;
       const sheet = document.createElement("div");
       sheet.className = `atlas-sheet is-${mode}`;
+      const road = blankRoad();
+      const life = document.createElement("div");
+      life.className = "map-life";
+      life.setAttribute("aria-hidden", "true");
+      const guessW = Math.max(280, scroll.clientWidth || window.innerWidth - 28);
+      const guessH = Math.max(280, scroll.clientHeight || Math.round(window.innerHeight * 0.56));
+      let layout = layoutStops(mode, guessW, guessH, Math.min(window.innerWidth * 0.62, 270));
       if (mode === "horizontal") sheet.style.width = `${layout.width}px`;
       else sheet.style.height = `${layout.height}px`;
-      sheet.append(mapRoad(layout));
+      sheet.append(road, life);
       layout.stops.forEach((stop, index) => sheet.append(worldButton(stop, here, index, mode)));
       scroll.replaceChildren(sheet);
-      settleAtlas(atlas);
-      requestAnimationFrame(() => requestAnimationFrame(() => guide.sync()));
+      const refit = () => {
+        const viewW = scroll.clientWidth;
+        const viewH = scroll.clientHeight;
+        if (viewW < 40 || viewH < 40) return;
+        const island = sheet.querySelector(".world")?.offsetWidth || Math.min(window.innerWidth * 0.62, 270);
+        layout = layoutStops(mode, viewW, viewH, island);
+        if (mode === "horizontal") sheet.style.width = `${layout.width}px`;
+        else sheet.style.height = `${layout.height}px`;
+        const buttons = [...sheet.querySelectorAll(".world")];
+        layout.stops.forEach((stop, index) => {
+          const button = buttons[index];
+          if (!button) return;
+          button.style.left = mode === "horizontal" ? `${stop.x}px` : `${stop.x}%`;
+          button.style.top = mode === "horizontal" ? `${stop.y}%` : `${stop.y}px`;
+        });
+        const width = sheet.clientWidth;
+        const height = sheet.clientHeight;
+        drawRoad(road, layout, width, height, island / 2);
+        drawLife(life, layout, width, height);
+        settleAtlas(atlas);
+        guide.sync();
+      };
+      refit();
+      requestAnimationFrame(() => requestAnimationFrame(refit));
     };
     vertical.addEventListener("click", () => {
       if (mapMode() === "vertical") return;
@@ -712,14 +811,27 @@ export function createShell(root, { words, grids, homeSeed }) {
     const here = scroll.querySelector(".isle.is-here") || scroll.querySelector(".isle");
     const horizontal = scroll.classList.contains("is-horizontal");
     const go = () => {
-      if (!here || !scroll.clientHeight) {
+      const nodes = [...scroll.querySelectorAll(".isle")];
+      const current = here && nodes.includes(here) ? here : nodes[0];
+      if (!current || !scroll.clientHeight) {
         if (!horizontal) scroll.scrollTop = scroll.scrollHeight;
         return;
       }
+      const next = nodes[nodes.indexOf(current) + 1];
+      const frame = scroll.getBoundingClientRect();
+      if (!next) {
+        const box = current.getBoundingClientRect();
+        if (horizontal) scroll.scrollLeft += box.left - frame.left - 14;
+        else scroll.scrollTop += box.bottom - frame.bottom + 28;
+        return;
+      }
+      const ahead = next.getBoundingClientRect();
       if (horizontal) {
-        scroll.scrollLeft = Math.max(0, here.offsetLeft - scroll.clientWidth / 2 + here.offsetWidth / 2);
+        const visible = ahead.width * 0.36;
+        scroll.scrollLeft += ahead.left - (frame.right - visible);
       } else {
-        scroll.scrollTop = Math.max(0, here.offsetTop - scroll.clientHeight / 2 + here.offsetHeight / 2);
+        const visible = ahead.height * 0.36;
+        scroll.scrollTop += ahead.top - (frame.top - (ahead.height - visible));
       }
     };
     go();
@@ -923,7 +1035,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     layer.className = "chapter-scene";
     layer.setAttribute("aria-hidden", "true");
     const img = document.createElement("img");
-    mountWorldImage(img, bookId, "(min-resolution: 2.5dppx) 480px, 720px");
+    mountWorldImage(img, bookId, "(min-resolution: 2dppx) 1400px, 720px");
     layer.append(img);
     for (const [className, html, pos] of AMBIENT[bookId] || []) {
       const bit = document.createElement("span");
@@ -942,7 +1054,10 @@ export function createShell(root, { words, grids, homeSeed }) {
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
     svg.style.setProperty("--road", roadColor(bookId));
-    for (const [className, width] of [["road-bed", "26"], ["road-cream", "10"]]) {
+    for (const [className, width, dash] of [
+      ["trail trail-soft", "5", "0.5 9"],
+      ["trail", "2.2", "1.5 5.4"],
+    ]) {
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("class", className);
       path.setAttribute("d", layout.road);
@@ -950,6 +1065,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       path.setAttribute("stroke-width", width);
       path.setAttribute("stroke-linecap", "round");
       path.setAttribute("stroke-linejoin", "round");
+      path.setAttribute("stroke-dasharray", dash);
       path.setAttribute("vector-effect", "non-scaling-stroke");
       path.setAttribute("pathLength", "100");
       svg.append(path);
@@ -1094,7 +1210,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     const size = albumPageSize();
     const pageCount = Math.max(1, Math.ceil(pages.length / size) || 1);
     albumPage = Math.max(0, Math.min(albumPage, pageCount - 1));
-    const slice = pages.slice(albumPage * size, albumPage * size + size);
 
     homeRoot.replaceChildren();
     const view = document.createElement("div");
@@ -1145,45 +1260,66 @@ export function createShell(root, { words, grids, homeSeed }) {
       line.textContent = "Cuando termines un nivel, la página se queda aquí.";
       paper.append(grid, line);
     } else {
-      slice.forEach((page, index) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "polaroid";
-        button.style.setProperty("--tilt", `${[-2, 1.6, -1.2, 2, -1.8, 1.1][index % 6]}deg`);
-        const photo = document.createElement("span");
-        photo.className = "polaroid-photo";
-        const img = document.createElement("img");
-        img.src = page.image;
-        img.alt = "";
-        photo.append(img);
-        const caption = document.createElement("b");
-        caption.textContent = titleWord(page.word) || page.title || "Dibujo";
-        button.append(photo, caption);
-        const when = formatPainted(paintedOn(page));
-        if (when || page.kind === "daily") {
-          const foot = document.createElement("span");
-          foot.className = "polaroid-foot";
-          if (when) {
-            const small = document.createElement("small");
-            small.textContent = when;
-            foot.append(small);
+      const viewport = document.createElement("div");
+      viewport.className = "album-viewport";
+      const track = document.createElement("div");
+      track.className = "album-track";
+      const tilts = [-2, 1.6, -1.2, 2, -1.8, 1.1];
+      for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+        const sheet = document.createElement("div");
+        sheet.className = "album-page";
+        const pageGrid = document.createElement("div");
+        pageGrid.className = "polaroid-grid";
+        pages.slice(pageIndex * size, pageIndex * size + size).forEach((page, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "polaroid";
+          button.style.setProperty("--tilt", `${tilts[index % tilts.length]}deg`);
+          const photo = document.createElement("span");
+          photo.className = "polaroid-photo";
+          const img = document.createElement("img");
+          img.src = page.image;
+          img.alt = "";
+          photo.append(img);
+          const caption = document.createElement("b");
+          caption.textContent = titleWord(page.word) || page.title || "Dibujo";
+          button.append(photo, caption);
+          const when = formatPainted(paintedOn(page));
+          if (when || page.kind === "daily") {
+            const foot = document.createElement("span");
+            foot.className = "polaroid-foot";
+            if (when) {
+              const small = document.createElement("small");
+              small.textContent = when;
+              foot.append(small);
+            }
+            if (page.kind === "daily") {
+              button.classList.add("is-reto");
+              const mark = document.createElement("span");
+              mark.className = "reto-mark";
+              mark.innerHTML = `${RETO_MARK}<span>Reto</span>`;
+              foot.append(mark);
+            }
+            button.append(foot);
           }
-          if (page.kind === "daily") {
-            button.classList.add("is-reto");
-            const mark = document.createElement("span");
-            mark.className = "reto-mark";
-            mark.innerHTML = `${RETO_MARK}<span>Reto</span>`;
-            foot.append(mark);
-          }
-          button.append(foot);
-        }
-        button.addEventListener("click", () => openViewer(page));
-        grid.append(button);
-      });
-      paper.append(grid);
+          button.addEventListener("click", () => openViewer(page));
+          pageGrid.append(button);
+        });
+        sheet.append(pageGrid);
+        track.append(sheet);
+      }
+      viewport.append(track);
+      const dots = document.createElement("div");
+      dots.className = "album-dots";
+      const dotButtons = [];
+      const placeTrack = (animate) => {
+        const width = viewport.clientWidth || 1;
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        track.classList.toggle("is-snap", Boolean(animate) && !calm);
+        track.style.transform = `translate3d(${-albumPage * width}px,0,0)`;
+        dotButtons.forEach((button, index) => button.classList.toggle("on", index === albumPage));
+      };
       if (pageCount > 1) {
-        const dots = document.createElement("div");
-        dots.className = "album-dots";
         for (let dot = 0; dot < pageCount; dot += 1) {
           const button = document.createElement("button");
           button.type = "button";
@@ -1191,12 +1327,66 @@ export function createShell(root, { words, grids, homeSeed }) {
           button.setAttribute("aria-label", `Página ${dot + 1}`);
           button.addEventListener("click", () => {
             albumPage = dot;
-            renderAlbum(albumPages);
+            placeTrack(true);
           });
+          dotButtons.push(button);
           dots.append(button);
         }
-        paper.append(dots);
+        let drag = null;
+        let suppressClick = false;
+        viewport.addEventListener("pointerdown", (event) => {
+          if (event.button != null && event.button !== 0) return;
+          drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, lock: "" };
+          track.classList.remove("is-snap");
+          try {
+            viewport.setPointerCapture(event.pointerId);
+          } catch {
+            /* el dedo sigue aunque el gesto salga de la página */
+          }
+        });
+        viewport.addEventListener("pointermove", (event) => {
+          if (!drag || event.pointerId !== drag.id) return;
+          drag.dx = event.clientX - drag.x;
+          drag.dy = event.clientY - drag.y;
+          if (!drag.lock && (Math.abs(drag.dx) > 8 || Math.abs(drag.dy) > 8)) {
+            drag.lock = Math.abs(drag.dx) > Math.abs(drag.dy) ? "x" : "y";
+          }
+          if (drag.lock !== "x") return;
+          const width = viewport.clientWidth || 1;
+          let shift = -albumPage * width + drag.dx;
+          const min = -(pageCount - 1) * width;
+          if (shift > 0) shift *= 0.35;
+          if (shift < min) shift = min + (shift - min) * 0.35;
+          track.style.transform = `translate3d(${shift}px,0,0)`;
+        });
+        const endDrag = (event) => {
+          if (!drag || event.pointerId !== drag.id) return;
+          const width = viewport.clientWidth || 1;
+          const horizontal = drag.lock === "x";
+          if (horizontal && Math.abs(drag.dx) > 10) suppressClick = true;
+          if (horizontal && Math.abs(drag.dx) > Math.max(48, width * 0.18)) {
+            albumPage += drag.dx < 0 ? 1 : -1;
+            albumPage = Math.max(0, Math.min(albumPage, pageCount - 1));
+          }
+          drag = null;
+          placeTrack(true);
+        };
+        viewport.addEventListener("pointerup", endDrag);
+        viewport.addEventListener("pointercancel", endDrag);
+        viewport.addEventListener("click", (event) => {
+          if (!suppressClick) return;
+          event.preventDefault();
+          event.stopPropagation();
+          suppressClick = false;
+        }, true);
+        if (typeof ResizeObserver === "function") {
+          const watcher = new ResizeObserver(() => placeTrack(false));
+          watcher.observe(viewport);
+        }
       }
+      paper.append(viewport);
+      if (pageCount > 1) paper.append(dots);
+      requestAnimationFrame(() => placeTrack(false));
     }
     view.append(header, paper);
     homeRoot.append(view);
