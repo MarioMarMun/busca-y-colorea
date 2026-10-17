@@ -32,6 +32,13 @@ describe("recorrido", () => {
     assert.match(shell, /className = "atlas"/);
     assert.match(shell, /mountColored/);
     assert.match(shell, /view.append\(header, atlas, play, daily\)/);
+    assert.match(shell, /1440w/);
+    assert.match(shell, /formatPainted/);
+    assert.match(shell, /polaroid-foot/);
+    const art = css.slice(css.indexOf(".world-art img {"), css.indexOf(".world-art img {") + 420);
+    assert.match(art, /object-fit: contain/);
+    assert.equal(/object-fit:\s*cover/.test(art), false);
+    assert.match(art, /#000 82%/);
     assert.match(tutorial, /Saltar/);
     assert.match(settings, /Ver el tutorial/);
     assert.equal(tutorialPending({ completed: [], seen: [] }), true);

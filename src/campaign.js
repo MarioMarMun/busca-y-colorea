@@ -6,7 +6,7 @@
 export const CAMPAIGN_KEY = "busca-camino";
 
 export function emptyProgress() {
-  return { completed: [], daily: [], seen: [], stars: {}, times: {} };
+  return { completed: [], daily: [], seen: [], stars: {}, times: {}, painted: {} };
 }
 
 function cleanStars(raw) {
@@ -33,7 +33,17 @@ export function normalizeProgress(raw) {
   }
   progress.stars = cleanStars(raw.stars);
   progress.times = cleanTimes(raw.times);
+  progress.painted = cleanPainted(raw.painted);
   return progress;
+}
+
+function cleanPainted(raw) {
+  const painted = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return painted;
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof key === "string" && key.includes(":") && /^\d{4}-\d{2}-\d{2}$/.test(value)) painted[key] = value;
+  }
+  return painted;
 }
 
 function cleanTimes(raw) {
@@ -101,6 +111,15 @@ export function withBestTime(progress, id, ms) {
   if (typeof id !== "string" || !id.includes(":") || value < 1) return next;
   const prev = Number(next.times[id]) || 0;
   next.times[id] = prev ? Math.min(prev, value) : value;
+  return next;
+}
+
+/** Primera vez que se termina. Repetir no cambia el día. */
+export function withPainted(progress, id, dateKey) {
+  const next = normalizeProgress(progress);
+  if (typeof id !== "string" || !id.includes(":")) return next;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || "")) return next;
+  if (!next.painted[id]) next.painted[id] = dateKey;
   return next;
 }
 

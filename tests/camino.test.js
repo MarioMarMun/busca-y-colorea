@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BOOKS, bookProgress, isBookComplete, isLevelOpen, levelId, levelSeed } from "../src/books.js";
-import { emptyProgress, loadProgress, normalizeProgress, saveProgress, withDaily, withLevel, withSeen, withStars } from "../src/campaign.js";
+import { emptyProgress, loadProgress, normalizeProgress, saveProgress, withDaily, withLevel, withPainted, withSeen, withStars } from "../src/campaign.js";
 import { dailySpec, madridDateKey, monthGrid, shiftDateKey, streakEnding, streakLabel } from "../src/daily.js";
 import { drawingFor } from "../src/drawings.js";
 import { trimOldest } from "../src/gallery.js";
@@ -144,6 +144,11 @@ describe("guardado", () => {
     assert.equal(withStars(starred, "animales:0", 3).stars["animales:0"], 3);
     saveProgress(starred, storage);
     assert.equal(loadProgress(storage).stars["animales:0"], 2);
+    const painted = withPainted(emptyProgress(), "animales:0", "2026-10-17");
+    assert.equal(painted.painted["animales:0"], "2026-10-17");
+    assert.equal(withPainted(painted, "animales:0", "2026-11-01").painted["animales:0"], "2026-10-17");
+    assert.equal(withPainted(painted, "animales:0", "ayer").painted["animales:0"], "2026-10-17");
+    assert.deepEqual(normalizeProgress({ painted: { "mar:1": "2026-10-17", nope: "no" } }).painted, { "mar:1": "2026-10-17" });
     assert.deepEqual(normalizeProgress({ stars: { "animales:0": 4, nope: 2 } }).stars, {});
     const rows = Array.from({ length: 5 }, (_, index) => ({ id: `p${index}`, at: index }));
     assert.deepEqual(trimOldest(rows, 3), ["p0", "p1"]);

@@ -5,7 +5,7 @@
 
 import { createAudio } from "./audio.js";
 import { BOOKS, bookById, bookProgress, isBookComplete, levelId, levelSeed } from "./books.js";
-import { loadProgress, saveProgress, withBestTime, withDaily, withLevel, withSeen, withStars } from "./campaign.js";
+import { loadProgress, saveProgress, withBestTime, withDaily, withLevel, withPainted, withSeen, withStars } from "./campaign.js";
 import {
   countdownLabel,
   dailySpec,
@@ -61,6 +61,46 @@ function titleWord(word) {
   if (!text) return "";
   return text.charAt(0) + text.slice(1).toLocaleLowerCase("es-ES");
 }
+
+function formatPainted(dateKey) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || "")) return "";
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Intl.DateTimeFormat("es-ES", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+const RETO_MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.4" fill="#e4c48a"/><g fill="none" stroke="#b89a68" stroke-width="1.4" stroke-linecap="round"><path d="M12 3.6v2.1M12 18.3v2.1M3.6 12h2.1M18.3 12h2.1M6.1 6.1l1.5 1.5M16.4 16.4l1.5 1.5M17.9 6.1l-1.5 1.5M7.6 16.4 6.1 17.9"/></g></svg>`;
+const SCROLL_LEAF = `<svg class="map-scroll-leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c3.2 4.6 7.2 6.4 7.2 11.2a7.2 7.2 0 0 1-14.4 0C4.8 8.6 8.8 6.8 12 2.2Z" fill="#9dcc78" stroke="#5f7d45" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 8.2v9.2" stroke="#5f7d45" stroke-width="1.1" stroke-linecap="round"/></svg>`;
+const SCROLL_HINT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="#8a5a32" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const AMB_CLOUD = `<svg viewBox="0 0 64 32" aria-hidden="true"><ellipse cx="24" cy="20" rx="14" ry="8" fill="#fff"/><ellipse cx="40" cy="18" rx="16" ry="9" fill="#fff"/><ellipse cx="32" cy="13" rx="11" ry="8" fill="#fff"/></svg>`;
+const AMB_WING = `<svg viewBox="0 0 32 18" aria-hidden="true"><ellipse cx="9" cy="9" rx="8" ry="5.5" fill="#f3c3cf"/><ellipse cx="23" cy="9" rx="8" ry="5.5" fill="#e4c4ee"/><rect x="15" y="5" width="2" height="9" rx="1" fill="#6b5344"/></svg>`;
+const AMB_GULL = `<svg viewBox="0 0 36 16" aria-hidden="true"><path d="M2 11c6-7 10-7 16-2 6-5 10-5 16-1" fill="none" stroke="#8aa4b8" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const AMB_WAVE = `<svg viewBox="0 0 80 18" aria-hidden="true"><path d="M2 6c6 4 10 4 16 0s10-4 16 0 10 4 16 0 10-4 16 0" fill="none" stroke="#7eb8c9" stroke-width="1.6" stroke-linecap="round"/><path d="M2 12c6 3 10 3 16 0s10-3 16 0 10 3 16 0 10-3 16 0" fill="none" stroke="#c5e4ee" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+const AMB_LEAF = `<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 2c4 6 8 8 8 13a8 8 0 0 1-16 0C2 10 6 8 10 2Z" fill="#e0a05a"/><path d="M10 8v11" stroke="#a56b32" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>`;
+const AMB_SPARK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 9.2 5.6 13.6 6.8 9.2 8.2 8 12.8 6.8 8.2 2.4 6.8 6.8 5.6Z" fill="#f6d78a"/></svg>`;
+
+const AMBIENT = {
+  animales: [
+    ["amb amb-cloud", AMB_CLOUD, "left:7%;top:6%"],
+    ["amb amb-flutter", AMB_WING, "right:9%;top:13%"],
+  ],
+  mar: [
+    ["amb amb-gull", AMB_GULL, "left:68%;top:11%"],
+    ["amb amb-shimmer", AMB_WAVE, "left:12%;top:74%"],
+  ],
+  otono: [
+    ["amb amb-leaf", AMB_LEAF, "left:10%;top:11%"],
+    ["amb amb-flutter", AMB_WING, "right:8%;top:16%"],
+  ],
+  navidad: [
+    ["amb amb-spark", AMB_SPARK, "left:12%;top:10%"],
+    ["amb amb-spark amb-spark-b", AMB_SPARK, "right:14%;top:18%"],
+  ],
+};
 
 function bubble(text, className = "") {
   const el = document.createElement("span");
@@ -120,9 +160,14 @@ function artSrc(word) {
 
 const MAP_KEY = "busca-mapa";
 
-function worldSrc(id) {
+function mountWorldImage(img, id, sizes) {
   const base = import.meta.env?.BASE_URL ?? "./";
-  return `${base}mundos/${id}.jpg`;
+  img.src = `${base}mundos/${id}.jpg`;
+  img.srcset = `${base}mundos/${id}.jpg 720w, ${base}mundos/${id}@2x.webp 1440w`;
+  img.sizes = sizes;
+  img.alt = "";
+  img.draggable = false;
+  img.decoding = "async";
 }
 
 function mapMode() {
@@ -470,9 +515,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const art = document.createElement("span");
     art.className = "world-art";
     const img = document.createElement("img");
-    img.src = worldSrc(stop.id);
-    img.alt = "";
-    img.draggable = false;
+    mountWorldImage(img, stop.id, "180px");
     art.append(img);
     const name = document.createElement("span");
     name.className = "world-name";
@@ -508,6 +551,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     toggle.append(vertical, horizontal);
     const scroll = document.createElement("div");
     scroll.className = "atlas-scroll";
+    const guide = mapGuide(scroll);
     const holder = document.createElement("span");
     holder.className = "inked-hold";
     if (here.level) mountColored(holder, here.level.word);
@@ -524,6 +568,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       layout.stops.forEach((stop, index) => sheet.append(worldButton(stop, here, index, mode)));
       scroll.replaceChildren(sheet);
       settleAtlas(atlas);
+      requestAnimationFrame(() => requestAnimationFrame(() => guide.sync()));
     };
     vertical.addEventListener("click", () => {
       if (mapMode() === "vertical") return;
@@ -535,9 +580,130 @@ export function createShell(root, { words, grids, homeSeed }) {
       saveMapMode("horizontal");
       paint("horizontal");
     });
-    atlas.append(toggle, scroll, holder);
+    atlas.append(toggle, scroll, guide.root, holder);
     paint(mapMode());
     return atlas;
+  }
+
+  function mapGuide(scroll) {
+    const root = document.createElement("div");
+    root.className = "map-scroll";
+    root.hidden = true;
+    root.setAttribute("aria-hidden", "true");
+    const track = document.createElement("div");
+    track.className = "map-scroll-track";
+    const thumb = document.createElement("div");
+    thumb.className = "map-scroll-thumb";
+    thumb.innerHTML = SCROLL_LEAF;
+    track.append(thumb);
+    const hint = document.createElement("i");
+    hint.className = "map-scroll-hint";
+    hint.hidden = true;
+    hint.innerHTML = SCROLL_HINT;
+    root.append(track, hint);
+    let hinted = false;
+    try {
+      hinted = sessionStorage.getItem("busca-map-hint") === "1";
+    } catch {
+      /* sesión privada */
+    }
+
+    const sync = () => {
+      const vertical = scroll.classList.contains("is-vertical");
+      root.classList.toggle("is-vertical", vertical);
+      root.classList.toggle("is-horizontal", !vertical);
+      const view = vertical ? scroll.clientHeight : scroll.clientWidth;
+      const full = vertical ? scroll.scrollHeight : scroll.scrollWidth;
+      const pos = vertical ? scroll.scrollTop : scroll.scrollLeft;
+      const span = full - view;
+      if (span <= 2 || view <= 0) {
+        root.hidden = true;
+        return;
+      }
+      root.hidden = false;
+      const trackLen = vertical ? track.clientHeight : track.clientWidth;
+      if (trackLen <= 0) {
+        if (!root.dataset.wait) {
+          root.dataset.wait = "1";
+          requestAnimationFrame(() => {
+            root.dataset.wait = "";
+            sync();
+          });
+        }
+        return;
+      }
+      const thumbLen = Math.max(48, Math.round((trackLen * view) / full));
+      const room = Math.max(1, trackLen - thumbLen);
+      const offset = Math.round((pos / span) * room);
+      if (vertical) {
+        thumb.style.width = "20px";
+        thumb.style.height = `${thumbLen}px`;
+        thumb.style.transform = `translate(-50%, ${offset}px)`;
+      } else {
+        thumb.style.width = `${thumbLen}px`;
+        thumb.style.height = "20px";
+        thumb.style.transform = `translate(${offset}px, -50%)`;
+      }
+      if (!hinted) {
+        hinted = true;
+        try {
+          sessionStorage.setItem("busca-map-hint", "1");
+        } catch {
+          /* sesión privada */
+        }
+        const towardEnd = span - pos >= pos;
+        hint.hidden = false;
+        hint.classList.toggle("is-end", towardEnd);
+        hint.style.setProperty("--hx", vertical ? "0px" : towardEnd ? "4px" : "-4px");
+        hint.style.setProperty("--hy", vertical ? (towardEnd ? "4px" : "-4px") : "0px");
+        const angle = vertical ? (towardEnd ? 180 : 0) : towardEnd ? 90 : -90;
+        const arrow = hint.querySelector("svg");
+        if (arrow) arrow.style.transform = `rotate(${angle}deg)`;
+        window.setTimeout(() => {
+          hint.hidden = true;
+        }, 2800);
+      }
+    };
+
+    scroll.addEventListener("scroll", sync, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      const watcher = new ResizeObserver(() => sync());
+      watcher.observe(scroll);
+    }
+    thumb.addEventListener("pointerdown", (event) => {
+      if (event.button != null && event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const vertical = scroll.classList.contains("is-vertical");
+      const start = vertical ? event.clientY : event.clientX;
+      const origin = vertical ? scroll.scrollTop : scroll.scrollLeft;
+      const span = vertical ? scroll.scrollHeight - scroll.clientHeight : scroll.scrollWidth - scroll.clientWidth;
+      const trackLen = vertical ? track.clientHeight : track.clientWidth;
+      const thumbLen = vertical ? thumb.offsetHeight : thumb.offsetWidth;
+      const room = Math.max(1, trackLen - thumbLen);
+      const move = (ev) => {
+        const delta = (vertical ? ev.clientY : ev.clientX) - start;
+        const next = origin + (delta / room) * span;
+        if (vertical) scroll.scrollTop = next;
+        else scroll.scrollLeft = next;
+      };
+      const up = () => {
+        thumb.classList.remove("is-drag");
+        thumb.removeEventListener("pointermove", move);
+        thumb.removeEventListener("pointerup", up);
+        thumb.removeEventListener("pointercancel", up);
+      };
+      thumb.classList.add("is-drag");
+      thumb.addEventListener("pointermove", move);
+      thumb.addEventListener("pointerup", up);
+      thumb.addEventListener("pointercancel", up);
+      try {
+        thumb.setPointerCapture(event.pointerId);
+      } catch {
+        /* el dedo sigue por los eventos de la ventana */
+      }
+    });
+    return { root, sync };
   }
 
   function settleAtlas(atlas) {
@@ -757,10 +923,15 @@ export function createShell(root, { words, grids, homeSeed }) {
     layer.className = "chapter-scene";
     layer.setAttribute("aria-hidden", "true");
     const img = document.createElement("img");
-    img.src = worldSrc(bookId);
-    img.alt = "";
-    img.draggable = false;
+    mountWorldImage(img, bookId, "(min-resolution: 2.5dppx) 480px, 720px");
     layer.append(img);
+    for (const [className, html, pos] of AMBIENT[bookId] || []) {
+      const bit = document.createElement("span");
+      bit.className = className;
+      bit.style.cssText = pos;
+      bit.innerHTML = html;
+      layer.append(bit);
+    }
     board.append(layer);
   }
 
@@ -898,6 +1069,26 @@ export function createShell(root, { words, grids, homeSeed }) {
     return window.matchMedia("(min-width: 700px)").matches ? 9 : 6;
   }
 
+  function paintedOn(page) {
+    if (page?.kind === "level" && page.bookId != null && Number.isInteger(page.levelIndex)) {
+      const stored = progress.painted?.[levelId(page.bookId, page.levelIndex)];
+      if (stored) return stored;
+    }
+    if (page?.kind === "daily" && page.dateKey) {
+      const stored = progress.painted?.[`daily:${page.dateKey}`];
+      if (stored) return stored;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(page.dateKey)) return page.dateKey;
+    }
+    if (typeof page?.at === "number" && page.at > 0) {
+      try {
+        return madridDateKey(new Date(page.at));
+      } catch {
+        return "";
+      }
+    }
+    return "";
+  }
+
   function renderAlbum(pages) {
     albumPages = pages;
     const size = albumPageSize();
@@ -967,14 +1158,25 @@ export function createShell(root, { words, grids, homeSeed }) {
         photo.append(img);
         const caption = document.createElement("b");
         caption.textContent = titleWord(page.word) || page.title || "Dibujo";
-        const small = document.createElement("small");
-        const stored =
-          page.kind === "level"
-            ? starsOn(progress.stars, levelId(page.bookId, page.levelIndex), progress.completed) || page.stars || 1
-            : 0;
-        small.textContent =
-          page.kind === "level" ? (stored === 1 ? "1 estrella" : `${stored} estrellas`) : page.title || "Reto";
-        button.append(photo, caption, small);
+        button.append(photo, caption);
+        const when = formatPainted(paintedOn(page));
+        if (when || page.kind === "daily") {
+          const foot = document.createElement("span");
+          foot.className = "polaroid-foot";
+          if (when) {
+            const small = document.createElement("small");
+            small.textContent = when;
+            foot.append(small);
+          }
+          if (page.kind === "daily") {
+            button.classList.add("is-reto");
+            const mark = document.createElement("span");
+            mark.className = "reto-mark";
+            mark.innerHTML = `${RETO_MARK}<span>Reto</span>`;
+            foot.append(mark);
+          }
+          button.append(foot);
+        }
         button.addEventListener("click", () => openViewer(page));
         grid.append(button);
       });
@@ -1352,8 +1554,12 @@ export function createShell(root, { words, grids, homeSeed }) {
           const id = levelId(info.bookId, info.levelIndex);
           progress = withLevel(progress, id);
           progress = withStars(progress, id, info.stars || 1);
+          progress = withPainted(progress, id, madridDateKey());
         }
-        if (info.kind === "daily" && info.dateKey) progress = withDaily(progress, info.dateKey);
+        if (info.kind === "daily" && info.dateKey) {
+          progress = withDaily(progress, info.dateKey);
+          progress = withPainted(progress, `daily:${info.dateKey}`, info.dateKey);
+        }
         const fresh = freshRewards(progress, BOOKS, todayKey());
         progress = withSeen(progress, fresh.map((reward) => reward.id));
         progress = saveProgress(progress);

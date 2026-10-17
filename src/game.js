@@ -1985,19 +1985,21 @@ export function createGame(root, options) {
   }
 
   function snapshotPage() {
-    const board = drawBoardCanvas();
-    const showDrawing = finaleColoring && !els.finale.hidden;
-    if (!showDrawing) return board.toDataURL("image/jpeg", 0.72);
-    const out = document.createElement("canvas");
-    const frame = Math.round(board.width * 0.92);
-    out.width = board.width;
-    out.height = board.height + frame + 16;
-    const ctx = out.getContext("2d");
-    ctx.fillStyle = "#fffdf8";
-    ctx.fillRect(0, 0, out.width, out.height);
-    ctx.drawImage(board, 0, 0);
-    ctx.drawImage(els.finaleCanvas, (board.width - frame) / 2, board.height + 10, frame, frame);
-    return out.toDataURL("image/jpeg", 0.72);
+    flushPaint();
+    const source = !els.finale.hidden && els.finaleCanvas.width > 2
+      ? els.finaleCanvas
+      : sceneCanvas();
+    if (source && source.width > 2 && source.height > 2) {
+      const out = document.createElement("canvas");
+      out.width = source.width;
+      out.height = source.height;
+      const ctx = out.getContext("2d");
+      ctx.fillStyle = "#f7f1e6";
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(source, 0, 0);
+      return out.toDataURL("image/jpeg", 0.86);
+    }
+    return drawBoardCanvas().toDataURL("image/jpeg", 0.72);
   }
 
   function lettersAreFull() {
