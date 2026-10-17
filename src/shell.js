@@ -18,8 +18,7 @@ import {
   streakLabel,
   weekStrip,
 } from "./daily.js";
-import { chapterScene, pathDecor } from "./doodles.js";
-import { dioramaMarkup, islandMarkup, trailMarkup } from "./diorama.js";
+import { dioramaMarkup } from "./diorama.js";
 import { mountColored } from "./preview.js";
 import { drawingFor } from "./drawings.js";
 import { createGame } from "./game.js";
@@ -117,6 +116,29 @@ function artSrc(word) {
   if (!drawing) return "";
   const base = import.meta.env?.BASE_URL ?? "./";
   return `${base}${drawing.image}`;
+}
+
+const MAP_KEY = "busca-mapa";
+
+function worldSrc(id) {
+  const base = import.meta.env?.BASE_URL ?? "./";
+  return `${base}mundos/${id}.jpg`;
+}
+
+function mapMode() {
+  try {
+    return localStorage.getItem(MAP_KEY) === "horizontal" ? "horizontal" : "vertical";
+  } catch {
+    return "vertical";
+  }
+}
+
+function saveMapMode(mode) {
+  try {
+    localStorage.setItem(MAP_KEY, mode);
+  } catch {
+    /* Safari privado a veces no deja escribir. */
+  }
 }
 
 export function createShell(root, { words, grids, homeSeed }) {
@@ -341,75 +363,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     { id: "pradera", x: 30, soon: "Pradera" },
   ];
 
-  function layoutJourney() {
-    const step = 198;
-    const padTop = 110;
-    const padBottom = 200;
-    const count = JOURNEY.length;
-    const height = padTop + padBottom + step * (count - 1);
-    const stops = JOURNEY.map((stop, index) => {
-      const fromTop = count - 1 - index;
-      return {
-        ...stop,
-        y: padTop + fromTop * step,
-        far: fromTop < 5,
-        mist: fromTop < 2,
-      };
-    });
-    return { stops, height };
-  }
-
-  function channelX(stop) {
-    return stop.x < 50 ? Math.min(47, stop.x + 16) : Math.max(53, stop.x - 16);
-  }
-
-  function journeyCurve(stops) {
-    const first = channelX(stops[0]);
-    let d = `M ${first} ${stops[0].y}`;
-    for (let index = 1; index < stops.length; index += 1) {
-      const previous = stops[index - 1];
-      const next = stops[index];
-      const ax = channelX(previous);
-      const bx = channelX(next);
-      const midY = (previous.y + next.y) / 2;
-      const bow = [ -8, 10, -4, 7 ][index % 4];
-      const midX = Math.min(62, Math.max(38, (ax + bx) / 2 + bow));
-      d += ` C ${ax + bow * 0.3} ${previous.y + (midY - previous.y) * 0.35}, ${midX} ${previous.y + (midY - previous.y) * 0.2}, ${midX} ${midY}`;
-      d += ` C ${midX} ${midY + (next.y - midY) * 0.25}, ${bx - bow * 0.2} ${midY + (next.y - midY) * 0.6}, ${bx} ${next.y}`;
-    }
-    return d;
-  }
-
-  function atlasRoad(stops, height) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "atlas-road");
-    svg.setAttribute("viewBox", `0 0 100 ${height}`);
-    svg.setAttribute("preserveAspectRatio", "none");
-    svg.setAttribute("aria-hidden", "true");
-    const d = journeyCurve(stops);
-    const layers = [
-      ["atlas-shadow", "46", "translate(0 16)"],
-      ["atlas-lip", "36", ""],
-      ["atlas-bed", "26", ""],
-      ["atlas-fold", "9", "translate(-1.4 0)"],
-      ["atlas-top", "2.2", ""],
-      ["atlas-stone", "7", ""],
-    ];
-    for (const [className, width, transform] of layers) {
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("class", className);
-      path.setAttribute("d", d);
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke-width", width);
-      path.setAttribute("stroke-linecap", "round");
-      path.setAttribute("stroke-linejoin", "round");
-      path.setAttribute("vector-effect", "non-scaling-stroke");
-      if (transform) path.setAttribute("transform", transform);
-      svg.append(path);
-    }
-    return svg;
-  }
-
   function stopMeta(stop, here) {
     const book = stop.soon ? null : bookById(stop.id);
     const locked = book ? !chapterOpen(book.id, premium) : false;
@@ -446,153 +399,162 @@ export function createShell(root, { words, grids, homeSeed }) {
     showChapter(BOOKS.findIndex((item) => item.id === book.id));
   }
 
-  function flatSheet(stops, here) {
-    const { height } = layoutJourney();
-    const sheet = document.createElement("div");
-    sheet.className = "atlas-sheet";
-    sheet.style.height = `${height}px`;
-    sheet.append(atlasRoad(stops, height));
-    const meadow = ["tree", "flower", "pine", "flower", "tree", "bird"];
-    const sky = ["cloud", "bird", "star", "cloud", "bird", "confetti"];
-    const space = ["star", "planet", "cloud", "star", "confetti", "bird"];
-    const count = Math.round(height / 78);
-    for (let index = 0; index < count; index += 1) {
-      const y = 36 + (index * (height - 90)) / count;
-      const band = y / height;
-      const kinds = band < 0.22 ? space : band < 0.55 ? sky : meadow;
-      const kind = kinds[index % kinds.length];
-      const bit = document.createElement("span");
-      const flutter = kind === "bird" || kind === "star" || kind === "confetti" || kind === "cloud";
-      bit.className = flutter ? "atlas-bit pop is-flutter" : "atlas-bit pop";
-      const side = index % 2 === 0 ? 6 + (index % 3) * 4 : 82 + (index % 3) * 4;
-      bit.style.left = `${side}%`;
-      bit.style.top = `${y}px`;
-      bit.style.width = kind === "star" || kind === "confetti" ? "28px" : kind === "cloud" ? "78px" : "48px";
-      bit.style.setProperty("--stand", flutter ? "8deg" : "34deg");
-      bit.style.setProperty("--z", "2");
-      bit.style.setProperty("--d", `${(index % 7) * 0.4}s`);
-      bit.innerHTML = trailMarkup(kind);
-      bit.setAttribute("aria-hidden", "true");
-      sheet.append(bit);
+  function layoutStops(mode) {
+    const count = JOURNEY.length;
+    if (mode === "horizontal") {
+      const step = 176;
+      const pad = 90;
+      const width = pad * 2 + step * (count - 1);
+      const stops = JOURNEY.map((stop, index) => ({
+        ...stop,
+        x: pad + index * step,
+        y: index % 2 === 0 ? 44 : 54,
+      }));
+      return { stops, width, height: 100, mode };
     }
-    const fog = document.createElement("div");
-    fog.className = "atlas-fog";
-    fog.setAttribute("aria-hidden", "true");
-    sheet.append(fog);
-    stops.forEach((stop, index) => {
-      const meta = stopMeta(stop, here);
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "isle";
-      if (meta.current) button.classList.add("is-here");
-      if (meta.locked) button.classList.add("is-lock");
-      if (stop.soon) button.classList.add("is-soon");
-      if (stop.far) button.classList.add("is-far");
-      if (stop.mist) button.classList.add("is-mist");
-      button.style.left = `${stop.x}%`;
-      button.style.top = `${stop.y}px`;
-      button.style.zIndex = String(Math.round(stop.y) + (meta.current ? 40 : 0));
-      button.style.animationDelay = `${index * 0.35}s`;
-      const stage = document.createElement("span");
-      stage.className = "isle-stage";
-      stage.innerHTML = islandMarkup(stop.id);
-      button.append(stage);
-      if (meta.current && here.level) {
-        const figure = document.createElement("span");
-        figure.className = "isle-figure";
-        mountColored(figure, here.level.word);
-        button.append(figure);
-      }
-      const plate = document.createElement("span");
-      plate.className = "isle-plate";
-      const name = document.createElement("b");
-      name.textContent = meta.name;
-      plate.append(name);
-      const note = document.createElement("small");
-      if (meta.book) {
-        note.append(starIcon(Number(meta.meta.split("·")[1]) > 0));
-        const text = document.createElement("span");
-        text.textContent = meta.meta;
-        note.append(text);
-      } else note.textContent = "Pronto";
-      plate.append(note);
-      button.append(plate);
-      if (meta.locked || stop.soon) {
-        const mark = document.createElement("i");
-        mark.className = stop.soon ? "isle-flap" : "isle-lock";
-        if (meta.locked) mark.innerHTML = LOCK;
-        mark.setAttribute("aria-hidden", "true");
-        button.append(mark);
-      }
-      button.setAttribute("aria-label", meta.label);
-      button.addEventListener("click", () => openStop(stop));
-      sheet.append(button);
-    });
-    return sheet;
+    const step = 196;
+    const padTop = 78;
+    const padBottom = 108;
+    const height = padTop + padBottom + step * (count - 1);
+    const stops = JOURNEY.map((stop, index) => ({
+      ...stop,
+      x: index % 2 === 0 ? 34 : 66,
+      y: height - padBottom - index * step,
+    }));
+    return { stops, width: 100, height, mode };
+  }
+
+  function mapCurve(stops) {
+    let d = `M ${stops[0].x} ${stops[0].y}`;
+    for (let index = 1; index < stops.length; index += 1) {
+      const previous = stops[index - 1];
+      const next = stops[index];
+      const bow = index % 2 === 0 ? 5 : -5;
+      d += ` C ${previous.x + bow} ${previous.y + (next.y - previous.y) * 0.45}, ${next.x - bow} ${previous.y + (next.y - previous.y) * 0.55}, ${next.x} ${next.y}`;
+    }
+    return d;
+  }
+
+  function mapRoad(layout) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "atlas-road");
+    svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    const d = mapCurve(layout.stops);
+    for (const [className, width] of [["map-sand", "22"], ["map-cream", "8"]]) {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("class", className);
+      path.setAttribute("d", d);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke-width", width);
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
+      path.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.append(path);
+    }
+    return svg;
+  }
+
+  function worldButton(stop, here, index, mode) {
+    const meta = stopMeta(stop, here);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "isle world";
+    if (meta.current) button.classList.add("is-here");
+    if (meta.locked || stop.soon) button.classList.add("is-lock");
+    if (stop.soon) button.classList.add("is-soon");
+    button.style.left = mode === "horizontal" ? `${stop.x}px` : `${stop.x}%`;
+    button.style.top = mode === "horizontal" ? `${stop.y}%` : `${stop.y}px`;
+    button.style.animationDelay = `${(index % 7) * 0.45}s`;
+    const art = document.createElement("span");
+    art.className = "world-art";
+    const img = document.createElement("img");
+    img.src = worldSrc(stop.id);
+    img.alt = "";
+    img.draggable = false;
+    art.append(img);
+    const name = document.createElement("span");
+    name.className = "world-name";
+    name.textContent = meta.name;
+    button.append(art, name);
+    if (meta.locked || stop.soon) {
+      const mark = document.createElement("i");
+      mark.className = "world-lock";
+      mark.innerHTML = LOCK;
+      mark.setAttribute("aria-hidden", "true");
+      button.append(mark);
+    }
+    button.setAttribute("aria-label", meta.label);
+    button.addEventListener("click", () => openStop(stop));
+    return button;
   }
 
   function renderAtlas(here) {
-    const { stops } = layoutJourney();
     const atlas = document.createElement("div");
     atlas.className = "atlas";
     atlas.setAttribute("role", "group");
     atlas.setAttribute("aria-label", "Mapa de mundos");
-    const view = document.createElement("div");
-    view.className = "atlas-view";
-    atlas.append(view);
+    const toggle = document.createElement("div");
+    toggle.className = "map-toggle";
+    toggle.setAttribute("role", "group");
+    toggle.setAttribute("aria-label", "Disposición del mapa");
+    const vertical = document.createElement("button");
+    vertical.type = "button";
+    vertical.textContent = "Vertical";
+    const horizontal = document.createElement("button");
+    horizontal.type = "button";
+    horizontal.textContent = "Horizontal";
+    toggle.append(vertical, horizontal);
+    const scroll = document.createElement("div");
+    scroll.className = "atlas-scroll";
     const holder = document.createElement("span");
     holder.className = "inked-hold";
     if (here.level) mountColored(holder, here.level.word);
-    atlas.append(holder);
-    const nav = document.createElement("div");
-    nav.className = "atlas-nav";
-    stops.forEach((stop) => {
-      const meta = stopMeta(stop, here);
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "isle";
-      if (meta.current) button.classList.add("is-here");
-      if (meta.locked) button.classList.add("is-lock");
-      if (stop.soon) button.classList.add("is-soon");
-      button.setAttribute("aria-label", meta.label);
-      button.addEventListener("click", () => openStop(stop));
-      nav.append(button);
+    const paint = (mode) => {
+      const layout = layoutStops(mode);
+      vertical.setAttribute("aria-pressed", mode === "vertical" ? "true" : "false");
+      horizontal.setAttribute("aria-pressed", mode === "horizontal" ? "true" : "false");
+      scroll.className = `atlas-scroll is-${mode}`;
+      const sheet = document.createElement("div");
+      sheet.className = `atlas-sheet is-${mode}`;
+      if (mode === "horizontal") sheet.style.width = `${layout.width}px`;
+      else sheet.style.height = `${layout.height}px`;
+      sheet.append(mapRoad(layout));
+      layout.stops.forEach((stop, index) => sheet.append(worldButton(stop, here, index, mode)));
+      scroll.replaceChildren(sheet);
+      settleAtlas(atlas);
+    };
+    vertical.addEventListener("click", () => {
+      if (mapMode() === "vertical") return;
+      saveMapMode("vertical");
+      paint("vertical");
     });
-    atlas.append(nav);
-    const spec = stops.map((stop) => stopMeta(stop, here));
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    import("./world3d.js")
-      .then((mod) => {
-        if (!atlas.isConnected || !mod.webglOk()) throw new Error("nowebgl");
-        mod.mountWorld(view, {
-          stops: spec,
-          reduced: calm,
-          animal: holder.querySelector("canvas"),
-          onPick: (id) => {
-            const stop = stops.find((item) => item.id === id);
-            if (stop) openStop(stop);
-          },
-        });
-      })
-      .catch(() => {
-        if (!atlas.isConnected) return;
-        atlas.classList.add("is-flat");
-        view.replaceChildren(flatSheet(stops, here));
-        settleAtlas(atlas);
-      });
+    horizontal.addEventListener("click", () => {
+      if (mapMode() === "horizontal") return;
+      saveMapMode("horizontal");
+      paint("horizontal");
+    });
+    atlas.append(toggle, scroll, holder);
+    paint(mapMode());
     return atlas;
   }
 
   function settleAtlas(atlas) {
-    if (!atlas.classList.contains("is-flat")) return;
-    const here = atlas.querySelector(".atlas-sheet .isle.is-here");
+    const scroll = atlas.querySelector(".atlas-scroll");
+    if (!scroll) return;
+    const here = scroll.querySelector(".isle.is-here") || scroll.querySelector(".isle");
+    const horizontal = scroll.classList.contains("is-horizontal");
     const go = () => {
-      if (!here || !atlas.clientHeight) {
-        atlas.scrollTop = atlas.scrollHeight;
+      if (!here || !scroll.clientHeight) {
+        if (!horizontal) scroll.scrollTop = scroll.scrollHeight;
         return;
       }
-      const top = here.offsetTop - atlas.clientHeight + here.offsetHeight + 16;
-      atlas.scrollTop = Math.max(0, top);
+      if (horizontal) {
+        scroll.scrollLeft = Math.max(0, here.offsetLeft - scroll.clientWidth / 2 + here.offsetWidth / 2);
+      } else {
+        scroll.scrollTop = Math.max(0, here.offsetTop - scroll.clientHeight / 2 + here.offsetHeight / 2);
+      }
     };
     go();
     requestAnimationFrame(go);
@@ -790,63 +752,16 @@ export function createShell(root, { words, grids, homeSeed }) {
     });
   }
 
-  function placeScene(board, bookId, layout) {
+  function placeScene(board, bookId) {
     const layer = document.createElement("div");
     layer.className = "chapter-scene";
-    layer.innerHTML = chapterScene(bookId);
     layer.setAttribute("aria-hidden", "true");
+    const img = document.createElement("img");
+    img.src = worldSrc(bookId);
+    img.alt = "";
+    img.draggable = false;
+    layer.append(img);
     board.append(layer);
-    const gl = document.createElement("canvas");
-    gl.className = "path-gl";
-    gl.setAttribute("aria-hidden", "true");
-    board.append(gl);
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const wide = window.matchMedia("(min-width: 700px)").matches;
-    const shown = wide ? board.classList.contains("is-tablet") : board.classList.contains("is-phone");
-    if (!shown) return;
-    import("./world3d.js")
-      .then((mod) => {
-        if (!board.isConnected || !mod.webglOk()) return;
-        mod.mountInterior(gl, { bookId, nodes: layout?.nodes || [], reduced: calm });
-        board.classList.add("has-gl");
-      })
-      .catch(() => {});
-    const edge = {
-      animales: ["tree", "flower", "pine", "flower"],
-      mar: ["cloud", "palm", "bird", "flower"],
-      otono: ["tree", "flower", "pine", "confetti"],
-      navidad: ["pine", "star", "pine", "cloud"],
-    }[bookId] || ["tree", "flower", "cloud", "star"];
-    [
-      { x: 5, y: 14, w: 64 },
-      { x: 95, y: 18, w: 58 },
-      { x: 7, y: 86, w: 52 },
-      { x: 93, y: 80, w: 56 },
-    ].forEach((spot, index) => {
-      const el = document.createElement("span");
-      el.className = "scene-bit drift chapter-pop";
-      el.style.left = `${spot.x}%`;
-      el.style.top = `${spot.y}%`;
-      el.style.setProperty("--bit", `${spot.w}px`);
-      el.style.animationDelay = `${index * 0.4}s`;
-      el.innerHTML = trailMarkup(edge[index]);
-      el.setAttribute("aria-hidden", "true");
-      board.append(el);
-    });
-  }
-
-  function placeDecor(board, bookId, columns) {
-    for (const bit of pathDecor(bookId, columns)) {
-      const el = document.createElement("span");
-      el.className = "scene-bit drift";
-      el.style.left = `${bit.x}%`;
-      el.style.top = `${bit.y}%`;
-      el.style.animationDelay = `${bit.delay || 0}s`;
-      if (bit.size) el.style.setProperty("--bit", `${bit.size}px`);
-      el.innerHTML = bit.markup;
-      el.setAttribute("aria-hidden", "true");
-      board.append(el);
-    }
   }
 
   function pathSvg(layout, bookId) {
@@ -856,15 +771,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
     svg.style.setProperty("--road", roadColor(bookId));
-    const layers = [
-      ["road-shadow", "34", "translate(0 2)"],
-      ["road-lip", "26", ""],
-      ["road-bed", "18", ""],
-      ["road-crease", "2.4", ""],
-      ["road-dash", "2.4", ""],
-      ["road-stone", "11", ""],
-    ];
-    for (const [className, width, transform] of layers) {
+    for (const [className, width] of [["road-bed", "26"], ["road-cream", "10"]]) {
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("class", className);
       path.setAttribute("d", layout.road);
@@ -874,7 +781,6 @@ export function createShell(root, { words, grids, homeSeed }) {
       path.setAttribute("stroke-linejoin", "round");
       path.setAttribute("vector-effect", "non-scaling-stroke");
       path.setAttribute("pathLength", "100");
-      if (transform) path.setAttribute("transform", transform);
       svg.append(path);
     }
     return svg;
@@ -963,15 +869,13 @@ export function createShell(root, { words, grids, homeSeed }) {
     paper.dataset.book = book.id;
     const phoneBoard = document.createElement("div");
     phoneBoard.className = "chapter-board is-phone";
-    placeScene(phoneBoard, book.id, phone);
+    placeScene(phoneBoard, book.id);
     phoneBoard.append(pathSvg(phone, book.id));
-    placeDecor(phoneBoard, book.id, 3);
     chapterNodes(book, phone, phoneBoard);
     const tabletBoard = document.createElement("div");
     tabletBoard.className = "chapter-board is-tablet";
-    placeScene(tabletBoard, book.id, tablet);
+    placeScene(tabletBoard, book.id);
     tabletBoard.append(pathSvg(tablet, book.id));
-    placeDecor(tabletBoard, book.id, 4);
     chapterNodes(book, tablet, tabletBoard);
     const foot = document.createElement("div");
     foot.className = "chapter-foot";
