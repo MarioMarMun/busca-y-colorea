@@ -303,6 +303,35 @@ export function frameCamera(scale, frame) {
   };
 }
 
+/**
+ * El pellizco no arrastra la cámara: decide el mismo salto que el botón.
+ * Abrir los dedos acerca, y solo si el gesto nació sobre el dibujo.
+ * Juntarlos, con la lupa puesta, vuelve a la página entera.
+ */
+export function pinchZoomIntent({ zoomed, spreading, overDrawing }) {
+  if (!spreading && zoomed) return "out";
+  if (spreading && !zoomed && overDrawing) return "in";
+  return "none";
+}
+
+/** True si los dedos se abren, false si se juntan, null si aún no es un pellizco. */
+export function pinchSpread(start, now) {
+  if (!(start > 0) || !(now > 0)) return null;
+  const delta = now - start;
+  const need = Math.max(28, start * 0.14);
+  if (delta >= need) return true;
+  if (-delta >= need) return false;
+  return null;
+}
+
+/** El centro del pellizco cae en el recuadro del dibujo. */
+export function pinchOverDrawing(points, rect) {
+  if (!rect || !points || points.length < 2) return false;
+  const x = (points[0].x + points[1].x) / 2;
+  const y = (points[0].y + points[1].y) / 2;
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
 /** Cede un poco al pasar el límite y vuelve al soltar. Sin rebote. */
 export function rubberScale(scale, min, max) {
   if (scale < min) {

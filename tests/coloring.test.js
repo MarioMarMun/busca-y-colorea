@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { coverBounds, frameCamera, rubberScale, strokeRegion } from "../src/coloring.js";
+import {
+  coverBounds,
+  frameCamera,
+  pinchOverDrawing,
+  pinchSpread,
+  pinchZoomIntent,
+  rubberScale,
+  strokeRegion,
+} from "../src/coloring.js";
 import { drawingFor } from "../src/drawings.js";
 
 describe("el trazo del dibujo", () => {
@@ -34,6 +42,22 @@ describe("cámara del tablero", () => {
     assert.equal(high.scale, 3);
     assert.ok(Math.abs(frame.cx * low.scale + low.x - frame.viewW / 2) < 0.01);
     assert.ok(Math.abs(frame.cx * high.scale + high.x - frame.viewW / 2) < 0.01);
+  });
+
+  it("el pellizco salta como el botón, sin arrastrar", () => {
+    const drawing = { left: 40, top: 80, right: 160, bottom: 220 };
+    const onDrawing = [{ x: 90, y: 140 }, { x: 120, y: 150 }];
+    const onLetters = [{ x: 10, y: 10 }, { x: 30, y: 24 }];
+    assert.equal(pinchOverDrawing(onDrawing, drawing), true);
+    assert.equal(pinchOverDrawing(onLetters, drawing), false);
+    assert.equal(pinchSpread(100, 130), true);
+    assert.equal(pinchSpread(100, 70), false);
+    assert.equal(pinchSpread(100, 108), null);
+    assert.equal(pinchZoomIntent({ zoomed: false, spreading: true, overDrawing: true }), "in");
+    assert.equal(pinchZoomIntent({ zoomed: false, spreading: true, overDrawing: false }), "none");
+    assert.equal(pinchZoomIntent({ zoomed: true, spreading: false, overDrawing: false }), "out");
+    assert.equal(pinchZoomIntent({ zoomed: true, spreading: true, overDrawing: true }), "none");
+    assert.equal(pinchZoomIntent({ zoomed: false, spreading: false, overDrawing: true }), "none");
   });
 
   it("la goma cede en el límite y no se pasa del todo", () => {

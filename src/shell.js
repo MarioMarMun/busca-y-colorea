@@ -25,6 +25,17 @@ import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
 import { nextStop, starsFor, starsOn, chapterOpen } from "./journey.js";
 import { layoutChapter, nodeStatus, roadColor, stickerColor } from "./map.js";
+import {
+  TURN_MS,
+  classifyTurn,
+  shouldCompleteTurn,
+  turnAngle,
+  turnBounce,
+  turnLift,
+  turnProgress,
+  turnSpeed,
+  turnTarget,
+} from "./page-turn.js";
 import { loadPremium, planById, PLANS, purchasePlan, restorePurchases } from "./premium.js";
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
 import { loadSettings, saveSettings } from "./settings.js";
@@ -265,6 +276,8 @@ export function createShell(root, { words, grids, homeSeed }) {
   let pendingNote = null;
   let homeMode = "home";
   let chapterIndex = 0;
+  let worldIndex = 0;
+  let navGen = 0;
   let albumPage = 0;
   let albumPages = [];
   let selectedPlan = "yearly";
@@ -1116,19 +1129,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     return button;
   }
 
-  function renderChapter(index) {
-    chapterIndex = Math.max(0, Math.min(BOOKS.length - 1, index));
-    const book = BOOKS[chapterIndex];
-    const done = bookProgress(progress.completed, book);
-    const stars = starsFor(progress.completed, book, progress.stars);
-    const maxStars = book.levels.length * 3;
-    const phone = layoutChapter(book.levels.length, 3, book.id);
-    const tablet = layoutChapter(book.levels.length, 4, book.id);
-
-    homeRoot.replaceChildren();
-    const view = document.createElement("div");
-    view.className = "desk flow";
-
+  function worldHeader(stop, book) {
     const header = document.createElement("header");
     header.className = "flow-hdr";
     const back = iconButton("Inicio", BACK);
@@ -1137,11 +1138,27 @@ export function createShell(root, { words, grids, homeSeed }) {
     heading.className = "flow-heading";
     const kick = document.createElement("p");
     kick.className = "kick on-wood";
-    kick.textContent = `Colección ${chapterIndex + 1} de ${BOOKS.length}`;
     const name = document.createElement("h1");
     name.className = "flow-name";
-    name.textContent = book.name;
     heading.append(kick, name);
+    header.append(back, heading);
+    if (!book) {
+      kick.textContent = "Pronto";
+      name.textContent = stop.soon;
+      const badge = document.createElement("div");
+      badge.className = "star-badge";
+      badge.setAttribute("aria-hidden", "true");
+      const mark = document.createElement("i");
+      mark.className = "hold-lock is-badge";
+      mark.innerHTML = LOCK;
+      badge.append(mark);
+      header.append(badge);
+      return header;
+    }
+    const bookIndex = BOOKS.findIndex((item) => item.id === book.id);
+    const stars = starsFor(progress.completed, book, progress.stars);
+    kick.textContent = `Colección ${bookIndex + 1} de ${BOOKS.length}`;
+    name.textContent = book.name;
     const badge = document.createElement("div");
     badge.className = "star-badge";
     badge.append(starIcon(stars > 0));
@@ -1149,8 +1166,16 @@ export function createShell(root, { words, grids, homeSeed }) {
     const badgeNum = document.createElement("b");
     badgeNum.textContent = String(stars);
     badge.append(badgeNum);
-    header.append(back, heading, badge);
+    header.append(badge);
+    return header;
+  }
 
+  function playablePaper(book) {
+    const done = bookProgress(progress.completed, book);
+    const stars = starsFor(progress.completed, book, progress.stars);
+    const maxStars = book.levels.length * 3;
+    const phone = layoutChapter(book.levels.length, 3, book.id);
+    const tablet = layoutChapter(book.levels.length, 4, book.id);
     const paper = document.createElement("div");
     paper.className = "sheet flow-chapter paper-page";
     paper.dataset.book = book.id;
@@ -1173,12 +1198,265 @@ export function createShell(root, { words, grids, homeSeed }) {
     footStars.append(starIcon(true));
     foot.append(footDone, footStars);
     paper.append(phoneBoard, tabletBoard, foot);
+    return paper;
+  }
 
-    const peek = renderPeek(chapterIndex);
+  function holdPaper(stop, book) {
+    const locked = Boolean(book && !chapterOpen(book.id, premium));
+    const paper = document.createElement("div");
+    paper.className = "sheet flow-chapter paper-page is-hold";
+    paper.dataset.book = stop.id;
+    const board = document.createElement("div");
+    board.className = "chapter-board";
+    placeScene(board, stop.id);
+    const card = document.createElement("div");
+    card.className = "hold-card";
+    const title = document.createElement("h2");
+    title.textContent = book ? book.name : stop.soon;
+    const copy = document.createElement("p");
+    if (locked) {
+      const mark = document.createElement("i");
+      mark.className = "hold-lock";
+      mark.innerHTML = LOCK;
+      copy.textContent = "Esta colección es Premium.";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "stamp";
+      button.textContent = "Ver Premium";
+      button.addEventListener("click", () => {
+        audio.unlock();
+        openPaywall();
+      });
+      card.append(mark, title, copy, button);
+    } else {
+      const kicker = document.createElement("p");
+      kicker.className = "kick";
+      kicker.textContent = "Pronto";
+      copy.textContent = "Este mundo llega más adelante.";
+      card.append(kicker, title, copy);
+    }
+    board.append(card);
+    paper.append(board);
+    return paper;
+  }
 
-    view.append(header, paper, peek);
+  function worldParts(index) {
+    const stop = JOURNEY[Math.max(0, Math.min(JOURNEY.length - 1, index))];
+    const book = stop.soon ? null : bookById(stop.id);
+    const open = Boolean(book && chapterOpen(book.id, premium));
+    const parts = [worldHeader(stop, book), open ? playablePaper(book) : holdPaper(stop, book)];
+    if (book) parts.push(renderPeek(BOOKS.findIndex((item) => item.id === book.id)));
+    return parts;
+  }
+
+  function fillFace(face, index) {
+    face.replaceChildren(...worldParts(index));
+  }
+
+  function renderWorld(index) {
+    worldIndex = Math.max(0, Math.min(JOURNEY.length - 1, index));
+    const stop = JOURNEY[worldIndex];
+    const book = stop.soon ? null : bookById(stop.id);
+    chapterIndex = book ? Math.max(0, BOOKS.findIndex((item) => item.id === book.id)) : chapterIndex;
+
+    homeRoot.replaceChildren();
+    const view = document.createElement("div");
+    view.className = "desk flow";
+    const bookEl = document.createElement("div");
+    bookEl.className = "page-book";
+    bookEl.dataset.world = stop.id;
+    const scene = document.createElement("div");
+    scene.className = "page-scene";
+    const shadow = document.createElement("div");
+    shadow.className = "page-shadow";
+    const under = document.createElement("div");
+    under.className = "page-under";
+    const leaf = document.createElement("div");
+    leaf.className = "page-leaf";
+    const front = document.createElement("div");
+    front.className = "page-face page-front";
+    const back = document.createElement("div");
+    back.className = "page-face page-back";
+    back.setAttribute("aria-hidden", "true");
+    fillFace(front, worldIndex);
+    leaf.append(front, back);
+    scene.append(shadow, under, leaf);
+    bookEl.append(scene);
+    view.append(bookEl);
     homeRoot.append(view);
-    enterHome();
+    bindPageTurn(bookEl, leaf, under, back, worldIndex);
+  }
+
+  function bindPageTurn(bookEl, leaf, under, back, index) {
+    const gen = navGen;
+    let drag = null;
+    let busy = false;
+
+    const place = (angle, lift, shade, origin) => {
+      leaf.style.transformOrigin = origin;
+      leaf.style.transform = `translateZ(${lift.toFixed(2)}px) rotateY(${angle.toFixed(2)}deg)`;
+      bookEl.style.setProperty("--shade", shade.toFixed(3));
+    };
+
+    const clearTurn = () => {
+      under.replaceChildren();
+      back.replaceChildren();
+      leaf.classList.remove("is-anim");
+      leaf.style.transform = "";
+      leaf.style.transformOrigin = "";
+      bookEl.classList.remove("is-turning");
+      bookEl.style.setProperty("--shade", "0");
+    };
+
+    const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    bookEl.addEventListener("pointerdown", (event) => {
+      if (busy || event.isPrimary === false) return;
+      if (event.button != null && event.button !== 0) return;
+      bookEl.dataset.skip = "";
+      drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        dx: 0,
+        dy: 0,
+        lx: event.clientX,
+        lt: performance.now(),
+        speed: 0,
+        axis: "",
+        dir: "",
+        edge: false,
+        target: index,
+        progress: 0,
+        ready: false,
+      };
+      leaf.classList.remove("is-anim");
+    });
+
+    bookEl.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id || busy) return;
+      drag.dx = event.clientX - drag.x;
+      drag.dy = event.clientY - drag.y;
+      const now = performance.now();
+      const dt = now - drag.lt;
+      if (dt > 0) drag.speed = (event.clientX - drag.lx) / dt;
+      drag.lx = event.clientX;
+      drag.lt = now;
+      if (!drag.axis) {
+        drag.axis = classifyTurn(drag.dx, drag.dy);
+        if (!drag.axis) return;
+        if (drag.axis === "y") {
+          drag = null;
+          return;
+        }
+        drag.dir = drag.dx < 0 ? "next" : "prev";
+        const goal = turnTarget(drag.dir, index, JOURNEY.length);
+        drag.edge = goal.edge;
+        drag.target = goal.index;
+        bookEl.dataset.skip = "1";
+        bookEl.classList.add("is-turning");
+        try {
+          bookEl.setPointerCapture(event.pointerId);
+        } catch {
+          /* el dedo sigue aunque salga de la hoja */
+        }
+        if (!drag.edge) {
+          const underFace = under.querySelector(".page-face") || under.appendChild(Object.assign(document.createElement("div"), { className: "page-face" }));
+          if (drag.dir === "next") {
+            fillFace(underFace, drag.target);
+            fillFace(back, drag.target);
+          } else {
+            fillFace(back, index);
+            fillFace(underFace, drag.target);
+            fillFace(leaf.querySelector(".page-front"), drag.target);
+            place(-180, 0, 0, "left center");
+          }
+          drag.ready = true;
+        }
+      }
+      if (drag.axis !== "x") return;
+      event.preventDefault();
+      const width = bookEl.clientWidth || 1;
+      if (drag.edge) {
+        const bounce = turnBounce(drag.dx, width);
+        drag.progress = bounce;
+        place(turnAngle(bounce, drag.dir, true), turnLift(bounce), bounce * 2.2, drag.dir === "prev" ? "right center" : "left center");
+        return;
+      }
+      const progress = turnProgress(drag.dx, width, drag.dir);
+      drag.progress = progress;
+      place(turnAngle(progress, drag.dir, false), turnLift(progress), Math.sin(progress * Math.PI), "left center");
+    }, { passive: false });
+
+    const finish = (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const info = drag;
+      drag = null;
+      if (info.axis !== "x") return;
+      const go = shouldCompleteTurn(info.progress, turnSpeed(info.speed, info.dir), info.edge);
+      if (!go || navGen !== gen) {
+        const restore = () => {
+          if (navGen !== gen) return;
+          if (info.dir === "prev" && info.ready) {
+            const front = leaf.querySelector(".page-front");
+            if (front) fillFace(front, index);
+          }
+          clearTurn();
+        };
+        if (reduce() || navGen !== gen) {
+          restore();
+          return;
+        }
+        leaf.classList.remove("is-anim");
+        void leaf.offsetWidth;
+        leaf.classList.add("is-anim");
+        place(info.dir === "prev" && info.ready ? -180 : 0, 0, 0, "left center");
+        let settled = false;
+        const done = (ev) => {
+          if (ev && ev.propertyName && ev.propertyName !== "transform") return;
+          if (settled) return;
+          settled = true;
+          leaf.removeEventListener("transitionend", done);
+          restore();
+        };
+        leaf.addEventListener("transitionend", done);
+        window.setTimeout(done, TURN_MS + 80);
+        return;
+      }
+      busy = true;
+      const land = () => {
+        if (navGen !== gen) return;
+        showWorld(info.target, { enter: false });
+      };
+      if (reduce()) {
+        land();
+        return;
+      }
+      leaf.classList.remove("is-anim");
+      void leaf.offsetWidth;
+      leaf.classList.add("is-anim");
+      const end = info.dir === "next" ? -180 : 0;
+      place(end, 0, 0, "left center");
+      let landed = false;
+      const done = (ev) => {
+        if (ev && ev.propertyName && ev.propertyName !== "transform") return;
+        if (landed) return;
+        landed = true;
+        leaf.removeEventListener("transitionend", done);
+        land();
+      };
+      leaf.addEventListener("transitionend", done);
+      window.setTimeout(done, TURN_MS + 80);
+    };
+
+    bookEl.addEventListener("pointerup", finish);
+    bookEl.addEventListener("pointercancel", finish);
+    bookEl.addEventListener("click", (event) => {
+      if (bookEl.dataset.skip !== "1") return;
+      event.preventDefault();
+      event.stopPropagation();
+      bookEl.dataset.skip = "";
+    }, true);
   }
 
   function albumPageSize() {
@@ -1784,6 +2062,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function openLevel(book, index, options = {}) {
+    navGen += 1;
     if (!chapterOpen(book.id, premium)) {
       openPaywall();
       return;
@@ -1812,6 +2091,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function showDaily(options = {}) {
+    navGen += 1;
     const today = todayKey();
     const spec = dailySpec(today);
     const book = bookById(spec.bookId) ?? BOOKS[0];
@@ -2039,6 +2319,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function showHome() {
+    navGen += 1;
     destroyGame();
     closeViewer();
     closePaywall();
@@ -2052,17 +2333,32 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function showChapter(index) {
+    const book = BOOKS[Math.max(0, Math.min(BOOKS.length - 1, index | 0))];
+    const at = JOURNEY.findIndex((stop) => stop.id === book?.id);
+    showWorld(at < 0 ? 0 : at);
+  }
+
+  function showWorld(index, options = {}) {
+    navGen += 1;
     destroyGame();
     closeViewer();
     stopDailyClock();
     ceremony.hidden = true;
     homeMode = "chapter";
-    renderChapter(index);
-    audio.scene(BOOKS[Math.max(0, Math.min(BOOKS.length - 1, index))]?.id || "menu");
+    const at = Math.max(0, Math.min(JOURNEY.length - 1, index | 0));
+    renderWorld(at);
+    const stop = JOURNEY[at];
+    audio.scene(stop.soon ? "menu" : stop.id);
     flushNote();
+    if (options.enter !== false) enterHome();
+    else {
+      homeRoot.hidden = false;
+      homeRoot.classList.remove("screen-in");
+    }
   }
 
   async function showAlbum() {
+    navGen += 1;
     destroyGame();
     closeViewer();
     stopDailyClock();

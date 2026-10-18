@@ -1,6 +1,6 @@
 import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
-import { coverBounds, createColoring, frameCamera, rubberScale } from "./coloring.js";
+import { coverBounds, createColoring, frameCamera, pinchOverDrawing, pinchSpread, pinchZoomIntent } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { drawingFor, holeClipPath, holeForGrid } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
@@ -2179,42 +2179,38 @@ export function createGame(root, options) {
   });
 
   function beginPinch(touches) {
-    if (!zoom.on || touches.length < 2) return;
+    if (!sceneColoring || !els.finale.hidden || touches.length < 2) return;
     endStroke();
-    mountScene(false);
-    const frame = cameraFrame();
     const [a, b] = touches;
+    const rect = sceneCanvas()?.getBoundingClientRect();
     pinch = {
       dist: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
-      scale: zoom.scale,
-      frame,
+      over: pinchOverDrawing(
+        [
+          { x: a.clientX, y: a.clientY },
+          { x: b.clientX, y: b.clientY },
+        ],
+        rect && rect.width > 2 ? rect : null,
+      ),
+      fired: false,
     };
   }
 
   function movePinch(touches) {
-    if (!pinch || touches.length < 2) return;
+    if (!pinch || pinch.fired || touches.length < 2) return;
     const [a, b] = touches;
     const dist = Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
-    const frame = pinch.frame;
-    const raw = pinch.scale * (dist / pinch.dist);
-    const scale = rubberScale(raw, frame.min, frame.max);
-    zoom.scale = scale;
-    zoom.x = frame.viewW / 2 - frame.cx * scale;
-    zoom.y = frame.viewH / 2 - frame.cy * scale;
-    applyZoom(false);
+    const spreading = pinchSpread(pinch.dist, dist);
+    if (spreading == null) return;
+    pinch.fired = true;
+    const intent = pinchZoomIntent({ zoomed: zoom.on, spreading, overDrawing: pinch.over });
+    if (intent === "none") return;
+    toggleZoom();
   }
 
   function endPinch(touches) {
-    if (touches.length >= 2 || !pinch) return;
-    const frame = pinch.frame;
+    if (touches.length >= 2) return;
     pinch = null;
-    const settled = frameCamera(zoom.scale, frame);
-    const release = Math.abs(settled.scale - zoom.scale) > 0.02 && !reducedMotion();
-    zoom.scale = settled.scale;
-    zoom.x = settled.x;
-    zoom.y = settled.y;
-    applyZoom(release);
-    if (!release) settleScene();
   }
 
   listen(
