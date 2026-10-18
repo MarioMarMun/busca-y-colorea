@@ -59,6 +59,30 @@ export const MUSIC = {
     cutoff: 740,
     gain: 0.038,
   },
+  huerto: {
+    pad: [174.61, 220, 261.63],
+    notes: [329.63, 392, 440, 493.88, 440, 392, 349.23, 329.63],
+    step: 2.35,
+    wave: "triangle",
+    cutoff: 640,
+    gain: 0.04,
+  },
+  cielo: {
+    pad: [196, 246.94, 311.13],
+    notes: [392, 493.88, 440, 392, 349.23, 329.63, 349.23, 392],
+    step: 2.7,
+    wave: "sine",
+    cutoff: 720,
+    gain: 0.038,
+  },
+  bosque: {
+    pad: [146.83, 174.61, 220],
+    notes: [293.66, 329.63, 349.23, 392, 349.23, 329.63, 293.66, 261.63],
+    step: 2.5,
+    wave: "triangle",
+    cutoff: 560,
+    gain: 0.04,
+  },
 };
 
 function clamp(value, min, max) {

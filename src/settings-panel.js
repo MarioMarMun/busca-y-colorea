@@ -5,7 +5,7 @@
 
 import { BRUSHES } from "./brush.js";
 
-export function mountSettingControls(container, { onChange, onLocked, onTutorial }) {
+export function mountSettingControls(container, { onChange, onLocked, onTutorial, onDevToggle }) {
   const switches = [];
   for (const option of [
     { key: "music", label: "Música" },
@@ -86,11 +86,36 @@ export function mountSettingControls(container, { onChange, onLocked, onTutorial
   }
   container.append(brushes);
 
+  if (typeof onTutorial === "function") {
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.className = "setting-replay";
+    replay.textContent = "Ver el tutorial";
+    replay.addEventListener("click", () => onTutorial());
+    container.append(replay);
+  }
+
+  const devLabel = document.createElement("p");
+  devLabel.className = "setting-label";
+  devLabel.textContent = "Modo desarrollador";
+  const devButton = document.createElement("button");
+  devButton.type = "button";
+  devButton.className = "setting-row";
+  devButton.dataset.setting = "devMode";
+  devButton.setAttribute("role", "switch");
+  const devName = document.createElement("span");
+  devName.textContent = "Activar";
+  const devKnob = document.createElement("span");
+  devKnob.className = "switch-ui";
+  devKnob.setAttribute("aria-hidden", "true");
+  devButton.append(devName, devKnob);
+  const devBox = document.createElement("div");
+  devBox.className = "dev-box";
+  devBox.hidden = true;
+
   const trialLabel = document.createElement("p");
   trialLabel.className = "setting-label";
   trialLabel.textContent = "Pruebas";
-  container.append(trialLabel);
-
   const debugButton = document.createElement("button");
   debugButton.type = "button";
   debugButton.className = "setting-row";
@@ -106,24 +131,23 @@ export function mountSettingControls(container, { onChange, onLocked, onTutorial
     const on = debugButton.getAttribute("aria-checked") === "true";
     onChange({ debugGrid: !on });
   });
-  container.append(debugButton);
-  switches.push(debugButton);
-
   const trialNote = document.createElement("p");
   trialNote.className = "hint";
   trialNote.textContent = "Cada nivel ya trae su tamaño. Esto solo sirve para probar.";
-  container.append(trialNote);
+  const build = document.createElement("p");
+  build.className = "dev-build";
+  const buildId = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "";
+  build.textContent = buildId ? `Versión ${buildId.slice(0, 7)}` : "Versión local";
+  devBox.append(trialLabel, debugButton, trialNote, build);
+  switches.push(debugButton);
 
-  if (typeof onTutorial === "function") {
-    const replay = document.createElement("button");
-    replay.type = "button";
-    replay.className = "setting-replay";
-    replay.textContent = "Ver el tutorial";
-    replay.addEventListener("click", () => onTutorial());
-    container.append(replay);
-  }
+  devButton.addEventListener("click", () => {
+    const on = devButton.getAttribute("aria-checked") === "true";
+    onDevToggle?.(!on);
+  });
+  container.append(devLabel, devButton, devBox);
 
-  function sync(settings, openBrushes = BRUSHES.map((brush) => brush.id), notes = {}) {
+  function sync(settings, openBrushes = BRUSHES.map((brush) => brush.id), notes = {}, extras = {}) {
     for (const button of switches) {
       const on = Boolean(settings[button.dataset.setting]);
       button.setAttribute("aria-checked", on ? "true" : "false");
@@ -142,7 +166,10 @@ export function mountSettingControls(container, { onChange, onLocked, onTutorial
       button.classList.toggle("is-selected", on);
       button.classList.toggle("is-locked", !open);
     }
+    const dev = Boolean(extras.devMode);
+    devButton.setAttribute("aria-checked", dev ? "true" : "false");
+    devBox.hidden = !dev;
   }
 
-  return { sync };
+  return { sync, devBox };
 }

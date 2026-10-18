@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   classifyTurn,
   shouldCompleteTurn,
+  swipeCommit,
   turnAngle,
   turnBounce,
   turnLift,
@@ -18,6 +19,11 @@ describe("pasar la hoja", () => {
     assert.equal(classifyTurn(12, 30), "y");
     assert.equal(classifyTurn(-28, 8), "x");
     assert.equal(classifyTurn(30, 10), "x");
+    assert.equal(swipeCommit({ dx: -20, dy: 4, speed: 0, width: 390 }), "");
+    assert.equal(swipeCommit({ dx: -30, dy: 28, speed: -1, width: 390 }), "");
+    assert.equal(swipeCommit({ dx: -90, dy: 12, speed: -0.2, width: 390 }), "next");
+    assert.equal(swipeCommit({ dx: 40, dy: 6, speed: 0.8, width: 390 }), "prev");
+    assert.equal(swipeCommit({ dx: 70, dy: 8, speed: 0, width: 390 }), "prev");
   });
 
   it("sigue el orden y rebota en los extremos", () => {

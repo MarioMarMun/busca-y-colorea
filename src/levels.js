@@ -71,6 +71,23 @@ export const words = [
   "MANZANA",
   "VENTANA",
   "BALLENA",
+  "ROSA",
+  "PERA",
+  "ABEJA",
+  "MACETA",
+  "TOMATE",
+  "GIRASOL",
+  "COMETA",
+  "AVION",
+  "RAYO",
+  "ARCOIRIS",
+  "PINO",
+  "HONGO",
+  "BUHO",
+  "MUSGO",
+  "TRONCO",
+  "CIERVO",
+  "ROBLE",
 ];
 
 export const grids = [
@@ -99,4 +116,23 @@ export function gridById(id) {
 export function wordByName(name) {
   const wanted = String(name || "").normalize("NFC").toLocaleUpperCase("es-ES");
   return words.includes(wanted) ? wanted : defaultWord;
+}
+
+/** Cómo se lee la palabra. La clave del tablero sigue sin acento. */
+const DISPLAY = {
+  LEON: "León",
+  RATON: "Ratón",
+  ARBOL: "Árbol",
+  LAPIZ: "Lápiz",
+  DELFIN: "Delfín",
+  AVION: "Avión",
+  ARCOIRIS: "Arcoíris",
+  BUHO: "Búho",
+};
+
+export function displayWord(word) {
+  const key = String(word || "").normalize("NFC").toLocaleUpperCase("es-ES");
+  if (DISPLAY[key]) return DISPLAY[key];
+  if (!key) return "";
+  return key.charAt(0) + key.slice(1).toLocaleLowerCase("es-ES");
 }

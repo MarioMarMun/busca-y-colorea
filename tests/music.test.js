@@ -5,7 +5,7 @@ import { MUSIC } from "../src/audio.js";
 
 describe("música", () => {
   it("tiene un tema tranquilo por sitio, sin archivos", () => {
-    for (const id of ["menu", "diario", "animales", "mar", "otono", "navidad"]) {
+    for (const id of ["menu", "diario", "animales", "mar", "otono", "navidad", "huerto", "cielo", "bosque"]) {
       const theme = MUSIC[id];
       assert.ok(theme.pad.length >= 2, id);
       assert.ok(theme.notes.length >= 6, id);

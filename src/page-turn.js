@@ -1,10 +1,25 @@
 /**
- * Pasar la hoja de un mundo. El dedo manda el ángulo;
- * al soltar, la página termina de girar o vuelve.
+ * Pasar la hoja de un mundo. El dedo no arrastra la página:
+ * un swipe horizontal claro dispara una vuelta automática.
  * Un arrastre vertical no entra aquí: lo deja el scroll.
  */
 
-export const TURN_MS = 640;
+export const TURN_MS = 660;
+
+/**
+ * Al soltar: "next" o "prev" si el gesto es claramente horizontal
+ * y recorre bastante, o si es un golpe rápido. Si no, "".
+ */
+export function swipeCommit({ dx, dy, speed, width }) {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  if (ax < 12 || ax < ay * 1.35) return "";
+  const span = Math.max(1, Number(width) || 1);
+  const need = Math.min(84, Math.max(56, span * 0.16));
+  const flicked = ax >= 36 && Math.abs(speed) >= 0.55 && Math.sign(speed) === Math.sign(dx);
+  if (ax < need && !flicked) return "";
+  return dx < 0 ? "next" : "prev";
+}
 
 export function classifyTurn(dx, dy) {
   const ax = Math.abs(dx);

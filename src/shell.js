@@ -5,7 +5,7 @@
 
 import { createAudio } from "./audio.js";
 import { BOOKS, bookById, bookProgress, isBookComplete, levelId, levelSeed } from "./books.js";
-import { loadProgress, saveProgress, withBestTime, withDaily, withLevel, withPainted, withSeen, withStars } from "./campaign.js";
+import { emptyProgress, loadProgress, saveProgress, withBestTime, withDaily, withLevel, withPainted, withSeen, withStars } from "./campaign.js";
 import {
   countdownLabel,
   dailySpec,
@@ -21,22 +21,14 @@ import {
 import { dioramaMarkup } from "./diorama.js";
 import { mountColored } from "./preview.js";
 import { drawingFor } from "./drawings.js";
+import { displayWord } from "./levels.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
 import { nextStop, starsFor, starsOn, chapterOpen } from "./journey.js";
-import { layoutChapter, nodeStatus, roadColor, stickerColor } from "./map.js";
-import {
-  TURN_MS,
-  classifyTurn,
-  shouldCompleteTurn,
-  turnAngle,
-  turnBounce,
-  turnLift,
-  turnProgress,
-  turnSpeed,
-  turnTarget,
-} from "./page-turn.js";
-import { loadPremium, planById, PLANS, purchasePlan, restorePurchases } from "./premium.js";
+import { layoutChapter, layoutWorlds, nodeStatus, roadColor, stickerColor } from "./map.js";
+import { TURN_MS, classifyTurn, swipeCommit, turnTarget } from "./page-turn.js";
+import { loadDevDate, loadDevMode, saveDevDate, saveDevMode } from "./dev.js";
+import { loadPremium, planById, PLANS, purchasePlan, restorePurchases, savePremium } from "./premium.js";
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { mountSettingControls } from "./settings-panel.js";
@@ -68,9 +60,7 @@ function clearUrl() {
 }
 
 function titleWord(word) {
-  const text = String(word || "");
-  if (!text) return "";
-  return text.charAt(0) + text.slice(1).toLocaleLowerCase("es-ES");
+  return displayWord(word);
 }
 
 function formatPainted(dateKey) {
@@ -116,6 +106,21 @@ const AMBIENT = {
     ["amb amb-spark amb-spark-b", AMB_SPARK, "left:70%;top:22%"],
     ["amb amb-spark amb-spark-c", AMB_SPARK, "left:28%;top:36%"],
     ["amb amb-gull", AMB_GULL, "left:8%;top:48%"],
+  ],
+  huerto: [
+    ["amb amb-leaf", AMB_LEAF, "left:8%;top:14%"],
+    ["amb amb-flutter", AMB_WING, "left:62%;top:18%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:6%;top:36%"],
+  ],
+  cielo: [
+    ["amb amb-cloud", AMB_CLOUD, "left:4%;top:10%"],
+    ["amb amb-spark", AMB_SPARK, "left:68%;top:16%"],
+    ["amb amb-gull", AMB_GULL, "left:10%;top:30%"],
+  ],
+  bosque: [
+    ["amb amb-leaf", AMB_LEAF, "left:8%;top:16%"],
+    ["amb amb-flutter", AMB_WING, "left:64%;top:14%"],
+    ["amb amb-leaf", AMB_LEAF, "left:18%;top:34%"],
   ],
 };
 
@@ -270,6 +275,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   const audio = createAudio(settings);
   let progress = loadProgress();
   let premium = loadPremium();
+  let devMode = loadDevMode();
   let game = null;
   let viewing = null;
   let liveSession = null;
@@ -290,7 +296,15 @@ export function createShell(root, { words, grids, homeSeed }) {
   const unlocks = { palettes: [], brushes: [], text: {} };
 
   function todayKey() {
+    if (devMode) {
+      const override = loadDevDate();
+      if (override) return override;
+    }
     return madridDateKey();
+  }
+
+  function bookAccess(bookId) {
+    return chapterOpen(bookId, premium || devMode);
   }
 
   function refreshUnlocks() {
@@ -314,11 +328,140 @@ export function createShell(root, { words, grids, homeSeed }) {
       homeSettings.classList.remove("is-in");
       openLevel(BOOKS[0], 0, { tutorial: true });
     },
+    onDevToggle: (on) => {
+      devMode = saveDevMode(on);
+      game?.setDevMode?.(devMode);
+      refreshUnlocks();
+      syncHomeSettings();
+      if (!playRoot.hidden) return;
+      if (homeMode === "chapter") renderWorld(worldIndex);
+      else if (homeMode === "home") renderHome();
+    },
   });
+  mountDevTools(homeControls.devBox);
 
   function syncHomeSettings() {
-    homeControls.sync(settings, unlocks.brushes, unlocks.text);
+    homeControls.sync(settings, unlocks.brushes, unlocks.text, { devMode });
     homeVolume.value = String(Math.round(settings.volume * 100));
+  }
+
+  function mountDevTools(box) {
+    const premiumRow = document.createElement("button");
+    premiumRow.type = "button";
+    premiumRow.className = "setting-row";
+    premiumRow.dataset.dev = "premium";
+    premiumRow.setAttribute("role", "switch");
+    const premiumName = document.createElement("span");
+    premiumName.textContent = "Premium de prueba";
+    const premiumKnob = document.createElement("span");
+    premiumKnob.className = "switch-ui";
+    premiumKnob.setAttribute("aria-hidden", "true");
+    premiumRow.append(premiumName, premiumKnob);
+    premiumRow.addEventListener("click", () => {
+      premium = savePremium(!premium);
+      refreshUnlocks();
+      syncDevTools();
+      if (!playRoot.hidden) return;
+      if (homeMode === "chapter") renderWorld(worldIndex);
+      else if (homeMode === "home") renderHome();
+    });
+
+    const dateLabel = document.createElement("label");
+    dateLabel.className = "dev-date";
+    dateLabel.textContent = "Fecha del reto";
+    const dateInput = document.createElement("input");
+    dateInput.type = "date";
+    dateInput.addEventListener("change", () => {
+      saveDevDate(dateInput.value);
+      if (playRoot.hidden && homeMode === "home") renderHome();
+      else if (playRoot.hidden && homeMode === "daily") showDaily();
+    });
+    dateLabel.append(dateInput);
+
+    const jumpLabel = document.createElement("label");
+    jumpLabel.className = "dev-date";
+    jumpLabel.textContent = "Ir a un nivel";
+    const jumpSelect = document.createElement("select");
+    for (const book of BOOKS) {
+      book.levels.forEach((level, index) => {
+        const option = document.createElement("option");
+        option.value = `${book.id}:${index}`;
+        option.textContent = `${book.name} · ${index + 1} · ${titleWord(level.word)}`;
+        jumpSelect.append(option);
+      });
+    }
+    const jumpGo = document.createElement("button");
+    jumpGo.type = "button";
+    jumpGo.className = "stamp slim";
+    jumpGo.textContent = "Abrir";
+    jumpGo.addEventListener("click", () => {
+      const [bookId, indexText] = jumpSelect.value.split(":");
+      const book = bookById(bookId);
+      if (!book) return;
+      homeSettings.hidden = true;
+      homeSettings.classList.remove("is-in");
+      openLevel(book, Number(indexText));
+    });
+    jumpLabel.append(jumpSelect, jumpGo);
+
+    const complete = document.createElement("button");
+    complete.type = "button";
+    complete.className = "stamp slim";
+    complete.textContent = "Completar nivel";
+    complete.addEventListener("click", () => {
+      homeSettings.hidden = true;
+      homeSettings.classList.remove("is-in");
+      completeDevLevel();
+    });
+
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "stamp slim ghost";
+    reset.textContent = "Borrar el progreso";
+    reset.addEventListener("click", () => {
+      progress = saveProgress({ ...emptyProgress(), seen: progress.seen });
+      refreshUnlocks();
+      homeSettings.hidden = true;
+      homeSettings.classList.remove("is-in");
+      showHome();
+    });
+
+    box.append(premiumRow, dateLabel, jumpLabel, complete, reset);
+
+    function syncDevTools() {
+      premiumRow.setAttribute("aria-checked", premium ? "true" : "false");
+      dateInput.value = loadDevDate() || todayKey();
+    }
+    syncDevTools();
+  }
+
+  function completeDevLevel() {
+    const session = liveSession;
+    if (session?.kind === "daily") {
+      const key = session.dateKey || todayKey();
+      progress = withDaily(progress, key);
+      progress = withStars(progress, `daily:${key}`, 3);
+      progress = saveProgress(progress);
+      destroyGame();
+      showDaily();
+      return;
+    }
+    let bookId = session?.kind === "level" ? session.bookId : null;
+    let index = session?.kind === "level" ? session.levelIndex : null;
+    if (!bookId) {
+      const here = place();
+      if (here.kind !== "level") return;
+      bookId = here.book.id;
+      index = here.index;
+    }
+    const id = levelId(bookId, index);
+    progress = withLevel(progress, id);
+    progress = withStars(progress, id, 3);
+    progress = withPainted(progress, id, todayKey());
+    progress = saveProgress(progress);
+    refreshUnlocks();
+    destroyGame();
+    showChapter(Math.max(0, BOOKS.findIndex((item) => item.id === bookId)));
   }
 
   function applyHomeSettings(partial) {
@@ -414,9 +557,9 @@ export function createShell(root, { words, grids, homeSeed }) {
     { id: "mar", x: 74 },
     { id: "otono", x: 26 },
     { id: "navidad", x: 75 },
-    { id: "huerto", x: 28, soon: "Huerto" },
-    { id: "cielo", x: 73, soon: "Cielo" },
-    { id: "bosque", x: 26, soon: "Bosque" },
+    { id: "huerto", x: 28 },
+    { id: "cielo", x: 73 },
+    { id: "bosque", x: 26 },
     { id: "desierto", x: 75, soon: "Desierto" },
     { id: "montana", x: 28, soon: "Montaña" },
     { id: "selva", x: 73, soon: "Selva" },
@@ -429,7 +572,7 @@ export function createShell(root, { words, grids, homeSeed }) {
 
   function stopMeta(stop, here) {
     const book = stop.soon ? null : bookById(stop.id);
-    const locked = book ? !chapterOpen(book.id, premium) : false;
+    const locked = book ? !bookAccess(book.id) : false;
     const current = Boolean(book && here.book?.id === book.id);
     const done = book ? bookProgress(progress.completed, book) : 0;
     const stars = book ? starsFor(progress.completed, book, progress.stars) : 0;
@@ -451,7 +594,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   function openStop(stop) {
     audio.unlock();
     const book = stop.soon ? null : bookById(stop.id);
-    const locked = book ? !chapterOpen(book.id, premium) : false;
+    const locked = book ? !bookAccess(book.id) : false;
     if (stop.soon) {
       showNote("Pronto", "Este mundo llega más adelante.", "Mapa");
       return;
@@ -464,39 +607,26 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function layoutStops(mode, viewW, viewH, island) {
-    const count = JOURNEY.length;
-    const size = Math.max(120, island || Math.min(viewW * 0.62, 270));
-    const peek = size * 0.36;
-    if (mode === "horizontal") {
-      const inset = 14;
-      const step = Math.max(size * 0.9, viewW - inset - peek);
-      const pad = size / 2 + inset;
-      const width = Math.ceil(pad + step * (count - 1) + size / 2 + inset);
-      const stops = JOURNEY.map((stop, index) => ({
-        ...stop,
-        x: pad + index * step,
-        y: index % 2 === 0 ? 32 : 68,
-      }));
-      return { stops, width, height: viewH, mode, island: size };
-    }
-    const margin = 36;
-    const step = Math.max(size * 0.9, viewH - margin - peek);
-    const padTop = size / 2 + 36;
-    const padBottom = size / 2 + margin;
-    const height = Math.ceil(padTop + padBottom + step * (count - 1));
+    const laid = layoutWorlds({
+      mode,
+      viewW,
+      viewH,
+      count: JOURNEY.length,
+      island: island || Math.min(viewW * 0.52, 220),
+    });
     const stops = JOURNEY.map((stop, index) => ({
       ...stop,
-      x: index % 2 === 0 ? 34 : 66,
-      y: height - padBottom - index * step,
+      x: laid.stops[index].x,
+      y: laid.stops[index].y,
     }));
-    return { stops, width: viewW, height, mode, island: size };
+    return { ...laid, stops };
   }
 
   function roadPoints(layout, width, height) {
     const horizontal = layout.mode === "horizontal";
     return layout.stops.map((stop) => ({
       x: horizontal ? stop.x : (stop.x / 100) * width,
-      y: horizontal ? (stop.y / 100) * height : stop.y,
+      y: horizontal ? stop.y : stop.y * (height / Math.max(1, layout.height || height)),
     }));
   }
 
@@ -594,7 +724,9 @@ export function createShell(root, { words, grids, homeSeed }) {
     if (meta.locked || stop.soon) button.classList.add("is-lock");
     if (stop.soon) button.classList.add("is-soon");
     button.style.left = mode === "horizontal" ? `${stop.x}px` : `${stop.x}%`;
-    button.style.top = mode === "horizontal" ? `${stop.y}%` : `${stop.y}px`;
+    button.style.top = `${stop.y}px`;
+    if (mode === "vertical") button.classList.add(index % 2 === 0 ? "is-side-left" : "is-side-right");
+    else button.classList.add(index % 2 === 0 ? "is-row-up" : "is-row-down");
     button.style.animationDelay = `${(index % 7) * 0.45}s`;
     const art = document.createElement("span");
     art.className = "world-art";
@@ -651,7 +783,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       life.setAttribute("aria-hidden", "true");
       const guessW = Math.max(280, scroll.clientWidth || window.innerWidth - 28);
       const guessH = Math.max(280, scroll.clientHeight || Math.round(window.innerHeight * 0.56));
-      let layout = layoutStops(mode, guessW, guessH, Math.min(window.innerWidth * 0.62, 270));
+      let layout = layoutStops(mode, guessW, guessH, Math.min(window.innerWidth * 0.52, 220));
       if (mode === "horizontal") sheet.style.width = `${layout.width}px`;
       else sheet.style.height = `${layout.height}px`;
       sheet.append(road, life);
@@ -661,7 +793,7 @@ export function createShell(root, { words, grids, homeSeed }) {
         const viewW = scroll.clientWidth;
         const viewH = scroll.clientHeight;
         if (viewW < 40 || viewH < 40) return;
-        const island = sheet.querySelector(".world")?.offsetWidth || Math.min(window.innerWidth * 0.62, 270);
+        const island = sheet.querySelector(".world")?.offsetWidth || Math.min(window.innerWidth * 0.52, 220);
         layout = layoutStops(mode, viewW, viewH, island);
         if (mode === "horizontal") sheet.style.width = `${layout.width}px`;
         else sheet.style.height = `${layout.height}px`;
@@ -669,8 +801,10 @@ export function createShell(root, { words, grids, homeSeed }) {
         layout.stops.forEach((stop, index) => {
           const button = buttons[index];
           if (!button) return;
+          button.style.width = `${layout.island}px`;
+          button.style.height = `${layout.island}px`;
           button.style.left = mode === "horizontal" ? `${stop.x}px` : `${stop.x}%`;
-          button.style.top = mode === "horizontal" ? `${stop.y}%` : `${stop.y}px`;
+          button.style.top = `${stop.y}px`;
         });
         const width = sheet.clientWidth;
         const height = sheet.clientHeight;
@@ -838,13 +972,28 @@ export function createShell(root, { words, grids, homeSeed }) {
         else scroll.scrollTop += box.bottom - frame.bottom + 28;
         return;
       }
-      const ahead = next.getBoundingClientRect();
+      const third = nodes[nodes.indexOf(current) + 2];
+      const ahead = (third || next).getBoundingClientRect();
+      const name = current.querySelector(".world-name");
+      const nameBox = name ? name.getBoundingClientRect() : current.getBoundingClientRect();
+      const cur = current.getBoundingClientRect();
+      const nxt = next.getBoundingClientRect();
       if (horizontal) {
-        const visible = ahead.width * 0.36;
-        scroll.scrollLeft += ahead.left - (frame.right - visible);
+        const visible = ahead.width * (third ? 0.28 : 0.9);
+        let delta = ahead.left - (frame.right - visible);
+        const limit = cur.left - frame.left - 8;
+        const keepNext = nxt.right - (frame.right - 6);
+        if (keepNext <= limit) delta = Math.min(Math.max(delta, keepNext), limit);
+        else delta = keepNext;
+        scroll.scrollLeft += delta;
       } else {
-        const visible = ahead.height * 0.36;
-        scroll.scrollTop += ahead.top - (frame.top - (ahead.height - visible));
+        const visible = third ? Math.max(40, ahead.height * 0.22) : ahead.height * 0.92;
+        let delta = ahead.bottom - (frame.top + visible);
+        const nameAfter = nameBox.bottom - delta;
+        if (nameAfter > frame.bottom - 6) delta = nameBox.bottom - (frame.bottom - 6);
+        const nextTop = nxt.top - delta;
+        if (nextTop < frame.top + 8) delta = nxt.top - (frame.top + 8);
+        scroll.scrollTop += delta;
       }
     };
     go();
@@ -978,12 +1127,12 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function chapterNodes(book, layout, board) {
-    const lockedBook = !chapterOpen(book.id, premium);
+    const lockedBook = !bookAccess(book.id);
     const primary = { bookId: book.id, index: -1 };
     for (let index = 0; index < book.levels.length; index += 1) {
       if (
         !progress.completed.includes(levelId(book.id, index)) &&
-        chapterOpen(book.id, premium)
+        bookAccess(book.id)
       ) {
         const open = nodeStatus(progress.completed, book, index, null) !== "locked";
         if (open) {
@@ -995,7 +1144,8 @@ export function createShell(root, { words, grids, homeSeed }) {
     book.levels.forEach((level, index) => {
       const spot = layout.nodes[index];
       const natural = nodeStatus(progress.completed, book, index, primary.index === index ? primary : null);
-      const status = lockedBook ? "locked" : natural;
+      let status = lockedBook ? "locked" : natural;
+      if (devMode && status === "locked") status = "ready";
       const button = document.createElement("button");
       button.type = "button";
       button.className = `lvl is-${status}`;
@@ -1095,8 +1245,8 @@ export function createShell(root, { words, grids, homeSeed }) {
       return end;
     }
     const ready = isBookComplete(progress.completed, BOOKS[index]);
-    const open = ready && chapterOpen(next.id, premium);
-    const premiumLock = ready && !chapterOpen(next.id, premium);
+    const open = ready && bookAccess(next.id);
+    const premiumLock = ready && !bookAccess(next.id);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "fold";
@@ -1202,7 +1352,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function holdPaper(stop, book) {
-    const locked = Boolean(book && !chapterOpen(book.id, premium));
+    const locked = Boolean(book && !bookAccess(book.id));
     const paper = document.createElement("div");
     paper.className = "sheet flow-chapter paper-page is-hold";
     paper.dataset.book = stop.id;
@@ -1243,7 +1393,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   function worldParts(index) {
     const stop = JOURNEY[Math.max(0, Math.min(JOURNEY.length - 1, index))];
     const book = stop.soon ? null : bookById(stop.id);
-    const open = Boolean(book && chapterOpen(book.id, premium));
+    const open = Boolean(book && bookAccess(book.id));
     const parts = [worldHeader(stop, book), open ? playablePaper(book) : holdPaper(stop, book)];
     if (book) parts.push(renderPeek(BOOKS.findIndex((item) => item.id === book.id)));
     return parts;
@@ -1285,6 +1435,25 @@ export function createShell(root, { words, grids, homeSeed }) {
     view.append(bookEl);
     homeRoot.append(view);
     bindPageTurn(bookEl, leaf, under, back, worldIndex);
+    preloadAround(worldIndex);
+  }
+
+  function preloadStop(index) {
+    const stop = JOURNEY[index];
+    if (!stop) return Promise.resolve();
+    const img = new Image();
+    mountWorldImage(img, stop.id, "(min-resolution: 2dppx) 1400px, 720px");
+    const ready = img.decode ? img.decode() : Promise.resolve();
+    return Promise.race([
+      ready.catch(() => {}),
+      new Promise((resolve) => window.setTimeout(resolve, 420)),
+    ]);
+  }
+
+  function preloadAround(index) {
+    preloadStop(index - 1);
+    preloadStop(index);
+    preloadStop(index + 1);
   }
 
   function bindPageTurn(bookEl, leaf, under, back, index) {
@@ -1292,23 +1461,85 @@ export function createShell(root, { words, grids, homeSeed }) {
     let drag = null;
     let busy = false;
 
-    const place = (angle, lift, shade, origin) => {
+    const place = (angle, origin) => {
       leaf.style.transformOrigin = origin;
-      leaf.style.transform = `translateZ(${lift.toFixed(2)}px) rotateY(${angle.toFixed(2)}deg)`;
-      bookEl.style.setProperty("--shade", shade.toFixed(3));
+      leaf.style.transform = `rotateY(${angle.toFixed(2)}deg)`;
     };
 
     const clearTurn = () => {
       under.replaceChildren();
       back.replaceChildren();
-      leaf.classList.remove("is-anim");
+      leaf.classList.remove("is-anim", "is-nudge-next", "is-nudge-prev");
       leaf.style.transform = "";
       leaf.style.transformOrigin = "";
       bookEl.classList.remove("is-turning");
-      bookEl.style.setProperty("--shade", "0");
     };
 
     const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const playNudge = (dir) => {
+      if (navGen !== gen || reduce()) return;
+      busy = true;
+      bookEl.classList.add("is-turning");
+      leaf.classList.remove("is-anim", "is-nudge-next", "is-nudge-prev");
+      void leaf.offsetWidth;
+      leaf.classList.add(dir === "prev" ? "is-nudge-prev" : "is-nudge-next");
+      let settled = false;
+      const finishNudge = () => {
+        if (settled || navGen !== gen) return;
+        settled = true;
+        leaf.removeEventListener("animationend", finishNudge);
+        clearTurn();
+        busy = false;
+      };
+      leaf.addEventListener("animationend", finishNudge);
+      window.setTimeout(finishNudge, 520);
+    };
+
+    const playTurn = async (dir, target) => {
+      if (navGen !== gen) return;
+      busy = true;
+      bookEl.dataset.skip = "1";
+      await preloadStop(target);
+      if (navGen !== gen) {
+        busy = false;
+        return;
+      }
+      const underFace =
+        under.querySelector(".page-face") ||
+        under.appendChild(Object.assign(document.createElement("div"), { className: "page-face" }));
+      bookEl.classList.add("is-turning");
+      if (dir === "next") {
+        fillFace(underFace, target);
+        fillFace(back, target);
+        place(0, "left center");
+      } else {
+        fillFace(back, index);
+        fillFace(underFace, target);
+        const front = leaf.querySelector(".page-front");
+        if (front) fillFace(front, target);
+        leaf.classList.remove("is-anim");
+        place(-180, "left center");
+      }
+      if (reduce()) {
+        showWorld(target, { enter: false });
+        return;
+      }
+      leaf.classList.remove("is-anim");
+      void leaf.offsetWidth;
+      leaf.classList.add("is-anim");
+      place(dir === "next" ? -180 : 0, "left center");
+      let landed = false;
+      const done = (ev) => {
+        if (ev && ev.propertyName && ev.propertyName !== "transform") return;
+        if (landed || navGen !== gen) return;
+        landed = true;
+        leaf.removeEventListener("transitionend", done);
+        showWorld(target, { enter: false });
+      };
+      leaf.addEventListener("transitionend", done);
+      window.setTimeout(done, TURN_MS + 90);
+    };
 
     bookEl.addEventListener("pointerdown", (event) => {
       if (busy || event.isPrimary === false) return;
@@ -1324,139 +1555,74 @@ export function createShell(root, { words, grids, homeSeed }) {
         lt: performance.now(),
         speed: 0,
         axis: "",
-        dir: "",
-        edge: false,
-        target: index,
-        progress: 0,
-        ready: false,
       };
-      leaf.classList.remove("is-anim");
     });
 
-    bookEl.addEventListener("pointermove", (event) => {
-      if (!drag || event.pointerId !== drag.id || busy) return;
-      drag.dx = event.clientX - drag.x;
-      drag.dy = event.clientY - drag.y;
-      const now = performance.now();
-      const dt = now - drag.lt;
-      if (dt > 0) drag.speed = (event.clientX - drag.lx) / dt;
-      drag.lx = event.clientX;
-      drag.lt = now;
-      if (!drag.axis) {
-        drag.axis = classifyTurn(drag.dx, drag.dy);
-        if (!drag.axis) return;
-        if (drag.axis === "y") {
-          drag = null;
-          return;
-        }
-        drag.dir = drag.dx < 0 ? "next" : "prev";
-        const goal = turnTarget(drag.dir, index, JOURNEY.length);
-        drag.edge = goal.edge;
-        drag.target = goal.index;
-        bookEl.dataset.skip = "1";
-        bookEl.classList.add("is-turning");
-        try {
-          bookEl.setPointerCapture(event.pointerId);
-        } catch {
-          /* el dedo sigue aunque salga de la hoja */
-        }
-        if (!drag.edge) {
-          const underFace = under.querySelector(".page-face") || under.appendChild(Object.assign(document.createElement("div"), { className: "page-face" }));
-          if (drag.dir === "next") {
-            fillFace(underFace, drag.target);
-            fillFace(back, drag.target);
-          } else {
-            fillFace(back, index);
-            fillFace(underFace, drag.target);
-            fillFace(leaf.querySelector(".page-front"), drag.target);
-            place(-180, 0, 0, "left center");
+    bookEl.addEventListener(
+      "pointermove",
+      (event) => {
+        if (!drag || event.pointerId !== drag.id || busy) return;
+        drag.dx = event.clientX - drag.x;
+        drag.dy = event.clientY - drag.y;
+        const now = performance.now();
+        const dt = now - drag.lt;
+        if (dt > 0) drag.speed = (event.clientX - drag.lx) / dt;
+        drag.lx = event.clientX;
+        drag.lt = now;
+        if (!drag.axis) {
+          drag.axis = classifyTurn(drag.dx, drag.dy);
+          if (!drag.axis) return;
+          if (drag.axis === "y") {
+            drag = null;
+            return;
           }
-          drag.ready = true;
+          bookEl.dataset.skip = "1";
+          try {
+            bookEl.setPointerCapture(event.pointerId);
+          } catch {
+            /* el dedo sigue aunque salga de la hoja */
+          }
         }
-      }
-      if (drag.axis !== "x") return;
-      event.preventDefault();
-      const width = bookEl.clientWidth || 1;
-      if (drag.edge) {
-        const bounce = turnBounce(drag.dx, width);
-        drag.progress = bounce;
-        place(turnAngle(bounce, drag.dir, true), turnLift(bounce), bounce * 2.2, drag.dir === "prev" ? "right center" : "left center");
-        return;
-      }
-      const progress = turnProgress(drag.dx, width, drag.dir);
-      drag.progress = progress;
-      place(turnAngle(progress, drag.dir, false), turnLift(progress), Math.sin(progress * Math.PI), "left center");
-    }, { passive: false });
+        if (drag?.axis === "x") event.preventDefault();
+      },
+      { passive: false },
+    );
 
     const finish = (event) => {
       if (!drag || event.pointerId !== drag.id) return;
       const info = drag;
       drag = null;
-      if (info.axis !== "x") return;
-      const go = shouldCompleteTurn(info.progress, turnSpeed(info.speed, info.dir), info.edge);
-      if (!go || navGen !== gen) {
-        const restore = () => {
-          if (navGen !== gen) return;
-          if (info.dir === "prev" && info.ready) {
-            const front = leaf.querySelector(".page-front");
-            if (front) fillFace(front, index);
-          }
-          clearTurn();
-        };
-        if (reduce() || navGen !== gen) {
-          restore();
-          return;
-        }
-        leaf.classList.remove("is-anim");
-        void leaf.offsetWidth;
-        leaf.classList.add("is-anim");
-        place(info.dir === "prev" && info.ready ? -180 : 0, 0, 0, "left center");
-        let settled = false;
-        const done = (ev) => {
-          if (ev && ev.propertyName && ev.propertyName !== "transform") return;
-          if (settled) return;
-          settled = true;
-          leaf.removeEventListener("transitionend", done);
-          restore();
-        };
-        leaf.addEventListener("transitionend", done);
-        window.setTimeout(done, TURN_MS + 80);
+      if (info.axis !== "x" || navGen !== gen) return;
+      const dir = swipeCommit({
+        dx: info.dx,
+        dy: info.dy,
+        speed: info.speed,
+        width: bookEl.clientWidth || 1,
+      });
+      if (!dir) {
+        bookEl.dataset.skip = "";
         return;
       }
-      busy = true;
-      const land = () => {
-        if (navGen !== gen) return;
-        showWorld(info.target, { enter: false });
-      };
-      if (reduce()) {
-        land();
+      const goal = turnTarget(dir, index, JOURNEY.length);
+      if (goal.edge) {
+        playNudge(dir);
         return;
       }
-      leaf.classList.remove("is-anim");
-      void leaf.offsetWidth;
-      leaf.classList.add("is-anim");
-      const end = info.dir === "next" ? -180 : 0;
-      place(end, 0, 0, "left center");
-      let landed = false;
-      const done = (ev) => {
-        if (ev && ev.propertyName && ev.propertyName !== "transform") return;
-        if (landed) return;
-        landed = true;
-        leaf.removeEventListener("transitionend", done);
-        land();
-      };
-      leaf.addEventListener("transitionend", done);
-      window.setTimeout(done, TURN_MS + 80);
+      playTurn(dir, goal.index);
     };
 
     bookEl.addEventListener("pointerup", finish);
     bookEl.addEventListener("pointercancel", finish);
-    bookEl.addEventListener("click", (event) => {
-      if (bookEl.dataset.skip !== "1") return;
-      event.preventDefault();
-      event.stopPropagation();
-      bookEl.dataset.skip = "";
-    }, true);
+    bookEl.addEventListener(
+      "click",
+      (event) => {
+        if (bookEl.dataset.skip !== "1") return;
+        event.preventDefault();
+        event.stopPropagation();
+        bookEl.dataset.skip = "";
+      },
+      true,
+    );
   }
 
   function albumPageSize() {
@@ -1804,7 +1970,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       closeHint();
       if (grantHint) game?.showHint();
       else if (playRoot.hidden) {
-        if (homeMode === "chapter") renderChapter(chapterIndex);
+        if (homeMode === "chapter") renderWorld(worldIndex);
         else if (homeMode === "album") renderAlbum(albumPages);
         else renderHome();
       }
@@ -1827,7 +1993,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       refreshUnlocks();
       if (liveSession) liveSession.hints = "open";
       showNote("Premium", "Premium ya está en este dispositivo.", "Premium");
-      if (playRoot.hidden && homeMode === "chapter") renderChapter(chapterIndex);
+      if (playRoot.hidden && homeMode === "chapter") renderWorld(worldIndex);
       else if (playRoot.hidden && homeMode === "home") renderHome();
     });
     const terms = document.createElement("button");
@@ -1878,7 +2044,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     title.id = "hint-title";
     title.textContent = "¿Una pista?";
     const copy = document.createElement("p");
-    copy.textContent = `Te mostramos dónde empieza la siguiente palabra «${liveSession.word}».`;
+    copy.textContent = `Te mostramos dónde empieza la siguiente palabra «${titleWord(liveSession.word)}».`;
     const ad = document.createElement("button");
     ad.type = "button";
     ad.className = "flow-play hint-ad";
@@ -1962,8 +2128,8 @@ export function createShell(root, { words, grids, homeSeed }) {
   function openViewer(page) {
     viewing = page;
     viewerImg.src = page.image;
-    viewerImg.alt = page.title || page.word;
-    viewerTitle.textContent = page.title || page.word;
+    viewerImg.alt = page.title || titleWord(page.word);
+    viewerTitle.textContent = page.title || titleWord(page.word);
     viewer.hidden = false;
     viewer.classList.add("is-in");
     viewerClose.focus();
@@ -1997,6 +2163,12 @@ export function createShell(root, { words, grids, homeSeed }) {
       unlocked: unlocks,
       onHintGate: () => openHintSheet(),
       onReplayTutorial: () => startCoach(),
+      devMode,
+      onDevMode: (on) => {
+        devMode = saveDevMode(on);
+        refreshUnlocks();
+        syncHomeSettings();
+      },
       onExit: (result) => {
         clearUrl();
         if (result?.dailyDone && result.dateKey) {
@@ -2033,7 +2205,7 @@ export function createShell(root, { words, grids, homeSeed }) {
         progress = saveProgress(progress);
         refreshUnlocks();
         if (info.image) {
-          const title = info.kind === "free" ? `Juego libre · ${info.word}` : info.title || info.word;
+          const title = info.kind === "free" ? `Juego libre · ${titleWord(info.word)}` : info.title || titleWord(info.word);
           savePage({
             id: `${Date.now()}-${info.kind}-${info.word}`,
             at: Date.now(),
@@ -2063,7 +2235,7 @@ export function createShell(root, { words, grids, homeSeed }) {
 
   function openLevel(book, index, options = {}) {
     navGen += 1;
-    if (!chapterOpen(book.id, premium)) {
+    if (!bookAccess(book.id)) {
       openPaywall();
       return;
     }
@@ -2079,7 +2251,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       levelCount: book.levels.length,
       hasNext: index + 1 < book.levels.length,
       eyebrow: `${book.name} · ${index + 1}/${book.levels.length}`,
-      galleryTitle: `${book.name} · ${level.word}`,
+      galleryTitle: `${book.name} · ${titleWord(level.word)}`,
       tutorial: Boolean(options.tutorial),
     });
   }
@@ -2092,6 +2264,7 @@ export function createShell(root, { words, grids, homeSeed }) {
 
   function showDaily(options = {}) {
     navGen += 1;
+    homeMode = "daily";
     const today = todayKey();
     const spec = dailySpec(today);
     const book = bookById(spec.bookId) ?? BOOKS[0];
@@ -2198,7 +2371,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       dates: [...progress.daily],
       streak: streakEnding(progress.daily, spec.dateKey),
       eyebrow: "Reto de hoy",
-      galleryTitle: `Reto · ${spec.word}`,
+      galleryTitle: `Reto · ${titleWord(spec.word)}`,
     });
   }
 

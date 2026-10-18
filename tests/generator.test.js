@@ -371,7 +371,7 @@ describe("dibujos", () => {
 
   it("tiene los escenarios pedidos y deja el resto sin dibujo", () => {
     const names = drawingWords();
-    assert.equal(names.length, 29);
+    assert.equal(names.length, 51);
     for (const name of names) assert.ok(words.includes(name), name);
     for (const name of scenes) {
       const drawing = drawingFor(name);

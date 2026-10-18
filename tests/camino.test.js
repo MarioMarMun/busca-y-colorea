@@ -5,17 +5,17 @@ import { emptyProgress, loadProgress, normalizeProgress, saveProgress, withDaily
 import { dailySpec, madridDateKey, monthGrid, shiftDateKey, streakEnding, streakLabel } from "../src/daily.js";
 import { drawingFor } from "../src/drawings.js";
 import { trimOldest } from "../src/gallery.js";
-import { gridById, grids, words } from "../src/levels.js";
+import { displayWord, gridById, grids, words } from "../src/levels.js";
 import { loadPremium, PLANS, purchasePlan, restorePurchases, savePremium } from "../src/premium.js";
 import { FREE_BRUSHES, FREE_PALETTES, REWARDS, freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "../src/rewards.js";
 
 const AREA = { "8": 64, "8x10": 80, "10": 100, "10x12": 120, "12": 144 };
 
 describe("libros", () => {
-  it("agrupa cuatro temas, de 5 a 8 niveles, sin acentos y creciendo", () => {
+  it("agrupa los temas, de 5 a 8 niveles, sin acentos y creciendo", () => {
     assert.deepEqual(
       BOOKS.map((book) => book.name),
-      ["Animales", "Mar", "Otoño", "Navidad"],
+      ["Animales", "Mar", "Otoño", "Navidad", "Huerto", "Cielo", "Bosque"],
     );
     const seen = new Set();
     for (const book of BOOKS) {
@@ -42,6 +42,41 @@ describe("libros", () => {
     assert.ok(BOOKS.find((book) => book.id === "mar").levels.some((level) => level.word === "CANGREJO"));
     assert.ok(BOOKS.find((book) => book.id === "otono").levels.some((level) => level.word === "BELLOTA"));
     assert.ok(BOOKS.find((book) => book.id === "navidad").levels.some((level) => level.word === "ARBOL"));
+    const curve = ["8", "8", "8x10", "8x10", "10", "10", "10x12", "12"];
+    for (const id of ["huerto", "cielo", "bosque"]) {
+      assert.deepEqual(
+        BOOKS.find((book) => book.id === id).levels.map((level) => level.grid),
+        curve,
+        id,
+      );
+    }
+    assert.deepEqual(
+      BOOKS.find((book) => book.id === "huerto").levels.map((level) => level.word),
+      ["FLOR", "ROSA", "UVA", "PERA", "ABEJA", "MACETA", "TOMATE", "GIRASOL"],
+    );
+    assert.deepEqual(
+      BOOKS.find((book) => book.id === "cielo").levels.map((level) => level.word),
+      ["SOL", "LUNA", "NUBE", "COMETA", "GLOBO", "AVION", "RAYO", "ARCOIRIS"],
+    );
+    assert.deepEqual(
+      BOOKS.find((book) => book.id === "bosque").levels.map((level) => level.word),
+      ["NIDO", "PINO", "HONGO", "BUHO", "MUSGO", "TRONCO", "CIERVO", "ROBLE"],
+    );
+    assert.equal(displayWord("AVION"), "Avión");
+    assert.equal(displayWord("ARCOIRIS"), "Arcoíris");
+    assert.equal(displayWord("BUHO"), "Búho");
+    assert.equal(displayWord("LEON"), "León");
+    assert.equal(displayWord("RATON"), "Ratón");
+    assert.equal(displayWord("ARBOL"), "Árbol");
+    assert.equal(displayWord("LAPIZ"), "Lápiz");
+    assert.equal(displayWord("DELFIN"), "Delfín");
+    assert.equal(displayWord("GATO"), "Gato");
+    assert.equal(displayWord("NUBE"), "Nube");
+    assert.equal(drawingFor("AVION").label, "el avión");
+    assert.equal(drawingFor("ARCOIRIS").label, "el arcoíris");
+    assert.equal(drawingFor("BUHO").label, "el búho");
+    assert.equal(drawingFor("COMETA").label, "el cometa");
+    assert.equal(drawingFor("ARBOL").label, "el árbol");
   });
 
   it("abre los niveles en orden y cierra el libro al terminarlo", () => {

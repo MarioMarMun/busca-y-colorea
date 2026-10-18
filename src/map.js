@@ -11,6 +11,9 @@ const PHASE = {
   mar: 1.9,
   otono: 3.3,
   navidad: 5.1,
+  huerto: 0.9,
+  cielo: 2.4,
+  bosque: 4.2,
 };
 
 const ROAD = {
@@ -18,6 +21,9 @@ const ROAD = {
   mar: "#3aa3bf",
   otono: "#d4842f",
   navidad: "#d66d8f",
+  huerto: "#6fa85a",
+  cielo: "#7eb6d6",
+  bosque: "#3f8a42",
 };
 
 export const STICKER_COLORS = [
@@ -98,6 +104,9 @@ const PATH_STYLE = {
   mar: { shape: "meander", ripple: 5.4, freq: 1.7, phase: 0.2 },
   otono: { shape: "zig", ripple: 6.2, freq: 1, phase: 0.8 },
   navidad: { shape: "loop", ripple: 4.4, freq: 0.85, phase: 2.1 },
+  huerto: { shape: "s", ripple: 5.2, freq: 0.72, phase: 1.3 },
+  cielo: { shape: "meander", ripple: 3.6, freq: 1.35, phase: 2.4 },
+  bosque: { shape: "loop", ripple: 3.1, freq: 0.95, phase: 0.7 },
 };
 
 function clamp(value, min, max) {
@@ -225,6 +234,70 @@ export function reachedCount(completed, book) {
   const index = currentIndex(completed, book);
   if (index < 0) return book.levels.length;
   return index + 1;
+}
+
+/**
+ * Islas del mapa. Zigzag, para ver dos enteras y un pico de la tercera.
+ * El nombre de la fila de abajo queda por encima de la barra horizontal.
+ * En un teléfono bajo, la isla se encoge lo justo para que no se pisen.
+ */
+export function layoutWorlds({ mode, viewW, viewH, count, island }) {
+  const width = Math.max(1, viewW);
+  const height = Math.max(1, viewH);
+  const preferred = Math.max(96, Math.round(island || Math.min(width * 0.52, 220)));
+  const n = Math.max(1, count | 0);
+  const label = 26;
+  if (mode === "horizontal") {
+    const bar = 58;
+    const edge = 12;
+    let size = preferred;
+    let step = 0;
+    let upper = 0;
+    let lower = 0;
+    for (let guard = 0; guard < 16; guard += 1) {
+      const radius = size / 2;
+      upper = radius + 12;
+      lower = height - bar - label - radius;
+      const dy = lower - upper;
+      const maxStep = Math.max(8, width - 4 - radius - (radius + edge));
+      const need = Math.sqrt(Math.max((size + 8) ** 2 - Math.max(dy, 0) ** 2, 0));
+      const peek = Math.round(size * 0.26);
+      const fit = (width - peek + radius - (radius + edge)) / 2;
+      step = Math.min(Math.max(need, fit), maxStep);
+      if (dy > 8 && need <= maxStep + 0.5 && lower >= upper) break;
+      if (size <= 96) break;
+      size = Math.max(96, size - 6);
+    }
+    const radius = size / 2;
+    const pad = radius + edge;
+    const sheet = Math.ceil(pad + step * Math.max(0, n - 1) + radius + edge);
+    const stops = Array.from({ length: n }, (_, index) => ({
+      x: Math.round(pad + index * step),
+      y: Math.round(index % 2 === 0 ? upper : lower),
+    }));
+    return { stops, width: sheet, height: Math.round(height), mode, island: size, step };
+  }
+  let size = preferred;
+  let step = 0;
+  for (let guard = 0; guard < 16; guard += 1) {
+    const dx = Math.abs(0.38 * width);
+    const minSep = Math.sqrt(Math.max((size + 6) ** 2 - dx * dx, 0)) + 4;
+    const room = height - label - size - 12;
+    const peek = Math.round(size * 0.22);
+    const fit = (height - label - peek) / 2;
+    step = Math.max(minSep, Math.min(fit, Math.max(minSep, room)));
+    if (minSep <= room + 0.5 || size <= 120) break;
+    size -= 6;
+  }
+  const radius = size / 2;
+  const padTop = radius + label + 12;
+  const padBottom = radius + label + 16;
+  const sheet = Math.ceil(padTop + padBottom + step * Math.max(0, n - 1));
+  const stops = Array.from({ length: n }, (_, index) => ({
+    x: index % 2 === 0 ? 30 : 68,
+    y: Math.round(sheet - padBottom - index * step),
+  }));
+  return { stops, width: Math.round(width), height: sheet, mode, island: size, step };
 }
 
 export function nodeStatus(completed, book, index, primary = null) {

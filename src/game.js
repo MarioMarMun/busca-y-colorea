@@ -4,7 +4,7 @@ import { coverBounds, createColoring, frameCamera, pinchOverDrawing, pinchSpread
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { drawingFor, holeClipPath, holeForGrid } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
-import { defaultGridId, defaultWord, difficultyLabel, gridById, wordByName } from "./levels.js";
+import { defaultGridId, defaultWord, difficultyLabel, displayWord, gridById, wordByName } from "./levels.js";
 import { PALETTES, paletteById } from "./palette.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { mountSettingControls } from "./settings-panel.js";
@@ -342,6 +342,8 @@ export function createGame(root, options) {
     onHintGate = null,
     onReplayTutorial = null,
     unlocked = null,
+    devMode = false,
+    onDevMode = null,
   } = options;
   if (!words?.length || !grids?.length) {
     root.replaceChildren();
@@ -433,21 +435,21 @@ export function createGame(root, options) {
           <h2 id="settings-title">Ajustes</h2>
           <p id="book-note" class="hint"></p>
           <div id="settings-body" class="settings-body"></div>
-          <div class="free-tools">
+          <div id="dev-bench" class="dev-bench">
             <p class="setting-label">Palabra</p>
             <label class="word-pick">
               <span class="visually-hidden">Palabra</span>
               <select id="word-select" aria-label="Palabra"></select>
             </label>
             <p class="setting-label">Tamaño</p>
-            <div id="sizes" class="sizes" role="radiogroup" aria-label="Tamaño de la cuadrícula"></div>
+            <div id="sizes" class="sizes" role="radiogroup" aria-label="Tamaño de la cuadrícula" hidden></div>
+            <p class="seed-line">Tablero <span id="seed"></span></p>
           </div>
           <label class="setting-volume">
             <span>Volumen de la música</span>
             <input id="music-volume" type="range" min="0" max="100" step="1" />
           </label>
           <button type="button" id="new-grid" class="stamp slim">Nueva cuadrícula</button>
-          <p class="seed-line">Tablero <span id="seed"></span></p>
           <button type="button" id="settings-close" class="stamp">Listo</button>
         </div>
       </div>
@@ -539,6 +541,7 @@ export function createGame(root, options) {
     if (grids.some((grid) => grid.id === session.gridId)) currentGrid = gridById(session.gridId);
   }
   let settings = loadSettings();
+  let devOn = Boolean(devMode);
   if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "tropical" });
   if (!unlocks.brushes.includes(settings.brush)) settings = saveSettings({ ...settings, brush: "rotulador" });
   const audio = sharedAudio ?? createAudio(settings);
@@ -547,14 +550,14 @@ export function createGame(root, options) {
   root.dataset.mode = mode;
   let word = currentWord;
   let total = currentGrid.count;
-  els.word.textContent = word;
-  els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${word}.` : `Pintaste las ${total} de ${word}.`;
+  els.word.textContent = displayWord(word).toLocaleUpperCase("es-ES");
+  els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${displayWord(word)}.` : `Pintaste las ${total} de ${displayWord(word)}.`;
   if (session?.eyebrow) els.bookNote.textContent = session.eyebrow;
 
   for (const name of words) {
     const option = document.createElement("option");
     option.value = name;
-    option.textContent = name;
+    option.textContent = displayWord(name);
     if (name === currentWord) option.selected = true;
     els.wordSelect.append(option);
   }
@@ -587,19 +590,24 @@ export function createGame(root, options) {
   }
 
   markSizes();
-  if (guided || (params.get("prueba") !== "1" && !settings.debugGrid)) {
-    const pick = els.wordSelect.closest(".word-pick");
-    pick.hidden = true;
-    if (pick.previousElementSibling) pick.previousElementSibling.hidden = true;
-  }
   if (guided) els.newGrid.textContent = "Otra vez";
 
   function syncSizeTools() {
     const prueba = new URLSearchParams(location.search).get("prueba") === "1";
-    const showSizes = prueba || settings.debugGrid;
-    els.sizes.hidden = !showSizes;
+    const showSizes = prueba || settings.debugGrid || devOn;
+    els.sizes.hidden = !showSizes || (!devOn && !prueba);
     const sizeLabel = els.sizes.previousElementSibling;
-    if (sizeLabel?.classList.contains("setting-label")) sizeLabel.hidden = !showSizes;
+    if (sizeLabel?.classList.contains("setting-label")) sizeLabel.hidden = els.sizes.hidden;
+    const pick = els.wordSelect.closest(".word-pick");
+    const showWords = !guided && (prueba || devOn);
+    if (pick) {
+      pick.hidden = !showWords;
+      if (pick.previousElementSibling?.classList.contains("setting-label")) {
+        pick.previousElementSibling.hidden = !showWords;
+      }
+    }
+    const seedLine = els.seed.closest(".seed-line");
+    if (seedLine) seedLine.hidden = !(devOn || prueba);
   }
 
   syncSizeTools();
@@ -750,13 +758,21 @@ export function createGame(root, options) {
           onReplayTutorial();
         }
       : null,
+    onDevToggle: (on) => {
+      devOn = Boolean(on);
+      onDevMode?.(devOn);
+      syncSettings();
+      syncSizeTools();
+    },
   });
+  const devBench = root.querySelector("#dev-bench");
+  if (devBench) settingControls.devBox.append(devBench);
 
   renderSwatches();
   renderPalettePicks();
 
   function syncSettings() {
-    settingControls.sync(settings, unlocks.brushes, unlocks.text || {});
+    settingControls.sync(settings, unlocks.brushes, unlocks.text || {}, { devMode: devOn });
     els.musicVolume.value = String(Math.round(settings.volume * 100));
     markPalettes();
   }
@@ -982,7 +998,7 @@ export function createGame(root, options) {
   function updateStatus() {
     els.foundNum.textContent = String(found);
     els.foundTotal.textContent = `/${total}`;
-    els.counter.setAttribute("aria-label", `${word}: ${found} de ${total}`);
+    els.counter.setAttribute("aria-label", `${displayWord(word).toLocaleUpperCase("es-ES")}: ${found} de ${total}`);
     renderDots();
   }
 
@@ -1477,8 +1493,8 @@ export function createGame(root, options) {
     total = puzzle.count;
     glyphsReady = false;
     renderLevelLabel();
-    els.word.textContent = word;
-    els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${word}.` : `Pintaste las ${total} de ${word}.`;
+    els.word.textContent = displayWord(word).toLocaleUpperCase("es-ES");
+    els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${displayWord(word)}.` : `Pintaste las ${total} de ${displayWord(word)}.`;
     els.wordSelect.value = word;
     els.hint.textContent = playingHint();
     renderGrid();
@@ -2041,7 +2057,7 @@ export function createGame(root, options) {
       word,
       seed: puzzle.seed,
       dateKey: session?.dateKey || "",
-      title: session?.galleryTitle || word,
+      title: session?.galleryTitle || displayWord(word),
       image,
       stars,
       hintsUsed,
@@ -2339,6 +2355,11 @@ export function createGame(root, options) {
     refreshUnlocks() {
       renderPalettePicks();
       syncSettings();
+    },
+    setDevMode(on) {
+      devOn = Boolean(on);
+      syncSettings();
+      syncSizeTools();
     },
     showHint,
   };

@@ -56,6 +56,48 @@ const SCENES = {
     `,
     "Estrella, vela y copo",
   ),
+  huerto: svg(
+    `
+    <path d="M28 60c2-22 4-28 4-28" fill="none" stroke="#6fa85a" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="32" cy="26" r="5" fill="#f6b73c" stroke="${INK}" stroke-width="1.3"/>
+    <ellipse cx="32" cy="16" rx="3.4" ry="6" fill="#fff" stroke="${INK}" stroke-width="1.2"/>
+    <ellipse cx="32" cy="36" rx="3.4" ry="6" fill="#fff" stroke="${INK}" stroke-width="1.2"/>
+    <ellipse cx="22" cy="26" rx="6" ry="3.4" fill="#fff" stroke="${INK}" stroke-width="1.2"/>
+    <ellipse cx="42" cy="26" rx="6" ry="3.4" fill="#fff" stroke="${INK}" stroke-width="1.2"/>
+    <path d="M70 58c0-8 2-10 2-10" fill="none" stroke="#6fa85a" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="64" cy="42" r="7" fill="#9ccb62" stroke="${INK}" stroke-width="1.3"/>
+    <circle cx="76" cy="40" r="8" fill="#b7d98a" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M104 58V34" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    <ellipse cx="104" cy="28" rx="10" ry="7" fill="#f6b73c" stroke="${INK}" stroke-width="1.3"/>
+    <ellipse cx="104" cy="22" rx="4" ry="3" fill="#6fa85a" stroke="${INK}" stroke-width="1.2"/>
+    `,
+    "Flor, uvas y una pera",
+  ),
+  cielo: svg(
+    `
+    <circle cx="28" cy="28" r="10" fill="#f6b73c" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M28 12v4M28 40v4M12 28h4M40 28h4M16 16l3 3M37 37l3 3M37 16l-3 3M16 37l3-3" stroke="#f6b73c" stroke-width="1.4" stroke-linecap="round"/>
+    <ellipse cx="70" cy="36" rx="16" ry="8" fill="#fff" stroke="${INK}" stroke-width="1.4"/>
+    <ellipse cx="58" cy="38" rx="10" ry="7" fill="#fff" stroke="${INK}" stroke-width="1.3"/>
+    <ellipse cx="84" cy="38" rx="11" ry="7" fill="#fff" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M108 22c6 8 8 14 4 22-6-4-8-10-4-22z" fill="#f7f3ea" stroke="${INK}" stroke-width="1.3"/>
+    <circle cx="112" cy="48" r="2" fill="none" stroke="${INK}" stroke-width="1.2"/>
+    `,
+    "Sol, nube y luna",
+  ),
+  bosque: svg(
+    `
+    <path d="M26 58l12-28 12 28z" fill="#6fa85a" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M22 58l16-36 16 36z" fill="#3f8a42" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    <rect x="34" y="58" width="6" height="8" fill="#c47a3a" stroke="${INK}" stroke-width="1.1"/>
+    <path d="M78 58c0-16 2-22 2-22" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M70 36c6-2 16-2 18 4 2 8-6 12-12 10-6 2-10-6-6-14z" fill="#d4534a" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M108 58c2-6 8-8 14-4" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+    <ellipse cx="112" cy="42" rx="8" ry="5" fill="#f6e2c4" stroke="${INK}" stroke-width="1.2"/>
+    <circle cx="110" cy="41" r="1" fill="${INK}"/>
+    `,
+    "Pino, seta y un búho",
+  ),
 };
 
 export function sceneMarkup(bookId) {
@@ -183,6 +225,35 @@ const DECOR = {
     { x: 16, y: 90, markup: landmark("navidad", "VELA"), delay: 1.1, size: 56 },
     { x: 50, y: 91, markup: SNOW, delay: 0.3, size: 42 },
     { x: 84, y: 90, markup: landmark("navidad", "ARBOL"), delay: 0.6, size: 64 },
+  ],
+  huerto: [
+    { x: 16, y: 14, markup: FLOWER, delay: 0.2, size: 54 },
+    { x: 50, y: 12, markup: BUSH, delay: 0.7, size: 58 },
+    { x: 84, y: 14, markup: GRASS, delay: 0.4, size: 46 },
+    { x: 16, y: 50, markup: LEAF, delay: 0.5, size: 48 },
+    { x: 86, y: 50, markup: FLOWER, delay: 1, size: 52 },
+    { x: 18, y: 90, markup: BUSH, delay: 0.3, size: 50 },
+    { x: 50, y: 91, markup: GRASS, delay: 1.1, size: 44 },
+    { x: 84, y: 90, markup: FLOWER, delay: 0.6, size: 46 },
+  ],
+  cielo: [
+    { x: 16, y: 13, markup: icon(`<g ${S} stroke-width="1.6"><circle cx="40" cy="40" r="14" fill="#f6b73c"/><path d="M40 16v6M40 58v6M16 40h6M58 40h6M24 24l4 4M52 52l4 4M52 24l-4 4M24 52l4-4" stroke="#f6b73c" stroke-width="2"/></g>`), delay: 0.2, size: 52 },
+    { x: 50, y: 12, markup: icon(`<g ${S} stroke-width="1.6" fill="#fff"><ellipse cx="28" cy="46" rx="16" ry="10"/><ellipse cx="48" cy="42" rx="18" ry="12"/><ellipse cx="40" cy="32" rx="14" ry="10"/></g>`), delay: 0.6, size: 64 },
+    { x: 84, y: 14, markup: icon(`<g ${S} stroke-width="1.6"><path d="M48 18c10 14 12 24 4 40-12-8-14-20-4-40z" fill="#f7f3ea"/><circle cx="28" cy="36" r="6" fill="none"/></g>`), delay: 0.9, size: 48 },
+    { x: 16, y: 52, markup: icon(`<g fill="none" stroke="#7eb6d6" stroke-width="1.8" stroke-linecap="round"><path d="M14 40c10-8 16 8 24 0s14 8 24 0"/></g>`), delay: 0.3, size: 56 },
+    { x: 86, y: 50, markup: icon(`<g fill="#f6b73c" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"><path d="M40 14l5 12 13 2-10 8 3 13-11-7-11 7 3-13-10-8 13-2z"/></g>`), delay: 1.1, size: 40 },
+    { x: 20, y: 90, markup: icon(`<g ${S} stroke-width="1.6" fill="#fff"><ellipse cx="30" cy="44" rx="14" ry="9"/><ellipse cx="50" cy="40" rx="16" ry="10"/></g>`), delay: 0.4, size: 58 },
+    { x: 84, y: 90, markup: icon(`<g ${S} stroke-width="1.6"><circle cx="40" cy="40" r="10" fill="#f6b73c"/></g>`), delay: 0.8, size: 36 },
+  ],
+  bosque: [
+    { x: 16, y: 14, markup: PINE, delay: 0.2, size: 58 },
+    { x: 50, y: 12, markup: MUSH, delay: 0.7, size: 52 },
+    { x: 84, y: 14, markup: LEAF, delay: 0.4, size: 48 },
+    { x: 16, y: 50, markup: ACORN, delay: 0.5, size: 44 },
+    { x: 86, y: 50, markup: PINE, delay: 1, size: 54 },
+    { x: 18, y: 90, markup: GRASS, delay: 0.3, size: 46 },
+    { x: 50, y: 91, markup: MUSH, delay: 1.2, size: 46 },
+    { x: 82, y: 90, markup: BUSH, delay: 0.6, size: 50 },
   ],
 };
 

@@ -7,6 +7,7 @@ import {
   currentIndex,
   layoutChapter,
   layoutTrail,
+  layoutWorlds,
   nodeStatus,
   primaryCurrent,
   reachedCount,
@@ -106,9 +107,30 @@ describe("mapa del cuaderno", () => {
     }
   });
 
+  it("el mapa enseña dos islas y deja el nombre por encima de la barra", () => {
+    const vertical = layoutWorlds({ mode: "vertical", viewW: 360, viewH: 520, count: 15, island: 188 });
+    const gap = vertical.stops[0].y - vertical.stops[2].y;
+    assert.ok(gap < 520, `vertical ${gap}`);
+    assert.ok(gap > 300, `vertical ${gap}`);
+    const dx = Math.abs(0.34 * 360);
+    const apart = Math.hypot(dx, vertical.stops[0].y - vertical.stops[1].y);
+    assert.ok(apart > 188);
+    const horizontal = layoutWorlds({ mode: "horizontal", viewW: 360, viewH: 480, count: 15, island: 188 });
+    const lower = horizontal.stops[1];
+    assert.ok(lower.y + 188 / 2 + 26 < 480 - 36);
+    const hx = horizontal.stops[1].x - horizontal.stops[0].x;
+    const hy = horizontal.stops[1].y - horizontal.stops[0].y;
+    assert.ok(Math.hypot(hx, hy) > 188);
+    assert.ok(horizontal.stops[2].x - 188 / 2 < 360);
+  });
+
   it("gratis es Animales; el siguiente capítulo abre el paywall", () => {
     assert.equal(chapterOpen("animales", false), true);
     assert.equal(chapterOpen("mar", false), false);
+    assert.equal(chapterOpen("huerto", false), false);
+    assert.equal(chapterOpen("cielo", false), false);
+    assert.equal(chapterOpen("bosque", false), false);
+    assert.equal(chapterOpen("huerto", true), true);
     assert.equal(chapterOpen("mar", true), true);
     assert.deepEqual(nextStop([], BOOKS, false), { kind: "level", bookId: "animales", index: 0 });
     const animales = BOOKS[0].levels.map((_, index) => levelId("animales", index));

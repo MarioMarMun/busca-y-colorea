@@ -1,6 +1,7 @@
 /**
- * Cuatro libros. Dentro de cada uno los niveles van en orden
- * y la cuadrícula crece de poco en poco.
+ * Los libros del mapa. Dentro de cada uno los niveles van en orden
+ * y la cuadrícula crece de poco en poco. Huerto, Cielo y Bosque
+ * son Premium, como Mar, Otoño y Navidad.
  */
 
 export const BOOKS = [
@@ -60,6 +61,54 @@ export const BOOKS = [
       { word: "ESTRELLA", grid: "10" },
       { word: "COPO", grid: "10x12" },
       { word: "ARBOL", grid: "12" },
+    ],
+  },
+  {
+    id: "huerto",
+    name: "Huerto",
+    blurb: "Flores, fruta y una abeja",
+    tint: "#c6e59a",
+    levels: [
+      { word: "FLOR", grid: "8" },
+      { word: "ROSA", grid: "8" },
+      { word: "UVA", grid: "8x10" },
+      { word: "PERA", grid: "8x10" },
+      { word: "ABEJA", grid: "10" },
+      { word: "MACETA", grid: "10" },
+      { word: "TOMATE", grid: "10x12" },
+      { word: "GIRASOL", grid: "12" },
+    ],
+  },
+  {
+    id: "cielo",
+    name: "Cielo",
+    blurb: "Sol, nubes y un arcoíris",
+    tint: "#d7eef8",
+    levels: [
+      { word: "SOL", grid: "8" },
+      { word: "LUNA", grid: "8" },
+      { word: "NUBE", grid: "8x10" },
+      { word: "COMETA", grid: "8x10" },
+      { word: "GLOBO", grid: "10" },
+      { word: "AVION", grid: "10" },
+      { word: "RAYO", grid: "10x12" },
+      { word: "ARCOIRIS", grid: "12" },
+    ],
+  },
+  {
+    id: "bosque",
+    name: "Bosque",
+    blurb: "Nidos, pinos y un ciervo",
+    tint: "#b7dd8a",
+    levels: [
+      { word: "NIDO", grid: "8" },
+      { word: "PINO", grid: "8" },
+      { word: "HONGO", grid: "8x10" },
+      { word: "BUHO", grid: "8x10" },
+      { word: "MUSGO", grid: "10" },
+      { word: "TRONCO", grid: "10" },
+      { word: "CIERVO", grid: "10x12" },
+      { word: "ROBLE", grid: "12" },
     ],
   },
 ];
