@@ -17,6 +17,18 @@ describe("recorrido", () => {
     assert.equal(shell.includes("Capítulo"), false);
     assert.equal(shell.includes("Cuaderno"), false);
     assert.match(shell, /Colección/);
+    assert.match(shell, /Colección \$\{bookIndex \+ 1\}`/);
+    assert.equal(shell.includes("de ${BOOKS.length}"), false);
+    assert.equal(shell.includes('className = "fold"'), false);
+    assert.match(shell, /page-curl/);
+    assert.match(shell, /decodeImages/);
+    assert.match(shell, /leaf\.animate/);
+    assert.equal(shell.includes("fillFace(front, target)"), false);
+    assert.match(css, /@keyframes curl-lift-next/);
+    const liftAt = css.indexOf("@keyframes curl-lift-next");
+    const lift = css.slice(liftAt, css.indexOf("@keyframes curl-lift-prev") + 180);
+    assert.equal(lift.includes("infinite"), false);
+    assert.match(css, /animation: curl-lift-next 0\.9s ease-in-out 1/);
     assert.match(shell, /className = "flow-play"/);
     assert.match(game, /prueba/);
     assert.match(game, /showSizes = prueba \|\| settings\.debugGrid/);

@@ -26,7 +26,7 @@ import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
 import { nextStop, starsFor, starsOn, chapterOpen } from "./journey.js";
 import { layoutChapter, layoutWorlds, nodeStatus, roadColor, stickerColor } from "./map.js";
-import { TURN_MS, classifyTurn, swipeCommit, turnTarget } from "./page-turn.js";
+import { TURN_MS, classifyTurn, swipeCommit, turnPose, turnTarget } from "./page-turn.js";
 import { loadDevDate, loadDevMode, saveDevDate, saveDevMode } from "./dev.js";
 import { loadPremium, planById, PLANS, purchasePlan, restorePurchases, savePremium } from "./premium.js";
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
@@ -181,6 +181,7 @@ function artSrc(word) {
 }
 
 const MAP_KEY = "busca-mapa";
+const CURL_KEY = "busca-curl";
 
 function mountWorldImage(img, id, sizes) {
   const base = import.meta.env?.BASE_URL ?? "./";
@@ -283,6 +284,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   let homeMode = "home";
   let chapterIndex = 0;
   let worldIndex = 0;
+  let pageIndex = 0;
   let navGen = 0;
   let albumPage = 0;
   let albumPages = [];
@@ -1236,47 +1238,58 @@ export function createShell(root, { words, grids, homeSeed }) {
     return svg;
   }
 
-  function renderPeek(index) {
-    const next = BOOKS[index + 1];
-    if (!next) {
-      const end = document.createElement("p");
-      end.className = "fold is-end";
-      end.textContent = "Fin del camino";
-      return end;
+  function headingBits(stop, book) {
+    const kick = document.createElement("p");
+    kick.className = "kick on-wood";
+    const name = document.createElement("h1");
+    name.className = "flow-name";
+    if (!book) {
+      kick.textContent = "Pronto";
+      name.textContent = stop.soon;
+    } else {
+      const bookIndex = BOOKS.findIndex((item) => item.id === book.id);
+      kick.textContent = `Colección ${bookIndex + 1}`;
+      name.textContent = book.name;
     }
-    const ready = isBookComplete(progress.completed, BOOKS[index]);
-    const open = ready && bookAccess(next.id);
-    const premiumLock = ready && !bookAccess(next.id);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "fold";
-    if (premiumLock) button.classList.add("is-lock");
-    if (!ready) button.classList.add("is-soon");
-    button.disabled = !ready;
-    const state = premiumLock ? "con Premium" : ready ? "seguir" : "se abre al terminar esta colección";
-    button.setAttribute("aria-label", `${next.name}, ${state}`);
-    const sheet = document.createElement("span");
-    sheet.className = "fold-sheet";
-    const mini = document.createElement("span");
-    mini.className = "fold-dio";
-    mini.innerHTML = dioramaMarkup(next.id);
-    const label = document.createElement("span");
-    label.className = "fold-name";
-    label.textContent = next.name;
-    sheet.append(mini, label);
-    if (premiumLock) {
-      const lock = document.createElement("i");
-      lock.className = "fold-lock";
-      lock.innerHTML = LOCK;
-      sheet.append(lock);
+    return [kick, name];
+  }
+
+  function badgeFace(stop, book) {
+    const badge = document.createElement("div");
+    badge.className = "star-badge";
+    if (!book) {
+      badge.setAttribute("aria-hidden", "true");
+      const mark = document.createElement("i");
+      mark.className = "hold-lock is-badge";
+      mark.innerHTML = LOCK;
+      badge.append(mark);
+      return badge;
     }
-    button.append(sheet);
-    button.addEventListener("click", () => {
-      audio.unlock();
-      if (premiumLock) openPaywall();
-      else if (open) showChapter(index + 1);
-    });
-    return button;
+    const stars = starsFor(progress.completed, book, progress.stars);
+    badge.append(starIcon(stars > 0));
+    badge.title = "Una por terminar, otra sin pista y otra si cada letra queda llena.";
+    const badgeNum = document.createElement("b");
+    badgeNum.textContent = String(stars);
+    badge.append(badgeNum);
+    return badge;
+  }
+
+  function footBits(book) {
+    const done = bookProgress(progress.completed, book);
+    const stars = starsFor(progress.completed, book, progress.stars);
+    const maxStars = book.levels.length * 3;
+    const footDone = document.createElement("span");
+    footDone.textContent = `${done} de ${book.levels.length} completados`;
+    const footStars = document.createElement("span");
+    footStars.append(document.createTextNode(`${stars} / ${maxStars} `));
+    footStars.append(starIcon(true));
+    return [footDone, footStars];
+  }
+
+  function chromeFace(className) {
+    const face = document.createElement("div");
+    face.className = className ? `chrome-face ${className}` : "chrome-face";
+    return face;
   }
 
   function worldHeader(stop, book) {
@@ -1284,50 +1297,43 @@ export function createShell(root, { words, grids, homeSeed }) {
     header.className = "flow-hdr";
     const back = iconButton("Inicio", BACK);
     back.addEventListener("click", () => showHome());
-    const heading = document.createElement("div");
-    heading.className = "flow-heading";
-    const kick = document.createElement("p");
-    kick.className = "kick on-wood";
-    const name = document.createElement("h1");
-    name.className = "flow-name";
-    heading.append(kick, name);
-    header.append(back, heading);
-    if (!book) {
-      kick.textContent = "Pronto";
-      name.textContent = stop.soon;
-      const badge = document.createElement("div");
-      badge.className = "star-badge";
-      badge.setAttribute("aria-hidden", "true");
-      const mark = document.createElement("i");
-      mark.className = "hold-lock is-badge";
-      mark.innerHTML = LOCK;
-      badge.append(mark);
-      header.append(badge);
-      return header;
-    }
-    const bookIndex = BOOKS.findIndex((item) => item.id === book.id);
-    const stars = starsFor(progress.completed, book, progress.stars);
-    kick.textContent = `Colección ${bookIndex + 1} de ${BOOKS.length}`;
-    name.textContent = book.name;
-    const badge = document.createElement("div");
-    badge.className = "star-badge";
-    badge.append(starIcon(stars > 0));
-    badge.title = "Una por terminar, otra sin pista y otra si cada letra queda llena.";
-    const badgeNum = document.createElement("b");
-    badgeNum.textContent = String(stars);
-    badge.append(badgeNum);
-    header.append(badge);
+    const headingSlot = document.createElement("div");
+    headingSlot.className = "chrome-slot is-heading";
+    const headingShown = chromeFace("flow-heading is-shown");
+    headingShown.append(...headingBits(stop, book));
+    const headingNext = chromeFace("flow-heading");
+    headingNext.style.opacity = "0";
+    headingNext.setAttribute("aria-hidden", "true");
+    headingSlot.append(headingShown, headingNext);
+    const badgeSlot = document.createElement("div");
+    badgeSlot.className = "chrome-slot is-badge";
+    const badgeShown = badgeFace(stop, book);
+    badgeShown.classList.add("chrome-face", "is-shown");
+    const badgeNext = chromeFace("star-badge");
+    badgeNext.style.opacity = "0";
+    badgeNext.setAttribute("aria-hidden", "true");
+    badgeSlot.append(badgeShown, badgeNext);
+    header.append(back, headingSlot, badgeSlot);
     return header;
   }
 
+  function worldFoot(book) {
+    const foot = document.createElement("div");
+    foot.className = "chapter-foot chrome-slot is-foot";
+    const shown = chromeFace("is-shown");
+    const next = chromeFace("");
+    next.style.opacity = "0";
+    next.setAttribute("aria-hidden", "true");
+    if (book && bookAccess(book.id)) shown.append(...footBits(book));
+    foot.append(shown, next);
+    return foot;
+  }
+
   function playablePaper(book) {
-    const done = bookProgress(progress.completed, book);
-    const stars = starsFor(progress.completed, book, progress.stars);
-    const maxStars = book.levels.length * 3;
     const phone = layoutChapter(book.levels.length, 3, book.id);
     const tablet = layoutChapter(book.levels.length, 4, book.id);
     const paper = document.createElement("div");
-    paper.className = "sheet flow-chapter paper-page";
+    paper.className = "sheet flow-chapter paper-page map-sheet";
     paper.dataset.book = book.id;
     const phoneBoard = document.createElement("div");
     phoneBoard.className = "chapter-board is-phone";
@@ -1339,22 +1345,14 @@ export function createShell(root, { words, grids, homeSeed }) {
     placeScene(tabletBoard, book.id);
     tabletBoard.append(pathSvg(tablet, book.id));
     chapterNodes(book, tablet, tabletBoard);
-    const foot = document.createElement("div");
-    foot.className = "chapter-foot";
-    const footDone = document.createElement("span");
-    footDone.textContent = `${done} de ${book.levels.length} completados`;
-    const footStars = document.createElement("span");
-    footStars.append(document.createTextNode(`${stars} / ${maxStars} `));
-    footStars.append(starIcon(true));
-    foot.append(footDone, footStars);
-    paper.append(phoneBoard, tabletBoard, foot);
+    paper.append(phoneBoard, tabletBoard);
     return paper;
   }
 
   function holdPaper(stop, book) {
     const locked = Boolean(book && !bookAccess(book.id));
     const paper = document.createElement("div");
-    paper.className = "sheet flow-chapter paper-page is-hold";
+    paper.className = "sheet flow-chapter paper-page map-sheet is-hold";
     paper.dataset.book = stop.id;
     const board = document.createElement("div");
     board.className = "chapter-board";
@@ -1390,21 +1388,15 @@ export function createShell(root, { words, grids, homeSeed }) {
     return paper;
   }
 
-  function worldParts(index) {
+  function mapSheet(index) {
     const stop = JOURNEY[Math.max(0, Math.min(JOURNEY.length - 1, index))];
     const book = stop.soon ? null : bookById(stop.id);
-    const open = Boolean(book && bookAccess(book.id));
-    const parts = [worldHeader(stop, book), open ? playablePaper(book) : holdPaper(stop, book)];
-    if (book) parts.push(renderPeek(BOOKS.findIndex((item) => item.id === book.id)));
-    return parts;
+    return book && bookAccess(book.id) ? playablePaper(book) : holdPaper(stop, book);
   }
 
-  function fillFace(face, index) {
-    face.replaceChildren(...worldParts(index));
-  }
-
-  function renderWorld(index) {
+  function renderWorld(index, options = {}) {
     worldIndex = Math.max(0, Math.min(JOURNEY.length - 1, index));
+    pageIndex = worldIndex;
     const stop = JOURNEY[worldIndex];
     const book = stop.soon ? null : bookById(stop.id);
     chapterIndex = book ? Math.max(0, BOOKS.findIndex((item) => item.id === book.id)) : chapterIndex;
@@ -1415,26 +1407,23 @@ export function createShell(root, { words, grids, homeSeed }) {
     const bookEl = document.createElement("div");
     bookEl.className = "page-book";
     bookEl.dataset.world = stop.id;
+    const stage = document.createElement("div");
+    stage.className = "map-stage";
+    const stack = document.createElement("div");
+    stack.className = "map-stack";
+    const base = document.createElement("div");
+    base.className = "map-base";
+    base.append(mapSheet(worldIndex));
+    const shade = document.createElement("div");
+    shade.className = "map-shade";
     const scene = document.createElement("div");
-    scene.className = "page-scene";
-    const shadow = document.createElement("div");
-    shadow.className = "page-shadow";
-    const under = document.createElement("div");
-    under.className = "page-under";
-    const leaf = document.createElement("div");
-    leaf.className = "page-leaf";
-    const front = document.createElement("div");
-    front.className = "page-face page-front";
-    const back = document.createElement("div");
-    back.className = "page-face page-back";
-    back.setAttribute("aria-hidden", "true");
-    fillFace(front, worldIndex);
-    leaf.append(front, back);
-    scene.append(shadow, under, leaf);
-    bookEl.append(scene);
+    scene.className = "map-scene";
+    stack.append(base, shade, scene);
+    stage.append(stack);
+    bookEl.append(worldHeader(stop, book), stage, worldFoot(book));
     view.append(bookEl);
     homeRoot.append(view);
-    bindPageTurn(bookEl, leaf, under, back, worldIndex);
+    bindPageTurn(bookEl, { greet: options.greet === true });
     preloadAround(worldIndex);
   }
 
@@ -1456,142 +1445,277 @@ export function createShell(root, { words, grids, homeSeed }) {
     preloadStop(index + 1);
   }
 
-  function bindPageTurn(bookEl, leaf, under, back, index) {
+  function decodeImages(root) {
+    const imgs = [...root.querySelectorAll("img")];
+    return Promise.all(
+      imgs.map((img) => {
+        const decoded = typeof img.decode === "function" ? img.decode().catch(() => {}) : Promise.resolve();
+        return Promise.race([
+          decoded,
+          new Promise((resolve) => window.setTimeout(resolve, 2500)),
+        ]);
+      }),
+    );
+  }
+
+  function curlVisits() {
+    try {
+      return Number(localStorage.getItem(CURL_KEY)) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function noteCurlVisit() {
+    const next = curlVisits() + 1;
+    try {
+      localStorage.setItem(CURL_KEY, String(next));
+    } catch {
+      /* Safari privado a veces no deja escribir. */
+    }
+    return next;
+  }
+
+  function bindPageTurn(bookEl, options = {}) {
     const gen = navGen;
+    const stage = bookEl.querySelector(".map-stage");
+    const base = bookEl.querySelector(".map-base");
+    const scene = bookEl.querySelector(".map-scene");
+    const shade = bookEl.querySelector(".map-shade");
     let drag = null;
     let busy = false;
-
-    const place = (angle, origin) => {
-      leaf.style.transformOrigin = origin;
-      leaf.style.transform = `rotateY(${angle.toFixed(2)}deg)`;
-    };
-
-    const clearTurn = () => {
-      under.replaceChildren();
-      back.replaceChildren();
-      leaf.classList.remove("is-anim", "is-nudge-next", "is-nudge-prev");
-      leaf.style.transform = "";
-      leaf.style.transformOrigin = "";
-      bookEl.classList.remove("is-turning");
-    };
+    let curlTimer = 0;
 
     const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const makeLeaf = () => {
+      const leaf = document.createElement("div");
+      leaf.className = "map-leaf";
+      const front = document.createElement("div");
+      front.className = "map-front";
+      const back = document.createElement("div");
+      back.className = "map-back";
+      back.setAttribute("aria-hidden", "true");
+      leaf.append(front, back);
+      return leaf;
+    };
+
+    // La lámina en reposo vive en la base. Si la vuelta anterior
+    // la dejó en la hoja (ya en 0°), vuelve a la base sin cambiar píxeles.
+    const parkRestingLeaf = () => {
+      const turning = scene.querySelector(".map-leaf");
+      if (!turning) return;
+      const sheet = turning.querySelector(".map-front")?.firstElementChild;
+      if (sheet) base.append(sheet);
+      turning.remove();
+    };
+
+    const raiseLeaf = (angle) => {
+      parkRestingLeaf();
+      const sheet = base.firstElementChild;
+      const leaf = makeLeaf();
+      if (sheet) leaf.querySelector(".map-front").append(sheet);
+      leaf.style.transformOrigin = "left center";
+      leaf.style.transform = `rotateY(${angle}deg)`;
+      scene.append(leaf);
+      return leaf;
+    };
+
+    const spin = (leaf, from, to, duration) => {
+      const origin = "left center";
+      leaf.style.transition = "none";
+      leaf.style.transformOrigin = origin;
+      return leaf.animate(
+        [
+          { transform: `rotateY(${from}deg)`, transformOrigin: origin },
+          { transform: `rotateY(${to}deg)`, transformOrigin: origin },
+        ],
+        { duration, easing: "ease-in-out", fill: "forwards" },
+      );
+    };
 
     const playNudge = (dir) => {
       if (navGen !== gen || reduce()) return;
       busy = true;
+      window.clearTimeout(curlTimer);
       bookEl.classList.add("is-turning");
-      leaf.classList.remove("is-anim", "is-nudge-next", "is-nudge-prev");
-      void leaf.offsetWidth;
-      leaf.classList.add(dir === "prev" ? "is-nudge-prev" : "is-nudge-next");
+      const leaf = raiseLeaf(0);
+      const sign = dir === "prev" ? 1 : -1;
+      const anim = leaf.animate(
+        [
+          { transform: "rotateY(0deg)", transformOrigin: "left center" },
+          { transform: `rotateY(${sign * 11}deg)`, offset: 0.42 },
+          { transform: "rotateY(0deg)", transformOrigin: "left center" },
+        ],
+        { duration: 420, easing: "ease-in-out", fill: "forwards" },
+      );
       let settled = false;
       const finishNudge = () => {
         if (settled || navGen !== gen) return;
         settled = true;
-        leaf.removeEventListener("animationend", finishNudge);
-        clearTurn();
+        parkRestingLeaf();
+        bookEl.classList.remove("is-turning", "is-turn-prev");
         busy = false;
       };
-      leaf.addEventListener("animationend", finishNudge);
+      anim.onfinish = finishNudge;
       window.setTimeout(finishNudge, 520);
     };
 
-    const playTurn = async (dir, target) => {
-      if (navGen !== gen) return;
-      busy = true;
-      bookEl.dataset.skip = "1";
-      await preloadStop(target);
-      if (navGen !== gen) {
-        busy = false;
-        return;
+    const paintHidden = (slot, target) => {
+      const stop = JOURNEY[target];
+      const book = stop?.soon ? null : bookById(stop?.id);
+      const faces = [...slot.querySelectorAll(":scope > .chrome-face")];
+      const shown = faces.find((el) => el.classList.contains("is-shown")) || faces[0];
+      const hidden = faces.find((el) => el !== shown);
+      if (!shown || !hidden) return;
+      for (const el of faces) {
+        const opacity = getComputedStyle(el).opacity;
+        el.getAnimations().forEach((anim) => anim.cancel());
+        el.style.opacity = opacity;
       }
-      const underFace =
-        under.querySelector(".page-face") ||
-        under.appendChild(Object.assign(document.createElement("div"), { className: "page-face" }));
-      bookEl.classList.add("is-turning");
-      if (dir === "next") {
-        fillFace(underFace, target);
-        fillFace(back, target);
-        place(0, "left center");
+      if (slot.classList.contains("is-heading")) {
+        hidden.replaceChildren(...headingBits(stop, book));
+      } else if (slot.classList.contains("is-badge")) {
+        const built = badgeFace(stop, book);
+        hidden.className = `${built.className} chrome-face`;
+        hidden.replaceChildren(...built.childNodes);
+        if (built.title) hidden.title = built.title;
+        else hidden.removeAttribute("title");
+      } else if (book && bookAccess(book.id)) {
+        hidden.replaceChildren(...footBits(book));
       } else {
-        fillFace(back, index);
-        fillFace(underFace, target);
-        const front = leaf.querySelector(".page-front");
-        if (front) fillFace(front, target);
-        leaf.classList.remove("is-anim");
-        place(-180, "left center");
+        hidden.replaceChildren();
       }
+      hidden.style.opacity = "0";
+      shown.style.opacity = "1";
+      shown.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TURN_MS, easing: "ease-in-out", fill: "forwards" });
+      hidden.animate([{ opacity: 0 }, { opacity: 1 }], { duration: TURN_MS, easing: "ease-in-out", fill: "forwards" });
+      shown.classList.remove("is-shown");
+      hidden.classList.add("is-shown");
+      shown.setAttribute("aria-hidden", "true");
+      if (slot.classList.contains("is-badge") && !book) hidden.setAttribute("aria-hidden", "true");
+      else hidden.removeAttribute("aria-hidden");
+    };
+
+    const fadeChrome = (target) => {
+      bookEl.querySelectorAll(".chrome-slot").forEach((slot) => paintHidden(slot, target));
+    };
+
+    const finishTurn = (dir, target) => {
+      if (dir === "next") scene.querySelector(".map-leaf")?.remove();
+      else while (base.firstChild) base.removeChild(base.firstChild);
+      bookEl.classList.remove("is-turning", "is-turn-prev");
+      pageIndex = target;
+      worldIndex = target;
+      const stop = JOURNEY[target];
+      const book = stop?.soon ? null : bookById(stop?.id);
+      if (book) chapterIndex = Math.max(0, BOOKS.findIndex((item) => item.id === book.id));
+      if (stop) {
+        bookEl.dataset.world = stop.id;
+        audio.scene(stop.soon ? "menu" : stop.id);
+      }
+      mountCurls();
+      busy = false;
+      bookEl.dataset.skip = "";
+      preloadAround(target);
+    };
+
+    const playTurn = async (dir, target) => {
+      if (navGen !== gen || busy) return;
+      busy = true;
+      window.clearTimeout(curlTimer);
+      bookEl.dataset.skip = "1";
       if (reduce()) {
         showWorld(target, { enter: false });
         return;
       }
-      leaf.classList.remove("is-anim");
-      void leaf.offsetWidth;
-      leaf.classList.add("is-anim");
-      place(dir === "next" ? -180 : 0, "left center");
+      const pose = turnPose(dir);
+      let leaf;
+      if (dir === "prev") {
+        parkRestingLeaf();
+        leaf = makeLeaf();
+        leaf.querySelector(".map-front").append(mapSheet(target));
+        leaf.style.transformOrigin = pose.origin;
+        leaf.style.transform = `rotateY(${pose.from}deg)`;
+        scene.append(leaf);
+        await decodeImages(leaf);
+      } else {
+        leaf = raiseLeaf(pose.from);
+        base.append(mapSheet(target));
+        await decodeImages(base);
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (navGen !== gen) {
+        busy = false;
+        return;
+      }
+      fadeChrome(target);
+      shade.getAnimations().forEach((anim) => anim.cancel());
+      shade.animate(
+        [{ opacity: 0 }, { opacity: 1, offset: 0.32 }, { opacity: 0 }],
+        { duration: TURN_MS, easing: "ease-in-out", fill: "forwards" },
+      );
+      bookEl.classList.add("is-turning");
+      bookEl.classList.toggle("is-turn-prev", dir === "prev");
+      const anim = spin(leaf, pose.from, pose.to, TURN_MS);
       let landed = false;
-      const done = (ev) => {
-        if (ev && ev.propertyName && ev.propertyName !== "transform") return;
+      const done = () => {
         if (landed || navGen !== gen) return;
         landed = true;
-        leaf.removeEventListener("transitionend", done);
-        showWorld(target, { enter: false });
+        finishTurn(dir, target);
       };
-      leaf.addEventListener("transitionend", done);
+      anim.onfinish = done;
       window.setTimeout(done, TURN_MS + 90);
     };
 
-    bookEl.addEventListener("pointerdown", (event) => {
-      if (busy || event.isPrimary === false) return;
-      if (event.button != null && event.button !== 0) return;
-      bookEl.dataset.skip = "";
-      drag = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        dx: 0,
-        dy: 0,
-        lx: event.clientX,
-        lt: performance.now(),
-        speed: 0,
-        axis: "",
-      };
-    });
+    const mountCurls = () => {
+      stage.querySelectorAll(".page-curl").forEach((node) => node.remove());
+      if (pageIndex > 0) stage.append(makeCurl("prev"));
+      if (pageIndex < JOURNEY.length - 1) stage.append(makeCurl("next"));
+    };
 
-    bookEl.addEventListener(
-      "pointermove",
-      (event) => {
-        if (!drag || event.pointerId !== drag.id || busy) return;
-        drag.dx = event.clientX - drag.x;
-        drag.dy = event.clientY - drag.y;
-        const now = performance.now();
-        const dt = now - drag.lt;
-        if (dt > 0) drag.speed = (event.clientX - drag.lx) / dt;
-        drag.lx = event.clientX;
-        drag.lt = now;
-        if (!drag.axis) {
-          drag.axis = classifyTurn(drag.dx, drag.dy);
-          if (!drag.axis) return;
-          if (drag.axis === "y") {
-            drag = null;
-            return;
-          }
-          bookEl.dataset.skip = "1";
-          try {
-            bookEl.setPointerCapture(event.pointerId);
-          } catch {
-            /* el dedo sigue aunque salga de la hoja */
-          }
+    const makeCurl = (dir) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `page-curl is-${dir}`;
+      button.setAttribute("aria-label", dir === "next" ? "Mundo siguiente" : "Mundo anterior");
+      const peek = document.createElement("span");
+      peek.className = "curl-peek";
+      peek.setAttribute("aria-hidden", "true");
+      const fold = document.createElement("span");
+      fold.className = "curl-fold";
+      fold.setAttribute("aria-hidden", "true");
+      button.append(peek, fold);
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        audio.unlock();
+        if (busy || navGen !== gen) return;
+        const goal = turnTarget(dir, pageIndex, JOURNEY.length);
+        if (goal.edge) {
+          playNudge(dir);
+          return;
         }
-        if (drag?.axis === "x") event.preventDefault();
-      },
-      { passive: false },
-    );
+        playTurn(dir, goal.index);
+      });
+      return button;
+    };
+
+    mountCurls();
+    if (options.greet && !reduce() && noteCurlVisit() <= 4) {
+      curlTimer = window.setTimeout(() => {
+        if (navGen !== gen || busy) return;
+        bookEl.querySelectorAll(".page-curl").forEach((node) => node.classList.add("is-lift"));
+      }, 2600);
+    }
 
     const finish = (event) => {
       if (!drag || event.pointerId !== drag.id) return;
       const info = drag;
       drag = null;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
       if (info.axis !== "x" || navGen !== gen) return;
       const dir = swipeCommit({
         dx: info.dx,
@@ -1603,7 +1727,7 @@ export function createShell(root, { words, grids, homeSeed }) {
         bookEl.dataset.skip = "";
         return;
       }
-      const goal = turnTarget(dir, index, JOURNEY.length);
+      const goal = turnTarget(dir, pageIndex, JOURNEY.length);
       if (goal.edge) {
         playNudge(dir);
         return;
@@ -1611,8 +1735,52 @@ export function createShell(root, { words, grids, homeSeed }) {
       playTurn(dir, goal.index);
     };
 
-    bookEl.addEventListener("pointerup", finish);
-    bookEl.addEventListener("pointercancel", finish);
+    const onMove = (event) => {
+      if (!drag || event.pointerId !== drag.id || busy) return;
+      drag.dx = event.clientX - drag.x;
+      drag.dy = event.clientY - drag.y;
+      const now = performance.now();
+      const dt = now - drag.lt;
+      if (dt > 0) drag.speed = (event.clientX - drag.lx) / dt;
+      drag.lx = event.clientX;
+      drag.lt = now;
+      if (!drag.axis) {
+        drag.axis = classifyTurn(drag.dx, drag.dy);
+        if (!drag.axis) return;
+        if (drag.axis === "y") {
+          drag = null;
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", finish);
+          window.removeEventListener("pointercancel", finish);
+          return;
+        }
+        bookEl.dataset.skip = "1";
+      }
+      if (drag?.axis === "x") event.preventDefault();
+    };
+
+    bookEl.addEventListener("pointerdown", (event) => {
+      if (busy || event.isPrimary === false) return;
+      if (event.button != null && event.button !== 0) return;
+      bookEl.dataset.skip = "";
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        dx: 0,
+        dy: 0,
+        lx: event.clientX,
+        lt: performance.now(),
+        speed: 0,
+        axis: "",
+      };
+      window.addEventListener("pointermove", onMove, { passive: false });
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+    });
     bookEl.addEventListener(
       "click",
       (event) => {
@@ -2519,7 +2687,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     ceremony.hidden = true;
     homeMode = "chapter";
     const at = Math.max(0, Math.min(JOURNEY.length - 1, index | 0));
-    renderWorld(at);
+    renderWorld(at, { greet: options.enter !== false });
     const stop = JOURNEY[at];
     audio.scene(stop.soon ? "menu" : stop.id);
     flushNote();

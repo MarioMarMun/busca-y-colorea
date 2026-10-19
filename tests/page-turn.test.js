@@ -9,6 +9,7 @@ import {
   turnLift,
   turnProgress,
   turnSpeed,
+  turnPose,
   turnTarget,
 } from "../src/page-turn.js";
 
@@ -31,6 +32,8 @@ describe("pasar la hoja", () => {
     assert.deepEqual(turnTarget("prev", 2, 15), { edge: false, index: 1 });
     assert.deepEqual(turnTarget("prev", 0, 15), { edge: true, index: 0 });
     assert.deepEqual(turnTarget("next", 14, 15), { edge: true, index: 14 });
+    assert.deepEqual(turnPose("next"), { origin: "left center", from: 0, to: -180 });
+    assert.deepEqual(turnPose("prev"), { origin: "left center", from: -180, to: 0 });
   });
 
   it("el dedo lleva el ángulo y el rebote se queda corto", () => {

@@ -35,6 +35,16 @@ export function turnTarget(dir, index, count) {
   return { edge: false, index: next };
 }
 
+/**
+ * Las dos vueltas usan el lomo izquierdo.
+ * La siguiente sale de frente (0 → -180).
+ * La anterior entra desde la izquierda (-180 → 0) y se posa encima.
+ */
+export function turnPose(dir) {
+  if (dir === "prev") return { origin: "left center", from: -180, to: 0 };
+  return { origin: "left center", from: 0, to: -180 };
+}
+
 /** 0 al empezar, 1 con la hoja dada la vuelta. */
 export function turnProgress(dx, width, dir) {
   const span = Math.max(1, width);
