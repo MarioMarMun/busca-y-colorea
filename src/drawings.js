@@ -1,4 +1,5 @@
 import { DRAWINGS } from "./drawings-manifest.js";
+import { generateWordSearch } from "./generator.js";
 
 /**
  * Dibujos para colorear. La clave es la palabra, en mayúsculas y sin acento.
@@ -33,15 +34,32 @@ export function drawingMarkup(drawing) {
 const HOLE_SLOTS = ["se", "sw", "ne", "nw", "n", "s", "e", "w", "c"];
 const COVER = 24;
 const INK = 96;
-const DILATE = 0.12;
-// La tinta real (12 % de la celda) quita la letra. El margen dilatado solo
-// la quita si ocupa bastante más que un roce, para no comerse el tallo.
-const THRESH = 0.34;
-const TOUCH = 0.12;
-const STEPS = 4;
-const TINY_CELLS = 0.12;
-const TINY_SHARE = 0.015;
+// La letra del teléfono llena casi toda la casilla. La tinta no puede entrar
+// en ese cuadrado ni en un margen de un cuarto de casilla a su alrededor.
+const GLYPH_MARGIN = 0.25;
+const PHONE_DPR = 3;
+// Casilla medida en el teléfono (390×844, DPR 3). El hueco se calcula contra
+// estos píxeles, que son los que de verdad pinta el lienzo.
+const PHONE_CELLS = {
+  "8x8": { cellW: 43.203125, cellH: 61.359375 },
+  "8x10": { cellW: 43.203125, cellH: 54.75 },
+  "10x10": { cellW: 34.6875, cellH: 49.265625 },
+  "10x12": { cellW: 34.6875, cellH: 45.75 },
+  "12x12": { cellW: 28.90625, cellH: 41.046875 },
+};
 const inkModels = new WeakMap();
+const holeCache = new Map();
+const LEVEL_COUNT = {
+  "8x8": 6,
+  "8x10": 7,
+  "10x10": 8,
+  "10x12": 9,
+  "12x12": 10,
+};
+
+export function phoneCell(rows, cols) {
+  return PHONE_CELLS[`${cols}x${rows}`] ?? PHONE_CELLS["8x8"];
+}
 
 function spanFor(drawing, gridRows, gridCols) {
   const wide = gridCols >= 12 && gridRows >= 12;
@@ -171,6 +189,25 @@ export function holeSlot(key) {
 }
 
 export function holeForGrid(rows, cols, key = "") {
+  const cacheKey = `${rows}x${cols}:${key || ""}`;
+  if (holeCache.has(cacheKey)) return holeCache.get(cacheKey);
+  const hole = buildHole(rows, cols, key);
+  holeCache.set(cacheKey, hole);
+  return hole;
+}
+
+function wordFits(word, rows, cols, hole) {
+  const count = LEVEL_COUNT[`${cols}x${rows}`];
+  if (!count || !word) return true;
+  try {
+    generateWordSearch({ rows, cols, word, count, seed: 7, hole, maxAttempts: 160 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildHole(rows, cols, key = "") {
   if (Math.min(rows, cols) < 8) return null;
   const wide = cols >= 12 && rows >= 12;
   const drawing = key ? drawingFor(key) : null;
@@ -210,7 +247,8 @@ export function holeForGrid(rows, cols, key = "") {
     hole.refRows = base.rows;
   }
   if (drawing) {
-    const placed = inkModel(drawing) ? placeInk(hole, drawing, rows, cols) : null;
+    const options = inkBits(drawing)?.length ? inkPlacements(hole, drawing, rows, cols) : [];
+    const placed = options.length ? choosePlacement(hole, options, rows, cols, key) : null;
     if (!placed) {
       const fills = !base || (Math.abs(viewC - spanC) < 0.05 && Math.abs(viewR - spanR) < 0.05);
       const mask = fills ? maskFor(drawing, spanR, spanC) : maskForPlaced(drawing, spanR, spanC, viewR, viewC);
@@ -221,215 +259,176 @@ export function holeForGrid(rows, cols, key = "") {
   return hole;
 }
 
-/** Lienzo del dibujo: el hueco de referencia, y en tableros grandes la vista que cabe igual que en 8×8. */
-function viewOf(slot, hole, gridRows, gridCols, drawScale) {
-  let c = slot.c;
-  let r = slot.r;
-  let w = slot.cols;
-  let h = slot.rows;
-  if (hole.refCols && hole.refRows) {
-    const scale = Math.max(gridRows, gridCols) / 8;
-    const viewW = Math.min(w, hole.refCols * scale);
-    const viewH = Math.min(h, hole.refRows * scale);
-    c += (w - viewW) / 2;
-    r += (h - viewH) / 2;
-    w = viewW;
-    h = viewH;
+/**
+ * Lienzo donde se pinta el dibujo. En tableros grandes cabe lo mismo que en
+ * 8×8, medido en píxeles de la casilla, no en número de celdas.
+ */
+export function sceneSlot(hole, metrics) {
+  const originC = hole.fitC ?? hole.c;
+  const originR = hole.fitR ?? hole.r;
+  const spanC = hole.fitCols ?? hole.cols;
+  const spanR = hole.fitRows ?? hole.rows;
+  const here = metrics?.here;
+  const ref = metrics?.ref;
+  let slot;
+  if (!hole?.refCols || !hole?.refRows || !here || !ref) {
+    slot = { c: originC, r: originR, cols: spanC, rows: spanR };
+  } else {
+    const viewCols = Math.min(spanC, hole.refCols * (ref.cellW / here.cellW));
+    const viewRows = Math.min(spanR, hole.refRows * (ref.cellH / here.cellH));
+    slot = {
+      c: originC + (spanC - viewCols) / 2,
+      r: originR + (spanR - viewRows) / 2,
+      cols: viewCols,
+      rows: viewRows,
+    };
   }
-  if (drawScale > 1) {
-    c -= (w * (drawScale - 1)) / 2;
-    r -= (h * (drawScale - 1)) / 2;
-    w *= drawScale;
-    h *= drawScale;
+  const scale = hole.drawScale;
+  if (scale && scale > 1) {
+    const growC = slot.cols * (scale - 1);
+    const growR = slot.rows * (scale - 1);
+    slot = {
+      c: slot.c - growC / 2,
+      r: slot.r - growR / 2,
+      cols: slot.cols + growC,
+      rows: slot.rows + growR,
+    };
   }
-  return { c, r, cols: w, rows: h };
+  if (hole.drawOffC) slot = { ...slot, c: slot.c + hole.drawOffC };
+  if (hole.drawOffR) slot = { ...slot, r: slot.r + hole.drawOffR };
+  return slot;
 }
 
-function contentOf(slot, aspect) {
-  const pad = 0.05 * Math.min(slot.cols, slot.rows);
-  const boxW = Math.max(0.05, slot.cols - pad * 2);
-  const boxH = Math.max(0.05, slot.rows - pad * 2);
-  let w = boxW;
-  let h = w / aspect;
-  if (h > boxH) {
-    h = boxH;
-    w = h * aspect;
+/**
+ * Rectángulo del dibujo dentro del lienzo, en coordenadas de celda.
+ * Misma cuenta que coloring.js layout(): margen del 5 % en píxeles del
+ * lienzo (DPR incluido) y contain según el aspecto real del PNG.
+ */
+export function imageRect(slot, drawing, cellW, cellH, dpr = PHONE_DPR) {
+  const cssW = slot.cols * cellW;
+  const cssH = slot.rows * cellH;
+  let canvasW = Math.max(1, Math.round(cssW * dpr));
+  let canvasH = Math.max(1, Math.round(cssH * dpr));
+  const edge = Math.max(canvasW, canvasH);
+  if (edge > 3072) {
+    const fit = 3072 / edge;
+    canvasW = Math.max(1, Math.round(canvasW * fit));
+    canvasH = Math.max(1, Math.round(canvasH * fit));
   }
-  return { x: slot.c + (slot.cols - w) / 2, y: slot.r + (slot.rows - h) / 2, w, h };
+  const aspect = drawing.width / Math.max(1, drawing.height);
+  const pad = Math.round(Math.min(canvasW, canvasH) * 0.05);
+  const boxW = Math.max(1, canvasW - pad * 2);
+  const boxH = Math.max(1, canvasH - pad * 2);
+  let width = boxW;
+  let height = width / aspect;
+  if (height > boxH) {
+    height = boxH;
+    width = height * aspect;
+  }
+  const x = (canvasW - width) / 2;
+  const y = (canvasH - height) / 2;
+  return {
+    x: slot.c + (x / canvasW) * slot.cols,
+    y: slot.r + (y / canvasH) * slot.rows,
+    w: (width / canvasW) * slot.cols,
+    h: (height / canvasH) * slot.rows,
+  };
+}
+
+function glyphPad(cellW, cellH) {
+  const side = Math.min(cellW, cellH);
+  const margin = GLYPH_MARGIN * side;
+  const left = (cellW - side) / 2 - margin;
+  const top = (cellH - side) / 2 - margin;
+  return {
+    left: left / cellW,
+    top: top / cellH,
+    right: (left + side + margin * 2) / cellW,
+    bottom: (top + side + margin * 2) / cellH,
+  };
+}
+
+function inkBits(drawing) {
+  const cached = inkModels.get(drawing);
+  if (cached) return cached;
+  const bits = drawing?.ink;
+  if (!bits || bits.length !== INK * INK) return null;
+  let count = 0;
+  for (let i = 0; i < bits.length; i += 1) if (bits[i] === "1") count += 1;
+  const packed = new Float32Array(count * 4);
+  let n = 0;
+  for (let y = 0; y < INK; y += 1) {
+    for (let x = 0; x < INK; x += 1) {
+      if (bits[y * INK + x] !== "1") continue;
+      packed[n] = x / INK;
+      packed[n + 1] = (x + 1) / INK;
+      packed[n + 2] = y / INK;
+      packed[n + 3] = (y + 1) / INK;
+      n += 4;
+    }
+  }
+  inkModels.set(drawing, packed);
+  return packed;
+}
+
+function visitInk(packed, image, cell, visit) {
+  const g = glyphPad(cell.cellW, cell.cellH);
+  const ox = image.x;
+  const oy = image.y;
+  const iw = image.w;
+  const ih = image.h;
+  for (let i = 0; i < packed.length; i += 4) {
+    visit(ox + packed[i] * iw, ox + packed[i + 1] * iw, oy + packed[i + 2] * ih, oy + packed[i + 3] * ih, g);
+  }
+}
+
+function coverInk(packed, image, rows, cols, cell) {
+  const blocked = new Uint8Array(rows * cols);
+  const required = new Uint8Array(rows * cols);
+  const mark = (r, c) => {
+    if (r < 0 || c < 0 || r >= rows || c >= cols) return;
+    const index = r * cols + c;
+    blocked[index] = 1;
+    required[index] = 1;
+  };
+  visitInk(packed, image, cell, (x0, x1, y0, y1, g) => {
+    const cHi = Math.min(cols - 1, Math.floor(x1 - 1e-9));
+    const rHi = Math.min(rows - 1, Math.floor(y1 - 1e-9));
+    for (let r = Math.max(0, Math.floor(y0)); r <= rHi; r += 1) {
+      for (let c = Math.max(0, Math.floor(x0)); c <= cHi; c += 1) mark(r, c);
+    }
+    const gcLo = Math.max(0, Math.floor(x0 - g.right) + 1);
+    const gcHi = Math.min(cols - 1, Math.ceil(x1 - g.left) - 1);
+    const grLo = Math.max(0, Math.floor(y0 - g.bottom) + 1);
+    const grHi = Math.min(rows - 1, Math.ceil(y1 - g.top) - 1);
+    for (let r = grLo; r <= grHi; r += 1) {
+      if (y1 <= r + g.top || y0 >= r + g.bottom) continue;
+      for (let c = gcLo; c <= gcHi; c += 1) {
+        if (x1 <= c + g.left || x0 >= c + g.right) continue;
+        mark(r, c);
+      }
+    }
+  });
+  return { blocked, required };
 }
 
 function onBoard(slot, rows, cols) {
   return slot.r >= -0.02 && slot.c >= -0.02 && slot.r + slot.rows <= rows + 0.02 && slot.c + slot.cols <= cols + 0.02;
 }
 
-function inkModel(drawing) {
-  const cached = inkModels.get(drawing);
-  if (cached) return cached;
-  const bits = drawing?.ink;
-  if (!bits || bits.length !== INK * INK) return null;
-  const grid = new Uint8Array(INK * INK);
-  for (let i = 0; i < bits.length; i += 1) grid[i] = bits[i] === "1" ? 1 : 0;
-  const labels = new Int32Array(INK * INK);
-  const counts = [];
-  const stack = [];
-  for (let y = 0; y < INK; y += 1) {
-    for (let x = 0; x < INK; x += 1) {
-      const start = y * INK + x;
-      if (!grid[start] || labels[start]) continue;
-      const id = counts.length + 1;
-      let count = 0;
-      stack.push(start);
-      labels[start] = id;
-      while (stack.length) {
-        const idx = stack.pop();
-        count += 1;
-        const cx = idx % INK;
-        const cy = (idx / INK) | 0;
-        for (let dy = -1; dy <= 1; dy += 1) {
-          const ny = cy + dy;
-          if (ny < 0 || ny >= INK) continue;
-          for (let dx = -1; dx <= 1; dx += 1) {
-            if (!dx && !dy) continue;
-            const nx = cx + dx;
-            if (nx < 0 || nx >= INK) continue;
-            const next = ny * INK + nx;
-            if (grid[next] && !labels[next]) {
-              labels[next] = id;
-              stack.push(next);
-            }
-          }
-        }
-      }
-      counts.push(count);
-    }
-  }
-  const model = { grid, labels, counts, dilated: new Map() };
-  inkModels.set(drawing, model);
-  return model;
-}
-
-function inkPair(model, imgW, imgH) {
-  const key = `${imgW.toFixed(3)}x${imgH.toFixed(3)}`;
-  const cached = model.dilated.get(key);
-  if (cached) return cached;
-  const src = new Uint8Array(INK * INK);
-  let main = 0;
-  for (const count of model.counts) if (count > main) main = count;
-  const cellArea = (imgW * imgH) / (INK * INK);
-  const drop = new Uint8Array(model.counts.length + 1);
-  for (let i = 0; i < model.counts.length; i += 1) {
-    const area = model.counts[i] * cellArea;
-    if (area < TINY_CELLS && model.counts[i] < main * TINY_SHARE) drop[i + 1] = 1;
-  }
-  for (let i = 0; i < src.length; i += 1) {
-    if (model.grid[i] && !drop[model.labels[i]]) src[i] = 1;
-  }
-  const radX = Math.max(0.75, (DILATE / Math.max(0.2, imgW)) * INK);
-  const radY = Math.max(0.75, (DILATE / Math.max(0.2, imgH)) * INK);
-  const dst = new Uint8Array(INK * INK);
-  const rx = Math.ceil(radX);
-  const ry = Math.ceil(radY);
-  for (let y = 0; y < INK; y += 1) {
-    for (let x = 0; x < INK; x += 1) {
-      if (!src[y * INK + x]) continue;
-      const y0 = Math.max(0, y - ry);
-      const y1 = Math.min(INK - 1, y + ry);
-      const x0 = Math.max(0, x - rx);
-      const x1 = Math.min(INK - 1, x + rx);
-      for (let yy = y0; yy <= y1; yy += 1) {
-        const dy = (yy - y) / radY;
-        const dy2 = dy * dy;
-        const row = yy * INK;
-        for (let xx = x0; xx <= x1; xx += 1) {
-          const dx = (xx - x) / radX;
-          if (dx * dx + dy2 <= 1) dst[row + xx] = 1;
-        }
-      }
-    }
-  }
-  const pair = { raw: src, dilated: dst };
-  model.dilated.set(key, pair);
-  return pair;
-}
-
-function sampleCell(image, pair, r, c) {
-  let dilated = 0;
-  let raw = 0;
-  const n = STEPS * STEPS;
-  for (let sy = 0; sy < STEPS; sy += 1) {
-    const y = r + (sy + 0.5) / STEPS;
-    const v = (y - image.y) / image.h;
-    for (let sx = 0; sx < STEPS; sx += 1) {
-      const x = c + (sx + 0.5) / STEPS;
-      const u = (x - image.x) / image.w;
-      if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
-      const bit = Math.min(INK - 1, (v * INK) | 0) * INK + Math.min(INK - 1, (u * INK) | 0);
-      if (pair.dilated[bit]) dilated += 1;
-      if (pair.raw[bit]) raw += 1;
-    }
-  }
-  return { dilated: dilated / n, raw: raw / n };
-}
-
-function mirrorIndex(index, origin, span) {
-  const center = origin + span / 2;
-  return Math.floor(center - (index + 0.5 - center));
-}
-
-function symmetryOf(rawMap, rows, cols, slot) {
-  const r0 = Math.max(0, Math.floor(slot.r));
-  const r1 = Math.min(rows - 1, Math.ceil(slot.r + slot.rows) - 1);
-  const c0 = Math.max(0, Math.floor(slot.c));
-  const c1 = Math.min(cols - 1, Math.ceil(slot.c + slot.cols) - 1);
-  let hDiff = 0;
-  let vDiff = 0;
-  let hn = 0;
-  let vn = 0;
-  for (let r = r0; r <= r1; r += 1) {
-    for (let c = c0; c <= c1; c += 1) {
-      const here = rawMap[r * cols + c];
-      const mc = mirrorIndex(c, slot.c, slot.cols);
-      if (mc >= 0 && mc < cols && mc !== c) {
-        hDiff += Math.abs(here - rawMap[r * cols + mc]);
-        hn += 1;
-      }
-      const mr = mirrorIndex(r, slot.r, slot.rows);
-      if (mr >= 0 && mr < rows && mr !== r) {
-        vDiff += Math.abs(here - rawMap[mr * cols + c]);
-        vn += 1;
-      }
-    }
-  }
-  return { h: hn > 0 && hDiff / hn < 0.08, v: vn > 0 && vDiff / vn < 0.08 };
-}
-
-function applySymmetry(blocked, rawMap, rows, cols, slot, axes) {
-  if (!axes.h && !axes.v) return;
-  const extra = [];
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      if (!blocked[r * cols + c]) continue;
-      if (axes.h) {
-        const mc = mirrorIndex(c, slot.c, slot.cols);
-        if (mc >= 0 && mc < cols && rawMap[r * cols + mc] >= TOUCH) extra.push(r * cols + mc);
-      }
-      if (axes.v) {
-        const mr = mirrorIndex(r, slot.r, slot.rows);
-        if (mr >= 0 && mr < rows && rawMap[mr * cols + c] >= TOUCH) extra.push(mr * cols + c);
-      }
-    }
-  }
-  for (const index of extra) blocked[index] = 1;
-}
-
-function tidyHole(blocked, rawMap, rows, cols) {
+/**
+ * Celdas quitadas de más (bolsas de una celda) y letras sueltas. Nunca
+ * devuelve una celda que la tinta necesita: recortaría el dibujo o dejaría
+ * la letra encima.
+ */
+function closeShape(blocked, required, rows, cols) {
   const dirs = [
     [0, 1],
     [0, -1],
     [1, 0],
     [-1, 0],
   ];
-  const neighbors = (r, c) => {
+  const holesNear = (r, c) => {
     let holes = 0;
     for (const [dr, dc] of dirs) {
       const rr = r + dr;
@@ -443,8 +442,9 @@ function tidyHole(blocked, rawMap, rows, cols) {
     const drop = [];
     for (let r = 0; r < rows; r += 1) {
       for (let c = 0; c < cols; c += 1) {
-        if (!blocked[r * cols + c]) continue;
-        if (neighbors(r, c) <= 1 && rawMap[r * cols + c] < TOUCH) drop.push(r * cols + c);
+        const index = r * cols + c;
+        if (!blocked[index] || required[index]) continue;
+        if (holesNear(r, c) <= 1) drop.push(index);
       }
     }
     if (!drop.length) break;
@@ -454,10 +454,30 @@ function tidyHole(blocked, rawMap, rows, cols) {
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
       if (blocked[r * cols + c]) continue;
-      if (neighbors(r, c) >= 3) fill.push(r * cols + c);
+      if (holesNear(r, c) >= 3) fill.push(r * cols + c);
     }
   }
   for (const index of fill) blocked[index] = 1;
+  let guard = 0;
+  while (guard < rows * cols) {
+    guard += 1;
+    const extra = [];
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        if (blocked[r * cols + c]) continue;
+        let letters = 0;
+        for (const [dr, dc] of dirs) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
+          if (!blocked[rr * cols + cc]) letters += 1;
+        }
+        if (letters <= 1) extra.push(r * cols + c);
+      }
+    }
+    if (!extra.length) break;
+    for (const index of extra) blocked[index] = 1;
+  }
 }
 
 function commitInk(hole, refSlot, blocked, rows, cols, scale) {
@@ -507,89 +527,142 @@ function commitInk(hole, refSlot, blocked, rows, cols, scale) {
 }
 
 /**
- * Quita solo las celdas que pisa la silueta (línea + zonas), con un margen
- * pequeño. Las esquinas vacías del rectángulo conservan la letra. El lienzo
- * no encoge: como mucho se desplaza una celda o crece un poco.
+ * Quita la celda si la tinta cae dentro, o si entra en la letra con su margen.
+ * El lienzo no encoge: como mucho se desplaza una celda. Las esquinas vacías
+ * conservan la letra.
  */
-function placeInk(hole, drawing, rows, cols) {
-  const model = inkModel(drawing);
-  if (!model) return false;
-  const aspect = drawing.width / Math.max(1, drawing.height);
-  const baseSlot = { r: hole.r, c: hole.c, rows: hole.rows, cols: hole.cols };
+function inkPlacements(hole, drawing, rows, cols) {
+  const packed = inkBits(drawing);
+  if (!packed?.length) return [];
+  const cell = phoneCell(rows, cols);
+  const ref = hole.refCols ? phoneCell(8, 8) : null;
+  const base = { r: hole.r, c: hole.c, rows: hole.rows, cols: hole.cols };
   const shifts = [-1, 0, 1];
   const offsets = [-0.33, 0, 0.33];
-  const scales = [1, 1.1];
-
-  const measure = (dr, dc, offR, offC, scale) => {
-    const refSlot = {
-      r: baseSlot.r + dr + offR,
-      c: baseSlot.c + dc + offC,
-      rows: baseSlot.rows,
-      cols: baseSlot.cols,
-    };
-    if (!onBoard(refSlot, rows, cols)) return null;
-    const view = viewOf(refSlot, hole, rows, cols, scale);
-    if (!onBoard(view, rows, cols)) return null;
-    const image = contentOf(view, aspect);
-    const pair = inkPair(model, image.w, image.h);
-    const rawMap = new Float32Array(rows * cols);
-    const blocked = new Uint8Array(rows * cols);
-    const margin = DILATE + 0.08;
-    const r0 = Math.max(0, Math.floor(image.y - margin));
-    const r1 = Math.min(rows - 1, Math.ceil(image.y + image.h + margin) - 1);
-    const c0 = Math.max(0, Math.floor(image.x - margin));
-    const c1 = Math.min(cols - 1, Math.ceil(image.x + image.w + margin) - 1);
-    let wasted = 0;
-    let onInk = 0;
-    let removed = 0;
-    for (let r = r0; r <= r1; r += 1) {
-      for (let c = c0; c <= c1; c += 1) {
-        if (r + 1 <= view.r || r >= view.r + view.rows || c + 1 <= view.c || c >= view.c + view.cols) continue;
-        const sample = sampleCell(image, pair, r, c);
-        rawMap[r * cols + c] = sample.raw;
-        const clear = sample.raw >= TOUCH || sample.dilated >= THRESH;
-        if (clear) {
-          blocked[r * cols + c] = 1;
-          removed += 1;
-          if (sample.raw < 0.04) wasted += 1;
-        }
-      }
-    }
-    const score =
-      onInk * 50 +
-      wasted * 5 +
-      removed * 0.15 +
-      (Math.abs(dr) + Math.abs(dc)) * 0.45 +
-      (Math.abs(offR) + Math.abs(offC)) * 0.3 +
-      (scale - 1) * 6;
-    return { refSlot, view, rawMap, blocked, wasted, onInk, removed, score, scale };
-  };
-
-  const baseline = measure(0, 0, 0, 0, 1);
-  if (!baseline || !baseline.removed) return false;
-  let best = baseline;
-  if (baseline.wasted >= 2 || baseline.onInk > 0) {
-    for (const scale of scales) {
-      for (const dr of shifts) {
-        for (const dc of shifts) {
-          for (const offR of offsets) {
-            for (const offC of offsets) {
-              if (!dr && !dc && !offR && !offC && scale === 1) continue;
-              const candidate = measure(dr, dc, offR, offC, scale);
-              if (!candidate || !candidate.removed) continue;
-              const worth =
-                (candidate.onInk < best.onInk && candidate.wasted <= best.wasted + 1) ||
-                (candidate.wasted <= best.wasted - 2 && candidate.onInk <= best.onInk);
-              if (worth && candidate.score < best.score) best = candidate;
-            }
-          }
+  const found = [];
+  for (const dr of shifts) {
+    for (const dc of shifts) {
+      for (const offR of offsets) {
+        for (const offC of offsets) {
+          if (Math.abs(dr + offR) > 1 || Math.abs(dc + offC) > 1) continue;
+          const anchor = {
+            r: base.r + dr + offR,
+            c: base.c + dc + offC,
+            rows: base.rows,
+            cols: base.cols,
+          };
+          if (!onBoard(anchor, rows, cols)) continue;
+          const view = sceneSlot(
+            {
+              c: hole.c,
+              r: hole.r,
+              cols: hole.cols,
+              rows: hole.rows,
+              refCols: hole.refCols,
+              refRows: hole.refRows,
+              fitC: anchor.c,
+              fitR: anchor.r,
+              fitCols: anchor.cols,
+              fitRows: anchor.rows,
+            },
+            { here: cell, ref },
+          );
+          if (!onBoard(view, rows, cols)) continue;
+          const image = imageRect(view, drawing, cell.cellW, cell.cellH);
+          const covered = coverInk(packed, image, rows, cols, cell);
+          closeShape(covered.blocked, covered.required, rows, cols);
+          let removed = 0;
+          for (let i = 0; i < covered.blocked.length; i += 1) if (covered.blocked[i]) removed += 1;
+          if (!removed) continue;
+          const score =
+            removed + (Math.abs(dr) + Math.abs(dc)) * 0.45 + (Math.abs(offR) + Math.abs(offC)) * 0.25;
+          found.push({ anchor, blocked: covered.blocked, score, removed });
         }
       }
     }
   }
-  applySymmetry(best.blocked, best.rawMap, rows, cols, best.view, symmetryOf(best.rawMap, rows, cols, best.view));
-  tidyHole(best.blocked, best.rawMap, rows, cols);
-  return commitInk(hole, best.refSlot, best.blocked, rows, cols, best.scale);
+  return found;
+}
+
+function choosePlacement(hole, options, rows, cols, key) {
+  const snap = {
+    r: hole.r,
+    c: hole.c,
+    rows: hole.rows,
+    cols: hole.cols,
+    refCols: hole.refCols,
+    refRows: hole.refRows,
+  };
+  const ranked = options.slice().sort((a, b) => a.score - b.score);
+  const room = ranked[0].removed + 3;
+  const restore = () => {
+    hole.r = snap.r;
+    hole.c = snap.c;
+    hole.rows = snap.rows;
+    hole.cols = snap.cols;
+    delete hole.mask;
+    delete hole.fitR;
+    delete hole.fitC;
+    delete hole.fitRows;
+    delete hole.fitCols;
+    delete hole.drawScale;
+    delete hole.drawOffR;
+    delete hole.drawOffC;
+    if (snap.refCols) {
+      hole.refCols = snap.refCols;
+      hole.refRows = snap.refRows;
+    }
+  };
+  for (const option of ranked) {
+    if (option.removed > room) break;
+    restore();
+    if (!commitInk(hole, option.anchor, option.blocked, rows, cols, 1)) continue;
+    absorbStrays(hole, rows, cols);
+    if (wordFits(key, rows, cols, hole)) return true;
+  }
+  restore();
+  return commitInk(hole, ranked[0].anchor, ranked[0].blocked, rows, cols, 1);
+}
+
+/**
+ * Tinta que el hueco recorta, y tinta que entra en la letra de una celda
+ * que se conservó (el cuadrado de la letra más un cuarto de casilla).
+ */
+export function holeInkFaults(hole, drawing, rows, cols) {
+  const packed = inkBits(drawing);
+  const cell = phoneCell(rows, cols);
+  const ref = hole?.refCols ? phoneCell(8, 8) : null;
+  const slot = sceneSlot(hole, { here: cell, ref });
+  const image = imageRect(slot, drawing, cell.cellW, cell.cellH);
+  let clipped = 0;
+  let touching = 0;
+  if (!packed?.length) return { clipped, touching, slot, image };
+  visitInk(packed, image, cell, (x0, x1, y0, y1, g) => {
+    let clip = x0 < -1e-6 || y0 < -1e-6 || x1 > cols + 1e-6 || y1 > rows + 1e-6;
+    const cHi = Math.floor(x1 - 1e-9);
+    const rHi = Math.floor(y1 - 1e-9);
+    for (let r = Math.floor(y0); r <= rHi; r += 1) {
+      for (let c = Math.floor(x0); c <= cHi; c += 1) {
+        if (r < 0 || c < 0 || r >= rows || c >= cols || !cellBlocked(hole, r, c)) clip = true;
+      }
+    }
+    if (clip) clipped += 1;
+    let touch = false;
+    const gcLo = Math.floor(x0 - g.right) + 1;
+    const gcHi = Math.ceil(x1 - g.left) - 1;
+    const grLo = Math.floor(y0 - g.bottom) + 1;
+    const grHi = Math.ceil(y1 - g.top) - 1;
+    for (let r = grLo; r <= grHi; r += 1) {
+      if (y1 <= r + g.top || y0 >= r + g.bottom) continue;
+      for (let c = gcLo; c <= gcHi; c += 1) {
+        if (x1 <= c + g.left || x0 >= c + g.right) continue;
+        if (r < 0 || c < 0 || r >= rows || c >= cols) continue;
+        if (!cellBlocked(hole, r, c)) touch = true;
+      }
+    }
+    if (touch) touching += 1;
+  });
+  return { clipped, touching, slot, image };
 }
 
 /**

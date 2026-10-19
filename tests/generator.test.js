@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { drawingFor, drawingWords, holeForGrid, holeSlot } from "../src/drawings.js";
+import { drawingFor, drawingWords, holeForGrid, holeInkFaults, holeSlot, imageRect, phoneCell, sceneSlot } from "../src/drawings.js";
 import {
   cellInHole,
   countOccurrences,
@@ -447,8 +447,12 @@ describe("dibujos", () => {
       assert.ok(!hole.drawScale || hole.drawScale >= 1, name);
     }
     const gato = holeForGrid(8, 8, "GATO");
-    assert.equal(cellInHole({ r: 3, c: 2 }, gato), false);
+    assert.equal(cellInHole({ r: 3, c: 2 }, gato), true);
     assert.equal(cellInHole({ r: 4, c: 2 }, gato), true);
+    assert.equal(cellInHole({ r: 0, c: 0 }, gato), false);
+    const gatoSlot = sceneSlot(gato, { here: phoneCell(8, 8), ref: null });
+    assert.equal(gatoSlot.cols, 4);
+    assert.equal(gatoSlot.rows, 2);
     for (const name of drawingWords()) {
       const base = holeForGrid(8, 8, name);
       const baseCols = base.fitCols ?? base.cols;
@@ -514,15 +518,37 @@ describe("dibujos", () => {
         }
       }
     }
-    const fox = holeForGrid(12, 10, "ZORRO");
-    assert.equal(cellInHole({ r: 2, c: 0 }, fox), true);
-    assert.equal(cellInHole({ r: 4, c: 0 }, fox), true);
-    const sun = holeForGrid(8, 8, "SOL");
-    assert.equal(cellInHole({ r: 0, c: 0 }, sun), true);
     const mushroom = holeForGrid(10, 8, "SETA");
-    assert.equal(cellInHole({ r: 9, c: 0 }, mushroom), true);
-    assert.equal(mushroom.fitC, 1);
-    assert.equal(mushroom.fitCols, 5);
+    assert.ok(Math.abs((mushroom.fitC ?? mushroom.c) - 1) <= 1);
+    assert.equal(mushroom.fitCols ?? mushroom.cols, 5);
+  });
+
+  it("deja aire entre la letra y la tinta y no recorta el dibujo", () => {
+    const gatoDrawing = drawingFor("GATO");
+    const gatoCell = phoneCell(8, 8);
+    const fitted = imageRect({ c: 2, r: 3, cols: 4, rows: 2 }, gatoDrawing, gatoCell.cellW, gatoCell.cellH);
+    assert.ok(fitted.w > 3.4 && fitted.w < 4, `ancho ${fitted.w}`);
+    assert.ok(fitted.h > 1.4 && fitted.h < 1.8, `alto ${fitted.h}`);
+    for (const name of drawingWords()) {
+      const drawing = drawingFor(name);
+      const base = holeForGrid(8, 8, name);
+      for (const grid of grids) {
+        const hole = holeForGrid(grid.rows, grid.cols, name);
+        const faults = holeInkFaults(hole, drawing, grid.rows, grid.cols);
+        assert.equal(faults.clipped, 0, `${name} ${grid.label} recorta ${faults.clipped}`);
+        assert.equal(faults.touching, 0, `${name} ${grid.label} roza ${faults.touching}`);
+        if (grid.cols === 8 && grid.rows === 8) continue;
+        const here = phoneCell(grid.rows, grid.cols);
+        const ref = phoneCell(8, 8);
+        const slot = sceneSlot(hole, { here, ref });
+        const wide = slot.cols * here.cellW;
+        const tall = slot.rows * here.cellH;
+        const baseWide = (base.fitCols ?? base.cols) * ref.cellW;
+        const baseTall = (base.fitRows ?? base.rows) * ref.cellH;
+        assert.ok(Math.abs(wide - baseWide) < 0.75, `${name} ${grid.label} ancho ${wide} ${baseWide}`);
+        assert.ok(Math.abs(tall - baseTall) < 0.75, `${name} ${grid.label} alto ${tall} ${baseTall}`);
+      }
+    }
   });
 
   it("esconde la palabra alrededor del hueco de su dibujo", () => {

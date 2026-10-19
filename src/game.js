@@ -2,7 +2,7 @@ import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
 import { coverBounds, createColoring, frameCamera, pinchOverDrawing, pinchSpread, pinchZoomIntent } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
-import { drawingFor, holeClipPath, holeForGrid } from "./drawings.js";
+import { drawingFor, holeClipPath, holeForGrid, sceneSlot } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
 import { defaultGridId, defaultWord, difficultyLabel, displayWord, gridById, wordByName } from "./levels.js";
 import { PALETTES, paletteById } from "./palette.js";
@@ -1533,43 +1533,9 @@ export function createGame(root, options) {
   }
 
   function sceneFractions(hole, cols, rows) {
-    const originC = hole.fitC ?? hole.c;
-    const originR = hole.fitR ?? hole.r;
-    const spanC = hole.fitCols ?? hole.cols;
-    const spanR = hole.fitRows ?? hole.rows;
-    let slot;
-    if (!hole?.refCols || !hole?.refRows) {
-      slot = { c: originC, r: originR, cols: spanC, rows: spanR };
-    } else {
-      const here = boardCell(cols, rows);
-      const ref = boardCell(8, 8);
-      if (!here || !ref) {
-        slot = { c: originC, r: originR, cols: spanC, rows: spanR };
-      } else {
-        const viewCols = Math.min(spanC, hole.refCols * (ref.cellW / here.cellW));
-        const viewRows = Math.min(spanR, hole.refRows * (ref.cellH / here.cellH));
-        slot = {
-          c: originC + (spanC - viewCols) / 2,
-          r: originR + (spanR - viewRows) / 2,
-          cols: viewCols,
-          rows: viewRows,
-        };
-      }
-    }
-    const scale = hole.drawScale;
-    if (scale && scale > 1) {
-      const growC = slot.cols * (scale - 1);
-      const growR = slot.rows * (scale - 1);
-      slot = {
-        c: slot.c - growC / 2,
-        r: slot.r - growR / 2,
-        cols: slot.cols + growC,
-        rows: slot.rows + growR,
-      };
-    }
-    if (hole.drawOffC) slot = { ...slot, c: slot.c + hole.drawOffC };
-    if (hole.drawOffR) slot = { ...slot, r: slot.r + hole.drawOffR };
-    return slot;
+    const here = boardCell(cols, rows);
+    const ref = hole?.refCols && hole?.refRows ? boardCell(8, 8) : null;
+    return sceneSlot(hole, { here, ref });
   }
 
   function placeScene() {
