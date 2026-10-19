@@ -1537,22 +1537,39 @@ export function createGame(root, options) {
     const originR = hole.fitR ?? hole.r;
     const spanC = hole.fitCols ?? hole.cols;
     const spanR = hole.fitRows ?? hole.rows;
+    let slot;
     if (!hole?.refCols || !hole?.refRows) {
-      return { c: originC, r: originR, cols: spanC, rows: spanR };
+      slot = { c: originC, r: originR, cols: spanC, rows: spanR };
+    } else {
+      const here = boardCell(cols, rows);
+      const ref = boardCell(8, 8);
+      if (!here || !ref) {
+        slot = { c: originC, r: originR, cols: spanC, rows: spanR };
+      } else {
+        const viewCols = Math.min(spanC, hole.refCols * (ref.cellW / here.cellW));
+        const viewRows = Math.min(spanR, hole.refRows * (ref.cellH / here.cellH));
+        slot = {
+          c: originC + (spanC - viewCols) / 2,
+          r: originR + (spanR - viewRows) / 2,
+          cols: viewCols,
+          rows: viewRows,
+        };
+      }
     }
-    const here = boardCell(cols, rows);
-    const ref = boardCell(8, 8);
-    if (!here || !ref) {
-      return { c: originC, r: originR, cols: spanC, rows: spanR };
+    const scale = hole.drawScale;
+    if (scale && scale > 1) {
+      const growC = slot.cols * (scale - 1);
+      const growR = slot.rows * (scale - 1);
+      slot = {
+        c: slot.c - growC / 2,
+        r: slot.r - growR / 2,
+        cols: slot.cols + growC,
+        rows: slot.rows + growR,
+      };
     }
-    const viewCols = Math.min(spanC, hole.refCols * (ref.cellW / here.cellW));
-    const viewRows = Math.min(spanR, hole.refRows * (ref.cellH / here.cellH));
-    return {
-      c: originC + (spanC - viewCols) / 2,
-      r: originR + (spanR - viewRows) / 2,
-      cols: viewCols,
-      rows: viewRows,
-    };
+    if (hole.drawOffC) slot = { ...slot, c: slot.c + hole.drawOffC };
+    if (hole.drawOffR) slot = { ...slot, r: slot.r + hole.drawOffR };
+    return slot;
   }
 
   function placeScene() {

@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public" / "dibujos"
 MANIFEST = ROOT / "src" / "drawings-manifest.js"
 COVER = 24
+INK = 96
 
 
 def exterior(alpha: np.ndarray) -> np.ndarray:
@@ -45,6 +46,21 @@ def exterior(alpha: np.ndarray) -> np.ndarray:
     return seen
 
 
+def ink_of(line_path: Path, zone_path: Path) -> str:
+    """Línea más las zonas interiores, a 96×96. No es el rectángulo."""
+    line = Image.open(line_path).convert("RGBA")
+    zone = Image.open(zone_path).convert("L")
+    if zone.size != line.size:
+        zone = zone.resize(line.size, Image.Resampling.NEAREST)
+    line_a = np.asarray(line)[:, :, 3] > 16
+    zone_a = np.asarray(zone) > 0
+    filled = line_a | zone_a
+    small = np.array(
+        Image.fromarray(filled.astype(np.uint8) * 255).resize((INK, INK), Image.Resampling.BOX)
+    )
+    return "".join("1" if value >= 18 else "0" for value in small.flatten())
+
+
 def cover_of(path: Path) -> str:
     image = Image.open(path).convert("RGBA")
     alpha = np.asarray(image)[:, :, 3] > 16
@@ -63,10 +79,13 @@ def main() -> None:
     drawings = json.loads(text[start:end])
     for name, entry in drawings.items():
         png = OUT / f"{name}.png"
+        zones = OUT / f"{name}.zonas.png"
         bits = cover_of(png)
         entry["cover"] = bits
+        entry["ink"] = ink_of(png, zones)
         filled = bits.count("1")
-        print(f"{name:<12} {entry['width']:>4}×{entry['height']:<4} interior {filled:>3}/{COVER * COVER}")
+        inked = entry["ink"].count("1")
+        print(f"{name:<12} {entry['width']:>4}×{entry['height']:<4} interior {filled:>3}/{COVER * COVER} tinta {inked:>4}/{INK * INK}")
     body = json.dumps(drawings, ensure_ascii=False, indent=2)
     MANIFEST.write_text(
         "/** Generado por scripts/procesar-dibujos.py y scripts/siluetas.py. No lo edites a mano. */\n"
