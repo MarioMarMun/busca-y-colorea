@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { drawingFor, drawingWords, holeForGrid, holeInkFaults, holeSlot, imageRect, phoneCell, sceneSlot } from "../src/drawings.js";
+import { drawingFor, drawingWords, holeForGrid, holeInkFaults, holeSlot, imageRect, phoneCell, retileHole, sceneSlot } from "../src/drawings.js";
 import {
   cellInHole,
   countOccurrences,
@@ -493,34 +493,22 @@ describe("dibujos", () => {
     assert.ok(rabbitCells < rabbitSlot, `${rabbitCells} < ${rabbitSlot}`);
   });
 
-  it("no deja letras sueltas entre el dibujo y el borde", () => {
-    const dirs = [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ];
-    for (const name of drawingWords()) {
-      for (const grid of grids) {
-        const hole = holeForGrid(grid.rows, grid.cols, name);
-        for (let r = 0; r < grid.rows; r += 1) {
-          for (let c = 0; c < grid.cols; c += 1) {
-            if (cellInHole({ r, c }, hole)) continue;
-            let letters = 0;
-            for (const [dr, dc] of dirs) {
-              const rr = r + dr;
-              const cc = c + dc;
-              if (rr < 0 || cc < 0 || rr >= grid.rows || cc >= grid.cols) continue;
-              if (!cellInHole({ r: rr, c: cc }, hole)) letters += 1;
-            }
-            assert.ok(letters > 1, `${name} ${grid.label} en ${c},${r}`);
-          }
-        }
-      }
-    }
+  it("no quita una letra si la tinta no entra en ella", () => {
     const mushroom = holeForGrid(10, 8, "SETA");
     assert.ok(Math.abs((mushroom.fitC ?? mushroom.c) - 1) <= 1);
     assert.equal(mushroom.fitCols ?? mushroom.cols, 5);
+    const hole = { r: 0, c: 0, rows: 3, cols: 3, mask: [1, 1, 1, 1, 0, 1, 1, 1, 1] };
+    const hits = new Uint8Array(9);
+    hits[0] = 1;
+    assert.equal(retileHole(hole, 3, 3, hits), true);
+    assert.equal(cellInHole({ r: 0, c: 0 }, hole), true);
+    assert.equal(cellInHole({ r: 0, c: 1 }, hole), false);
+    assert.equal(cellInHole({ r: 1, c: 1 }, hole), false);
+    assert.equal(hole.fitC, 0);
+    const ring = { r: 0, c: 0, rows: 3, cols: 3, mask: [1, 1, 1, 1, 0, 1, 1, 1, 1] };
+    const around = new Uint8Array([1, 1, 1, 1, 0, 1, 1, 1, 1]);
+    assert.equal(retileHole(ring, 3, 3, around), true);
+    assert.equal(cellInHole({ r: 1, c: 1 }, ring), true);
   });
 
   it("deja aire entre la letra y la tinta y no recorta el dibujo", () => {
@@ -537,6 +525,7 @@ describe("dibujos", () => {
         const faults = holeInkFaults(hole, drawing, grid.rows, grid.cols);
         assert.equal(faults.clipped, 0, `${name} ${grid.label} recorta ${faults.clipped}`);
         assert.equal(faults.touching, 0, `${name} ${grid.label} roza ${faults.touching}`);
+        assert.deepEqual(faults.empty, [], `${name} ${grid.label} vacías ${faults.empty.join(" ")}`);
         if (grid.cols === 8 && grid.rows === 8) continue;
         const here = phoneCell(grid.rows, grid.cols);
         const ref = phoneCell(8, 8);

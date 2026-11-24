@@ -2,7 +2,7 @@ import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
 import { coverBounds, createColoring, frameCamera, pinchOverDrawing, pinchSpread, pinchZoomIntent } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
-import { drawingFor, holeClipPath, holeForGrid, sceneSlot } from "./drawings.js";
+import { drawingFor, glyphMarginPx, holeClipPath, holeForGrid, prepareInk, retileHole, sceneSlot } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
 import { defaultGridId, defaultWord, difficultyLabel, displayWord, gridById, wordByName } from "./levels.js";
 import { PALETTES, paletteById } from "./palette.js";
@@ -1469,9 +1469,11 @@ export function createGame(root, options) {
     lastCheer = "";
     sceneColoring = null;
     finaleColoring = null;
+    els.board.dataset.aligned = "";
     clearFx();
     const drawing = drawingFor(currentWord);
     const useHole = mode === "dentro" && Boolean(drawing);
+    if (useHole) await prepareInk(drawing, currentGrid.rows, currentGrid.cols, currentWord);
     try {
       puzzle = generateSolvable({
         rows: currentGrid.rows,
@@ -1497,10 +1499,173 @@ export function createGame(root, options) {
     els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${displayWord(word)}.` : `Pintaste las ${total} de ${displayWord(word)}.`;
     els.wordSelect.value = word;
     els.hint.textContent = playingHint();
+    if (useHole) els.board.style.visibility = "hidden";
     renderGrid();
     updateStatus();
     rememberSeed(puzzle.seed);
-    await prepareSurfaces();
+    try {
+      await prepareSurfaces();
+      if (useHole) await alignHoleToInk(seed);
+    } finally {
+      els.board.style.visibility = "";
+      if (useHole) els.board.dataset.aligned = "1";
+    }
+  }
+
+  function waitForSceneInk(canvas) {
+    return new Promise((resolve) => {
+      const deadline = Date.now() + 4000;
+      const tick = () => {
+        if (canvas.width > 2 && canvas.height > 2) {
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          for (let i = 3; i < data.length; i += 64) {
+            if (data[i] > 16) {
+              resolve(true);
+              return;
+            }
+          }
+        }
+        if (Date.now() > deadline) {
+          resolve(false);
+          return;
+        }
+        window.setTimeout(tick, 40);
+      };
+      tick();
+    });
+  }
+
+  function loadZoneImage(drawing) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error(drawing.zones));
+      const base = import.meta.env?.BASE_URL ?? "./";
+      image.src = `${base}${drawing.zones}`;
+    });
+  }
+
+  /**
+   * La tinta que el teléfono pinta de verdad, letra por letra.
+   * Misma cuenta que el margen del hueco: 7 % del ancho de la casilla.
+   * Las medidas se toman juntas: un await en medio mueve el tablero.
+   */
+  function readGlyphHits(canvas, rows, cols, zoneImg) {
+    const cells = [...els.cells.querySelectorAll(".cell")];
+    const origin = cells.find((el) => el.dataset.r === "0" && el.dataset.c === "0");
+    const across = cells.find((el) => el.dataset.r === "0" && el.dataset.c === "1");
+    const down = cells.find((el) => el.dataset.r === "1" && el.dataset.c === "0");
+    if (!origin || !across || !down || !zoneImg?.naturalWidth) return null;
+    const originBox = origin.getBoundingClientRect();
+    const cellW = across.getBoundingClientRect().left - originBox.left;
+    const cellH = down.getBoundingClientRect().top - originBox.top;
+    const crect = canvas.getBoundingClientRect();
+    if (!(cellW > 0) || !(cellH > 0) || !(crect.width > 0) || canvas.width < 2) return null;
+    const off = document.createElement("canvas");
+    off.width = canvas.width;
+    off.height = canvas.height;
+    const zctx = off.getContext("2d", { willReadFrequently: true });
+    zctx.imageSmoothingEnabled = false;
+    const aspect = zoneImg.naturalWidth / zoneImg.naturalHeight;
+    const pad = Math.round(Math.min(canvas.width, canvas.height) * 0.05);
+    const boxW = Math.max(1, canvas.width - pad * 2);
+    const boxH = Math.max(1, canvas.height - pad * 2);
+    let width = boxW;
+    let height = width / aspect;
+    if (height > boxH) {
+      height = boxH;
+      width = height * aspect;
+    }
+    zctx.drawImage(zoneImg, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    const line = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+    const zone = zctx.getImageData(0, 0, off.width, off.height);
+    const sx = canvas.width / crect.width;
+    const sy = canvas.height / crect.height;
+    const margin = glyphMarginPx(cellW);
+    const side = Math.min(cellW, cellH);
+    const hits = new Uint8Array(rows * cols);
+    for (let r = 0; r < rows; r += 1) {
+      const top = originBox.top + r * cellH + (cellH - side) / 2 - margin;
+      const bottom = top + side + margin * 2;
+      const y0 = Math.max(0, Math.floor((top - crect.top) * sy));
+      const y1 = Math.min(canvas.height - 1, Math.ceil((bottom - crect.top) * sy));
+      if (y1 < y0) continue;
+      for (let c = 0; c < cols; c += 1) {
+        const left = originBox.left + c * cellW + (cellW - side) / 2 - margin;
+        const right = left + side + margin * 2;
+        const x0 = Math.max(0, Math.floor((left - crect.left) * sx));
+        const x1 = Math.min(canvas.width - 1, Math.ceil((right - crect.left) * sx));
+        if (x1 < x0) continue;
+        let seen = false;
+        for (let py = y0; py <= y1 && !seen; py += 1) {
+          const cssY = crect.top + (py + 0.5) / sy;
+          if (cssY < top || cssY > bottom) continue;
+          for (let px = x0; px <= x1; px += 1) {
+            const cssX = crect.left + (px + 0.5) / sx;
+            if (cssX < left || cssX > right) continue;
+            const i = (py * canvas.width + px) * 4;
+            if (line.data[i + 3] > 16 || zone.data[i] > 0) {
+              seen = true;
+              break;
+            }
+          }
+        }
+        if (seen) hits[r * cols + c] = 1;
+      }
+    }
+    return hits;
+  }
+
+  function frame() {
+    return new Promise((resolve) => {
+      window.requestAnimationFrame(resolve);
+    });
+  }
+
+  async function alignHoleToInk(seed) {
+    const drawing = drawingFor(currentWord);
+    if (!drawing?.zones || !puzzle?.hole) return;
+    let zoneImg;
+    try {
+      zoneImg = await loadZoneImage(drawing);
+    } catch (error) {
+      console.error(error);
+      return;
+    }
+    for (let pass = 0; pass < 2; pass += 1) {
+      const canvas = sceneCanvas();
+      if (!canvas) return;
+      const painted = await waitForSceneInk(canvas);
+      if (!painted) return;
+      await frame();
+      const hits = readGlyphHits(canvas, puzzle.rows, puzzle.cols, zoneImg);
+      if (!hits) return;
+      const hole = puzzle.hole;
+      const next = { ...hole, mask: hole.mask ? hole.mask.slice() : undefined };
+      if (!retileHole(next, puzzle.rows, puzzle.cols, hits)) return;
+      let rebuilt;
+      try {
+        rebuilt = generateSolvable({
+          rows: currentGrid.rows,
+          cols: currentGrid.cols,
+          word: currentWord,
+          count: currentGrid.count,
+          seed,
+          hole: next,
+        });
+      } catch (error) {
+        console.error(error);
+        return;
+      }
+      puzzle = rebuilt;
+      for (const occurrence of puzzle.occurrences) occurrence.found = false;
+      found = 0;
+      foundColors = [];
+      glyphsReady = false;
+      renderGrid();
+      await prepareSurfaces();
+    }
   }
 
   function gridMetrics() {
