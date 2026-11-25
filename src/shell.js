@@ -122,6 +122,66 @@ const AMBIENT = {
     ["amb amb-flutter", AMB_WING, "left:64%;top:14%"],
     ["amb amb-leaf", AMB_LEAF, "left:18%;top:34%"],
   ],
+  desierto: [
+    ["amb amb-spark", AMB_SPARK, "left:12%;top:12%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:58%;top:8%"],
+    ["amb amb-gull", AMB_GULL, "left:8%;top:32%"],
+  ],
+  montana: [
+    ["amb amb-cloud", AMB_CLOUD, "left:6%;top:10%"],
+    ["amb amb-spark", AMB_SPARK, "left:70%;top:18%"],
+    ["amb amb-gull", AMB_GULL, "left:14%;top:34%"],
+  ],
+  selva: [
+    ["amb amb-leaf", AMB_LEAF, "left:8%;top:14%"],
+    ["amb amb-flutter", AMB_WING, "left:66%;top:12%"],
+    ["amb amb-leaf", AMB_LEAF, "left:20%;top:32%"],
+  ],
+  polo: [
+    ["amb amb-spark", AMB_SPARK, "left:14%;top:12%"],
+    ["amb amb-spark amb-spark-b", AMB_SPARK, "left:68%;top:20%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:8%;top:36%"],
+  ],
+  espacio: [
+    ["amb amb-spark", AMB_SPARK, "left:10%;top:10%"],
+    ["amb amb-spark amb-spark-b", AMB_SPARK, "left:72%;top:16%"],
+    ["amb amb-spark amb-spark-c", AMB_SPARK, "left:40%;top:28%"],
+  ],
+  dulces: [
+    ["amb amb-spark", AMB_SPARK, "left:12%;top:14%"],
+    ["amb amb-flutter", AMB_WING, "left:64%;top:16%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:6%;top:34%"],
+  ],
+  castillo: [
+    ["amb amb-cloud", AMB_CLOUD, "left:4%;top:10%"],
+    ["amb amb-spark", AMB_SPARK, "left:70%;top:14%"],
+    ["amb amb-gull", AMB_GULL, "left:12%;top:30%"],
+  ],
+  pradera: [
+    ["amb amb-flutter", AMB_WING, "left:62%;top:14%"],
+    ["amb amb-leaf", AMB_LEAF, "left:8%;top:16%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:6%;top:36%"],
+  ],
+  granja: [
+    ["amb amb-cloud", AMB_CLOUD, "left:4%;top:10%"],
+    ["amb amb-leaf", AMB_LEAF, "left:68%;top:18%"],
+    ["amb amb-gull", AMB_GULL, "left:10%;top:32%"],
+  ],
+  circo: [
+    ["amb amb-spark", AMB_SPARK, "left:12%;top:12%"],
+    ["amb amb-spark amb-spark-b", AMB_SPARK, "left:70%;top:18%"],
+    ["amb amb-flutter", AMB_WING, "left:8%;top:34%"],
+  ],
+  ciudad: [
+    ["amb amb-cloud", AMB_CLOUD, "left:6%;top:8%"],
+    ["amb amb-gull", AMB_GULL, "left:64%;top:16%"],
+    ["amb amb-spark", AMB_SPARK, "left:18%;top:30%"],
+  ],
+  lago: [
+    ["amb amb-gull", AMB_GULL, "left:8%;top:12%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:60%;top:8%"],
+    ["amb amb-spark", AMB_WAVE, "left:16%;top:70%"],
+  ],
 };
 
 function bubble(text, className = "") {
@@ -562,14 +622,18 @@ export function createShell(root, { words, grids, homeSeed }) {
     { id: "huerto", x: 28 },
     { id: "cielo", x: 73 },
     { id: "bosque", x: 26 },
-    { id: "desierto", x: 75, soon: "Desierto" },
-    { id: "montana", x: 28, soon: "Montaña" },
-    { id: "selva", x: 73, soon: "Selva" },
-    { id: "polo", x: 26, soon: "Polo" },
-    { id: "espacio", x: 74, soon: "Espacio" },
-    { id: "dulces", x: 28, soon: "Dulces" },
-    { id: "castillo", x: 72, soon: "Castillo" },
-    { id: "pradera", x: 30, soon: "Pradera" },
+    { id: "desierto", x: 75 },
+    { id: "montana", x: 28 },
+    { id: "selva", x: 73 },
+    { id: "polo", x: 26 },
+    { id: "espacio", x: 74 },
+    { id: "dulces", x: 28 },
+    { id: "castillo", x: 72 },
+    { id: "pradera", x: 30 },
+    { id: "granja", x: 74 },
+    { id: "circo", x: 27 },
+    { id: "ciudad", x: 73 },
+    { id: "lago", x: 26 },
   ];
 
   function stopMeta(stop, here) {

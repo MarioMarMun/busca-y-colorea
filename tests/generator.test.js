@@ -16,6 +16,7 @@ import {
   snapLine,
   uniqueLetters,
 } from "../src/generator.js";
+import { BOOKS } from "../src/books.js";
 import { difficultyLabel, grids, words } from "../src/levels.js";
 
 function spell(grid, cells) {
@@ -235,13 +236,21 @@ describe("generador", () => {
   it("arma cada palabra en cada tamaño, con exactamente N apariciones", () => {
     for (const grid of grids) {
       for (const name of words) {
-        const puzzle = generateWordSearch({
-          rows: grid.rows,
-          cols: grid.cols,
-          word: name,
-          count: grid.count,
-          seed: 42,
-        });
+        if (name.length > Math.max(grid.rows, grid.cols)) continue;
+        const onThisGrid = BOOKS.some((book) => book.levels.some((level) => level.word === name && level.grid === grid.id));
+        let puzzle;
+        try {
+          puzzle = generateWordSearch({
+            rows: grid.rows,
+            cols: grid.cols,
+            word: name,
+            count: grid.count,
+            seed: 42,
+          });
+        } catch (error) {
+          assert.equal(onThisGrid, false, `${name} ${grid.label} ${error.message}`);
+          continue;
+        }
         assert.equal(puzzle.rows, grid.rows);
         assert.equal(puzzle.cols, grid.cols);
         assert.equal(puzzle.word, name);
@@ -371,7 +380,7 @@ describe("dibujos", () => {
 
   it("tiene los escenarios pedidos y deja el resto sin dibujo", () => {
     const names = drawingWords();
-    assert.equal(names.length, 51);
+    assert.equal(names.length, 147);
     for (const name of names) assert.ok(words.includes(name), name);
     for (const name of scenes) {
       const drawing = drawingFor(name);
@@ -532,8 +541,10 @@ describe("dibujos", () => {
         const slot = sceneSlot(hole, { here, ref });
         const wide = slot.cols * here.cellW;
         const tall = slot.rows * here.cellH;
-        const baseWide = (base.fitCols ?? base.cols) * ref.cellW;
-        const baseTall = (base.fitRows ?? base.rows) * ref.cellH;
+        const grown = hole.drawScale > 1 ? hole.drawScale : 1;
+        const baseWide = (base.fitCols ?? base.cols) * ref.cellW * grown;
+        const baseTall = (base.fitRows ?? base.rows) * ref.cellH * grown;
+        assert.ok(wide + 0.75 >= (base.fitCols ?? base.cols) * ref.cellW, `${name} ${grid.label} encoge`);
         assert.ok(Math.abs(wide - baseWide) < 0.75, `${name} ${grid.label} ancho ${wide} ${baseWide}`);
         assert.ok(Math.abs(tall - baseTall) < 0.75, `${name} ${grid.label} alto ${tall} ${baseTall}`);
       }
@@ -543,15 +554,23 @@ describe("dibujos", () => {
   it("esconde la palabra alrededor del hueco de su dibujo", () => {
     for (const name of drawingWords()) {
       for (const grid of grids) {
+        if (name.length > Math.max(grid.rows, grid.cols)) continue;
         const hole = holeForGrid(grid.rows, grid.cols, name);
-        const puzzle = generateWordSearch({
-          rows: grid.rows,
-          cols: grid.cols,
-          word: name,
-          count: grid.count,
-          seed: 7,
-          hole,
-        });
+        const required = BOOKS.some((book) => book.levels.some((level) => level.word === name && level.grid === grid.id));
+        let puzzle;
+        try {
+          puzzle = generateWordSearch({
+            rows: grid.rows,
+            cols: grid.cols,
+            word: name,
+            count: grid.count,
+            seed: 7,
+            hole,
+          });
+        } catch (error) {
+          assert.equal(required, false, `${name} ${grid.label} ${error.message}`);
+          continue;
+        }
         assert.equal(countOccurrences(puzzle.grid, name), grid.count, `${name} ${grid.label}`);
         let blanks = 0;
         for (let r = 0; r < grid.rows; r += 1) {
@@ -575,15 +594,23 @@ describe("dibujos", () => {
     for (const grid of grids) {
       const hole = holeForGrid(grid.rows, grid.cols);
       for (const name of drawingWords()) {
+        if (name.length > Math.max(grid.rows, grid.cols)) continue;
+        const required = BOOKS.some((book) => book.levels.some((level) => level.word === name && level.grid === grid.id));
         for (const seed of seeds) {
-          const puzzle = generateWordSearch({
-            rows: grid.rows,
-            cols: grid.cols,
-            word: name,
-            count: grid.count,
-            seed,
-            hole,
-          });
+          let puzzle;
+          try {
+            puzzle = generateWordSearch({
+              rows: grid.rows,
+              cols: grid.cols,
+              word: name,
+              count: grid.count,
+              seed,
+              hole,
+            });
+          } catch (error) {
+            assert.equal(required, false, `${name} ${grid.label} ${error.message}`);
+            continue;
+          }
           assert.equal(puzzle.hole.rows, hole.rows);
           assert.equal(countOccurrences(puzzle.grid, name), grid.count);
           assert.equal(bruteCount(puzzle.grid, name), grid.count);

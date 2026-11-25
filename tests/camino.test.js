@@ -15,7 +15,27 @@ describe("libros", () => {
   it("agrupa los temas, de 5 a 8 niveles, sin acentos y creciendo", () => {
     assert.deepEqual(
       BOOKS.map((book) => book.name),
-      ["Animales", "Mar", "Otoño", "Navidad", "Huerto", "Cielo", "Bosque"],
+      [
+        "Animales",
+        "Mar",
+        "Otoño",
+        "Navidad",
+        "Huerto",
+        "Cielo",
+        "Bosque",
+        "Desierto",
+        "Montaña",
+        "Selva",
+        "Polo",
+        "Espacio",
+        "Dulces",
+        "Castillo",
+        "Pradera",
+        "Granja",
+        "Circo",
+        "Ciudad",
+        "Lago",
+      ],
     );
     const seen = new Set();
     for (const book of BOOKS) {
@@ -43,7 +63,7 @@ describe("libros", () => {
     assert.ok(BOOKS.find((book) => book.id === "otono").levels.some((level) => level.word === "BELLOTA"));
     assert.ok(BOOKS.find((book) => book.id === "navidad").levels.some((level) => level.word === "ARBOL"));
     const curve = ["8", "8", "8x10", "8x10", "10", "10", "10x12", "12"];
-    for (const id of ["huerto", "cielo", "bosque"]) {
+    for (const id of ["huerto", "cielo", "bosque", "desierto", "montana", "selva", "polo", "espacio", "dulces", "castillo", "pradera", "granja", "circo", "ciudad", "lago"]) {
       assert.deepEqual(
         BOOKS.find((book) => book.id === id).levels.map((level) => level.grid),
         curve,
@@ -71,6 +91,9 @@ describe("libros", () => {
     assert.equal(displayWord("LAPIZ"), "Lápiz");
     assert.equal(displayWord("DELFIN"), "Delfín");
     assert.equal(displayWord("GATO"), "Gato");
+    assert.equal(displayWord("LIBELULA"), "Libélula");
+    assert.equal(displayWord("RASCACIELOS"), "Rascacielos");
+    assert.equal(displayWord("PINGUINO"), "Pingüino");
     assert.equal(displayWord("NUBE"), "Nube");
     assert.equal(drawingFor("AVION").label, "el avión");
     assert.equal(drawingFor("ARCOIRIS").label, "el arcoíris");

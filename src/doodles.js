@@ -98,6 +98,106 @@ const SCENES = {
     `,
     "Pino, seta y un búho",
   ),
+  desierto: svg(
+    `<path d="M16 58c18-16 40-8 70-2 16 4 28-2 38 2" fill="none" stroke="#e0a04a" stroke-width="2" stroke-linecap="round"/>
+    <path d="M28 46c2-16 6-18 8-18 2 0 4 8 6 18" fill="#6fbf62" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M24 40h8M38 42h6" stroke="#3f8a42" stroke-width="1.4" stroke-linecap="round"/>
+    <ellipse cx="78" cy="40" rx="14" ry="6" fill="#7ec8d4" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M108 58V28" stroke="#c4926a" stroke-width="2" stroke-linecap="round"/>
+    <path d="M108 30c-12 2-16 8-10 10 8-2 12-6 10-10z" fill="#3f8a42" stroke="${INK}" stroke-width="1.2"/>`,
+    "Cactus, oasis y palmera",
+  ),
+  montana: svg(
+    `<path d="M18 58 L40 22 L62 58z" fill="#d5e4f0" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M40 22 L48 36 H32z" fill="#fff"/>
+    <path d="M70 58 L96 28 L122 58z" fill="#8aa0b4" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M96 28 L104 42 H88z" fill="#fff"/>
+    <path d="M48 58c8-4 16 2 24 0" fill="none" stroke="#6fa85a" stroke-width="1.4"/>`,
+    "Dos picos con nieve",
+  ),
+  selva: svg(
+    `<path d="M24 58c2-24 4-32 6-32" fill="none" stroke="#6a4630" stroke-width="2" stroke-linecap="round"/>
+    <path d="M30 28c-14 2-18 8-12 10 8-4 12-6 12-10z" fill="#2f8a42" stroke="${INK}" stroke-width="1.2"/>
+    <path d="M30 26c14 2 18 8 12 10-8-4-12-6-12-10z" fill="#6fbf62" stroke="${INK}" stroke-width="1.2"/>
+    <circle cx="78" cy="36" r="10" fill="#f6b73c" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M108 58c0-16 4-22 8-28" fill="none" stroke="#3f8a42" stroke-width="1.6" stroke-linecap="round"/>`,
+    "Palmera y un loro",
+  ),
+  polo: svg(
+    `<path d="M16 58 L36 28 L56 58z" fill="#f7fbfe" stroke="#7aa0b8" stroke-width="1.3"/>
+    <path d="M64 58 L90 24 L116 58z" fill="#e7f4fb" stroke="#7aa0b8" stroke-width="1.3"/>
+    <path d="M28 18c10-8 22-4 28 2" fill="none" stroke="#7ec4a0" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="40" cy="14" r="2" fill="#fff"/>`,
+    "Icebergs y una aurora",
+  ),
+  espacio: svg(
+    `<circle cx="32" cy="34" r="12" fill="#f0d48a" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M14 34c8-4 28-4 36 0" fill="none" stroke="#fff6e4" stroke-width="2"/>
+    <circle cx="84" cy="28" r="8" fill="#e7eef8" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M108 48l6-16 6 16h-4l-2 8-2-8z" fill="#f6b73c" stroke="${INK}" stroke-width="1.2"/>
+    <circle cx="60" cy="16" r="1.4" fill="#fff"/><circle cx="100" cy="14" r="1" fill="#fff"/>`,
+    "Planeta, luna y cohete",
+  ),
+  dulces: svg(
+    `<circle cx="30" cy="36" r="12" fill="#f07098" stroke="${INK}" stroke-width="1.3"/>
+    <circle cx="30" cy="36" r="4" fill="#fff6e8"/>
+    <path d="M70 58V30" stroke="#f6e2c4" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="70" cy="26" r="10" fill="#f6b73c" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M100 40c8 0 14 6 14 12H100z" fill="#ec7aa6" stroke="${INK}" stroke-width="1.2"/>`,
+    "Piruleta, helado y un donut",
+  ),
+  castillo: svg(
+    `<path d="M22 58V30h16v28z" fill="#e7d7c0" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M22 30 L30 16 L38 30z" fill="#d45a4a"/>
+    <path d="M70 58V24h22v34z" fill="#f4efe4" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M70 24 L81 10 L92 24z" fill="#d45a4a"/>
+    <path d="M108 40h16l-4 6h-8z" fill="#f6c55a" stroke="${INK}" stroke-width="1.2"/>`,
+    "Torres y una corona",
+  ),
+  pradera: svg(
+    `<circle cx="28" cy="30" r="6" fill="#f6b73c" stroke="${INK}" stroke-width="1.2"/>
+    <ellipse cx="28" cy="18" rx="4" ry="7" fill="#fff" stroke="${INK}" stroke-width="1.1"/>
+    <ellipse cx="28" cy="42" rx="4" ry="7" fill="#fff" stroke="${INK}" stroke-width="1.1"/>
+    <path d="M28 48v12" stroke="#6fa85a" stroke-width="1.6"/>
+    <path d="M70 58c2-20 4-28 4-28s4 10 8 10 2-16 2-16 4 8 8 8" fill="none" stroke="#3f8a42" stroke-width="1.5" stroke-linecap="round"/>
+    <ellipse cx="112" cy="40" rx="10" ry="6" fill="#ec7aa6" stroke="${INK}" stroke-width="1.2"/>`,
+    "Margarita, hierba y amapola",
+  ),
+  granja: svg(
+    `<path d="M16 58V34h28v24z" fill="#f0c48a" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M16 34 L30 18 L44 34z" fill="#a84838"/>
+    <path d="M24 44h8v14h-8z" fill="#6a4630"/>
+    <circle cx="78" cy="40" r="8" fill="#f7f1e4" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M78 32v16M70 40h16" stroke="#8a5a32" stroke-width="1.6"/>
+    <path d="M108 58c0-16 2-20 2-20" stroke="#6fa85a" stroke-width="1.5"/>
+    <ellipse cx="110" cy="32" rx="8" ry="5" fill="#f6b73c" stroke="${INK}" stroke-width="1.2"/>`,
+    "Granero, molino y una gallina",
+  ),
+  circo: svg(
+    `<path d="M18 58c6-22 16-30 28-30s22 8 28 30z" fill="#f07098" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M30 58c4-12 10-16 16-16s12 4 16 16" fill="#fff6e8"/>
+    <circle cx="92" cy="36" r="10" fill="#f6b73c" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M112 58V22" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M112 24c10 4 14 10 10 16" fill="none" stroke="#45b3c8" stroke-width="1.4"/>`,
+    "Carpa, pelota y trapecio",
+  ),
+  ciudad: svg(
+    `<path d="M16 58V28h14v30z" fill="#d5e0ea" stroke="${INK}" stroke-width="1.2"/>
+    <path d="M34 58V18h16v40z" fill="#f4f8fc" stroke="${INK}" stroke-width="1.2"/>
+    <path d="M54 58V34h12v24z" fill="#c5d4e4" stroke="${INK}" stroke-width="1.2"/>
+    <circle cx="96" cy="30" r="6" fill="#f6b73c" stroke="${INK}" stroke-width="1.2"/>
+    <path d="M96 36v22" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M112 58c8-6 16-6 20 0" fill="none" stroke="#6a8aaa" stroke-width="1.5"/>`,
+    "Edificios y una farola",
+  ),
+  lago: svg(
+    `<path d="M8 48c8-6 12 6 20 0s12 6 20 0 12 6 20 0 12 6 20 0 12 6 16 0" fill="none" stroke="#45b3c8" stroke-width="2" stroke-linecap="round"/>
+    <path d="M24 40h36l-6 8H30z" fill="#f0c48a" stroke="${INK}" stroke-width="1.2"/>
+    <path d="M40 40V22" stroke="#8a5a32" stroke-width="1.4"/>
+    <path d="M40 24c10 2 14 8 12 12H40z" fill="#fff" stroke="${INK}" stroke-width="1.1"/>
+    <path d="M100 56c2-18 4-24 2-30M112 58c1-16 2-22 0-28" fill="none" stroke="#3f8a42" stroke-width="1.6" stroke-linecap="round"/>`,
+    "Olas, una barca y juncos",
+  ),
 };
 
 export function sceneMarkup(bookId) {
@@ -254,6 +354,114 @@ const DECOR = {
     { x: 18, y: 90, markup: GRASS, delay: 0.3, size: 46 },
     { x: 50, y: 91, markup: MUSH, delay: 1.2, size: 46 },
     { x: 82, y: 90, markup: BUSH, delay: 0.6, size: 50 },
+  ],
+  desierto: [
+    { x: 16, y: 14, markup: icon(`<g ${S} stroke-width="1.6" fill="#6fbf62"><path d="M34 62V28c0-8 12-8 12 0v34z"/><path d="M36 44H22c-6 0-6-10 2-10h12z"/></g>`), delay: 0.2, size: 52 },
+    { x: 50, y: 12, markup: icon(`<ellipse cx="40" cy="44" rx="22" ry="8" fill="#e7c48a" ${S} stroke-width="1.4"/>`), delay: 0.6, size: 64 },
+    { x: 84, y: 14, markup: icon(`<ellipse cx="40" cy="40" rx="16" ry="8" fill="#7ec8d4" ${S} stroke-width="1.4"/>`), delay: 0.4, size: 48 },
+    { x: 16, y: 52, markup: FLOWER, delay: 0.5, size: 40 },
+    { x: 86, y: 50, markup: icon(`<g ${S} stroke-width="1.5" fill="#3f8a42"><path d="M40 62V24"/><path d="M40 28c-14 2-16 8-8 8 6-2 8-4 8-8z"/></g>`), delay: 1, size: 56 },
+    { x: 18, y: 90, markup: GRASS, delay: 0.3, size: 42 },
+    { x: 84, y: 90, markup: icon(`<circle cx="40" cy="40" r="10" fill="#f6b73c" ${S} stroke-width="1.4"/>`), delay: 0.8, size: 36 },
+  ],
+  montana: [
+    { x: 16, y: 14, markup: icon(`<path d="M12 62 L40 16 L68 62z" fill="#d5e4f0" ${S} stroke-width="1.5"/>`), delay: 0.2, size: 58 },
+    { x: 52, y: 12, markup: icon(`<path d="M16 64 L40 18 L64 64z" fill="#8aa0b4" ${S} stroke-width="1.5"/><path d="M40 18 L50 36 H30z" fill="#fff"/>`), delay: 0.6, size: 62 },
+    { x: 84, y: 16, markup: PINE, delay: 0.4, size: 48 },
+    { x: 16, y: 52, markup: icon(`<ellipse cx="40" cy="44" rx="18" ry="10" fill="#c5d4e0" ${S} stroke-width="1.4"/>`), delay: 0.5, size: 44 },
+    { x: 86, y: 50, markup: BUSH, delay: 1, size: 46 },
+    { x: 20, y: 90, markup: GRASS, delay: 0.3, size: 40 },
+    { x: 84, y: 90, markup: PINE, delay: 0.8, size: 50 },
+  ],
+  selva: [
+    { x: 16, y: 14, markup: icon(`<g ${S} stroke-width="1.5" fill="#2f8a42"><path d="M40 64c2-20 4-30 6-36"/><path d="M46 30c-16 2-20 10-12 10z"/><path d="M46 28c16 2 20 10 12 10z"/></g>`), delay: 0.2, size: 58 },
+    { x: 50, y: 12, markup: FLOWER, delay: 0.7, size: 48 },
+    { x: 84, y: 14, markup: LEAF, delay: 0.4, size: 46 },
+    { x: 16, y: 52, markup: BUSH, delay: 0.5, size: 50 },
+    { x: 86, y: 50, markup: icon(`<circle cx="40" cy="40" r="12" fill="#f6b73c" ${S} stroke-width="1.4"/>`), delay: 1, size: 40 },
+    { x: 18, y: 90, markup: GRASS, delay: 0.3, size: 44 },
+    { x: 84, y: 90, markup: LEAF, delay: 0.8, size: 42 },
+  ],
+  polo: [
+    { x: 16, y: 14, markup: icon(`<path d="M16 62 L40 20 L64 62z" fill="#f7fbfe" stroke="#7aa0b8" stroke-width="1.5"/>`), delay: 0.2, size: 56 },
+    { x: 52, y: 12, markup: SNOW, delay: 0.6, size: 48 },
+    { x: 84, y: 14, markup: icon(`<path d="M20 24c12-10 28-6 36 4" fill="none" stroke="#7ec4a0" stroke-width="2" stroke-linecap="round"/>`), delay: 0.4, size: 52 },
+    { x: 16, y: 52, markup: icon(`<circle cx="40" cy="40" r="8" fill="#fff" stroke="#7aa0b8" stroke-width="1.4"/>`), delay: 0.5, size: 36 },
+    { x: 86, y: 50, markup: SNOW, delay: 1, size: 40 },
+    { x: 20, y: 90, markup: icon(`<path d="M12 48h56" stroke="#c5d8ea" stroke-width="2" stroke-linecap="round"/>`), delay: 0.3, size: 48 },
+    { x: 84, y: 90, markup: icon(`<path d="M24 56 L40 28 L56 56z" fill="#e7f4fb" stroke="#7aa0b8" stroke-width="1.4"/>`), delay: 0.8, size: 44 },
+  ],
+  espacio: [
+    { x: 16, y: 14, markup: icon(`<circle cx="40" cy="40" r="14" fill="#f0d48a" ${S} stroke-width="1.4"/><path d="M16 40c8-4 40-4 48 0" fill="none" stroke="#fff" stroke-width="2"/>`), delay: 0.2, size: 52 },
+    { x: 50, y: 12, markup: icon(`<path d="M40 14l4 10 11 1-8 7 2 11-9-6-9 6 2-11-8-7 11-1z" fill="#ffe7a8"/>`), delay: 0.6, size: 36 },
+    { x: 84, y: 14, markup: icon(`<path d="M40 58l6-20 6 20h-4l-2 8-2-8z" fill="#f6b73c" ${S} stroke-width="1.3"/>`), delay: 0.4, size: 48 },
+    { x: 16, y: 52, markup: icon(`<circle cx="40" cy="40" r="8" fill="#e7eef8" ${S} stroke-width="1.3"/>`), delay: 0.5, size: 36 },
+    { x: 86, y: 50, markup: icon(`<path d="M40 16l3 8h8l-6 5 2 8-7-5-7 5 2-8-6-5h8z" fill="#fff"/>`), delay: 1, size: 32 },
+    { x: 20, y: 90, markup: icon(`<circle cx="30" cy="40" r="3" fill="#fff"/><circle cx="50" cy="28" r="2" fill="#fff"/>`), delay: 0.3, size: 40 },
+    { x: 84, y: 90, markup: icon(`<circle cx="40" cy="40" r="12" fill="#8a84b4" ${S} stroke-width="1.3"/>`), delay: 0.8, size: 40 },
+  ],
+  dulces: [
+    { x: 16, y: 14, markup: icon(`<circle cx="40" cy="40" r="14" fill="#f07098" ${S} stroke-width="1.4"/><circle cx="40" cy="40" r="5" fill="#fff"/>`), delay: 0.2, size: 48 },
+    { x: 50, y: 12, markup: icon(`<path d="M40 62V28" stroke="#f6e2c4" stroke-width="3"/><circle cx="40" cy="24" r="12" fill="#f6b73c" ${S} stroke-width="1.3"/>`), delay: 0.6, size: 52 },
+    { x: 84, y: 14, markup: icon(`<path d="M22 40c8 0 14 8 18 8s10-8 18-8v16H22z" fill="#ec7aa6" ${S} stroke-width="1.3"/>`), delay: 0.4, size: 46 },
+    { x: 16, y: 52, markup: icon(`<rect x="22" y="28" width="36" height="24" rx="4" fill="#c47a3a" ${S} stroke-width="1.3"/>`), delay: 0.5, size: 44 },
+    { x: 86, y: 50, markup: FLOWER, delay: 1, size: 40 },
+    { x: 20, y: 90, markup: icon(`<circle cx="40" cy="40" r="10" fill="#f6b73c" ${S} stroke-width="1.3"/>`), delay: 0.3, size: 36 },
+    { x: 84, y: 90, markup: icon(`<circle cx="40" cy="40" r="12" fill="#fff" ${S} stroke-width="1.4"/><circle cx="40" cy="40" r="4" fill="#f07098"/>`), delay: 0.8, size: 40 },
+  ],
+  castillo: [
+    { x: 16, y: 14, markup: icon(`<path d="M22 62V28h36v34z" fill="#e7d7c0" ${S} stroke-width="1.4"/><path d="M22 28 L40 12 L58 28z" fill="#d45a4a"/>`), delay: 0.2, size: 56 },
+    { x: 50, y: 12, markup: icon(`<path d="M18 36h44l-6 10H24z" fill="#f6c55a" ${S} stroke-width="1.4"/>`), delay: 0.6, size: 44 },
+    { x: 84, y: 14, markup: icon(`<path d="M28 62V24h24v38z" fill="#f4efe4" ${S} stroke-width="1.4"/><path d="M28 24 L40 10 L52 24z" fill="#d45a4a"/>`), delay: 0.4, size: 52 },
+    { x: 16, y: 52, markup: icon(`<path d="M20 40h40v8H20z" fill="#c4a07a" ${S} stroke-width="1.3"/>`), delay: 0.5, size: 48 },
+    { x: 86, y: 50, markup: icon(`<path d="M24 50h32l-4 8H28z" fill="#d45a4a" ${S} stroke-width="1.3"/>`), delay: 1, size: 40 },
+    { x: 20, y: 90, markup: BUSH, delay: 0.3, size: 42 },
+    { x: 84, y: 90, markup: icon(`<path d="M40 18v10M30 24h20" stroke="#8a5a32" stroke-width="1.6" stroke-linecap="round"/>`), delay: 0.8, size: 36 },
+  ],
+  pradera: [
+    { x: 16, y: 14, markup: FLOWER, delay: 0.2, size: 52 },
+    { x: 50, y: 12, markup: GRASS, delay: 0.6, size: 46 },
+    { x: 84, y: 14, markup: icon(`<ellipse cx="40" cy="40" rx="12" ry="8" fill="#ec7aa6" ${S} stroke-width="1.3"/>`), delay: 0.4, size: 40 },
+    { x: 16, y: 52, markup: BUSH, delay: 0.5, size: 48 },
+    { x: 86, y: 50, markup: icon(`<g fill="none" stroke="#3f8a42" stroke-width="1.6" stroke-linecap="round"><path d="M24 56c2-16 6-22 6-22M40 58c1-20 4-28 2-32M54 56c2-14 4-18 3-24"/></g>`), delay: 1, size: 44 },
+    { x: 18, y: 90, markup: LEAF, delay: 0.3, size: 40 },
+    { x: 84, y: 90, markup: FLOWER, delay: 0.8, size: 42 },
+  ],
+  granja: [
+    { x: 16, y: 14, markup: icon(`<path d="M14 60V32h40v28z" fill="#f0c48a" ${S} stroke-width="1.4"/><path d="M14 32 L34 14 L54 32z" fill="#a84838"/>`), delay: 0.2, size: 56 },
+    { x: 50, y: 12, markup: icon(`<path d="M40 64V30" stroke="#8a5a32" stroke-width="2"/><path d="M40 32 L40 16M40 32 L58 42M40 32 L22 42" stroke="#c47a3a" stroke-width="2" stroke-linecap="round"/>`), delay: 0.6, size: 52 },
+    { x: 84, y: 14, markup: icon(`<ellipse cx="40" cy="40" rx="16" ry="10" fill="#f6e2c4" ${S} stroke-width="1.4"/>`), delay: 0.4, size: 44 },
+    { x: 16, y: 52, markup: GRASS, delay: 0.5, size: 42 },
+    { x: 86, y: 50, markup: icon(`<circle cx="40" cy="36" r="10" fill="#f6b73c" ${S} stroke-width="1.3"/><path d="M40 46v14" stroke="#6fa85a" stroke-width="1.6"/>`), delay: 1, size: 40 },
+    { x: 20, y: 90, markup: FLOWER, delay: 0.3, size: 40 },
+    { x: 84, y: 90, markup: BUSH, delay: 0.8, size: 46 },
+  ],
+  circo: [
+    { x: 16, y: 14, markup: icon(`<path d="M12 62c8-28 18-36 28-36s20 8 28 36z" fill="#f07098" ${S} stroke-width="1.4"/>`), delay: 0.2, size: 56 },
+    { x: 50, y: 12, markup: icon(`<circle cx="40" cy="40" r="14" fill="#f6b73c" ${S} stroke-width="1.4"/>`), delay: 0.6, size: 40 },
+    { x: 84, y: 14, markup: icon(`<path d="M40 16l3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ec7aa6"/>`), delay: 0.4, size: 36 },
+    { x: 16, y: 52, markup: icon(`<path d="M24 58V20" stroke="${INK}" stroke-width="1.6"/><path d="M24 22c12 4 16 10 12 16" fill="none" stroke="#45b3c8" stroke-width="1.5"/>`), delay: 0.5, size: 48 },
+    { x: 86, y: 50, markup: icon(`<circle cx="40" cy="40" r="12" fill="#fff" ${S} stroke-width="1.4"/><circle cx="34" cy="36" r="2" fill="${INK}"/><circle cx="46" cy="36" r="2" fill="${INK}"/><path d="M34 46c4 4 8 4 12 0" fill="none" stroke="${INK}"/>`), delay: 1, size: 44 },
+    { x: 20, y: 90, markup: icon(`<rect x="22" y="30" width="36" height="22" rx="3" fill="#d45a4a" ${S} stroke-width="1.3"/>`), delay: 0.3, size: 42 },
+    { x: 84, y: 90, markup: icon(`<circle cx="28" cy="40" r="6" fill="#f6b73c"/><circle cx="48" cy="32" r="5" fill="#45b3c8"/><circle cx="52" cy="48" r="4" fill="#ec7aa6"/>`), delay: 0.8, size: 40 },
+  ],
+  ciudad: [
+    { x: 16, y: 14, markup: icon(`<path d="M16 64V24h20v40zM40 64V14h24v50z" fill="#d5e0ea" ${S} stroke-width="1.4"/>`), delay: 0.2, size: 56 },
+    { x: 50, y: 12, markup: icon(`<circle cx="40" cy="22" r="8" fill="#f6b73c" ${S} stroke-width="1.3"/><path d="M40 30v32" stroke="${INK}" stroke-width="2"/>`), delay: 0.6, size: 48 },
+    { x: 84, y: 14, markup: icon(`<path d="M18 48h44v10H18z" fill="#f6b73c" ${S} stroke-width="1.3"/>`), delay: 0.4, size: 44 },
+    { x: 16, y: 52, markup: BUSH, delay: 0.5, size: 42 },
+    { x: 86, y: 50, markup: icon(`<circle cx="28" cy="40" r="8" fill="#3a8a42"/><circle cx="52" cy="40" r="8" fill="#d45a4a" ${S} stroke-width="1.3"/>`), delay: 1, size: 40 },
+    { x: 20, y: 90, markup: icon(`<path d="M14 44h52l-8 8H22z" fill="#f0c48a" ${S} stroke-width="1.3"/>`), delay: 0.3, size: 52 },
+    { x: 84, y: 90, markup: GRASS, delay: 0.8, size: 40 },
+  ],
+  lago: [
+    { x: 16, y: 14, markup: icon(`<g fill="none" stroke="#45b3c8" stroke-width="2" stroke-linecap="round"><path d="M8 36c8-6 14 6 22 0s14 6 22 0 12 4 20 0"/><path d="M8 50c8-5 14 5 22 0s14 5 22 0"/></g>`), delay: 0.2, size: 56 },
+    { x: 50, y: 12, markup: icon(`<path d="M16 44h48l-8 10H24z" fill="#f0c48a" ${S} stroke-width="1.4"/><path d="M40 44V20" stroke="#8a5a32" stroke-width="2"/><path d="M40 22c12 2 16 8 12 14H40z" fill="#fff"/>`), delay: 0.6, size: 52 },
+    { x: 84, y: 14, markup: icon(`<g fill="none" stroke="#3f8a42" stroke-width="2" stroke-linecap="round"><path d="M28 60c2-20 4-28 2-36M40 62c1-24 2-32 0-40M52 60c2-18 4-24 2-32"/></g>`), delay: 0.4, size: 48 },
+    { x: 16, y: 52, markup: icon(`<ellipse cx="40" cy="40" rx="16" ry="8" fill="#8fd27a" ${S} stroke-width="1.3"/>`), delay: 0.5, size: 44 },
+    { x: 86, y: 50, markup: icon(`<path d="M20 40c10-8 20-8 28 0-8 2-16 0-20 4-6-2-8-2-8-4z" fill="#fff" ${S} stroke-width="1.3"/>`), delay: 1, size: 46 },
+    { x: 20, y: 90, markup: icon(`<path d="M10 40c8-4 12 4 18 0s10 4 16 0" fill="none" stroke="#7eb6d6" stroke-width="1.8" stroke-linecap="round"/>`), delay: 0.3, size: 48 },
+    { x: 84, y: 90, markup: FLOWER, delay: 0.8, size: 40 },
   ],
 };
 

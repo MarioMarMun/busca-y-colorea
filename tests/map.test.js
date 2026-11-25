@@ -130,6 +130,9 @@ describe("mapa del cuaderno", () => {
     assert.equal(chapterOpen("huerto", false), false);
     assert.equal(chapterOpen("cielo", false), false);
     assert.equal(chapterOpen("bosque", false), false);
+    assert.equal(chapterOpen("desierto", false), false);
+    assert.equal(chapterOpen("lago", false), false);
+    assert.equal(chapterOpen("granja", true), true);
     assert.equal(chapterOpen("huerto", true), true);
     assert.equal(chapterOpen("mar", true), true);
     assert.deepEqual(nextStop([], BOOKS, false), { kind: "level", bookId: "animales", index: 0 });

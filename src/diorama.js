@@ -217,6 +217,47 @@ const WORLDS = {
       { style: "left:48%;bottom:12%;width:16%;--stand:30deg;--z:5;--d:.3s", svg: bloom() },
     ],
   },
+  granja: {
+    sky: "linear-gradient(180deg,#fff6df 0%,#f3e2b4 48%,#d7c48a 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:14%;width:120%;height:40%;--stand:46deg;--z:1", svg: hill("#e7d7a0", "#b89648", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:26%;--stand:24deg;--z:2", svg: hill("#c6b06a", "#8a6e30", HILL_B) },
+      { style: "left:8%;bottom:16%;width:34%;--stand:58deg;--z:4;--d:.12s", svg: barn() },
+      { style: "right:4%;bottom:18%;width:28%;--stand:52deg;--z:4;--d:.26s", svg: windmill() },
+      { style: "left:42%;bottom:8%;width:18%;--stand:30deg;--z:5;--d:.18s", svg: bloom() },
+    ],
+  },
+  circo: {
+    sky: "linear-gradient(180deg,#fff0f6 0%,#f7d0e0 46%,#f0c6a8 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:12%;width:120%;height:36%;--stand:42deg;--z:1", svg: hill("#f3c6d4", "#d4899a", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:24%;--stand:22deg;--z:2", svg: hill("#f0d0a4", "#c4926a", HILL_B) },
+      { style: "left:18%;bottom:14%;width:42%;--stand:60deg;--z:5;--d:.12s", svg: bigtop() },
+      { flutter: true, style: "left:8%;top:12%;width:10%;--z:4;--d:.2s", svg: confetti() },
+      { flutter: true, style: "right:10%;top:16%;width:8%;--z:4;--d:.8s", svg: confetti() },
+      { style: "left:6%;bottom:10%;width:16%;--stand:36deg;--z:4;--d:.2s", svg: candy("#ec7aa6") },
+    ],
+  },
+  ciudad: {
+    sky: "linear-gradient(180deg,#f4f8fc 0%,#d5e4f2 50%,#c5d4e0 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:0;width:120%;height:30%;--stand:24deg;--z:1", svg: hill("#c5d4e0", "#8aa0b4", HILL_B) },
+      { style: "left:4%;bottom:12%;width:22%;--stand:62deg;--z:4;--d:.1s", svg: tower() },
+      { style: "left:28%;bottom:16%;width:26%;--stand:70deg;--z:5;--d:.18s", svg: block() },
+      { style: "right:6%;bottom:14%;width:24%;--stand:64deg;--z:4;--d:.28s", svg: block() },
+      { style: "left:18%;bottom:6%;width:40%;--stand:20deg;--z:3", svg: bridge() },
+    ],
+  },
+  lago: {
+    sky: "linear-gradient(180deg,#f4fbfe 0%,#c5e4f4 46%,#8ec8e4 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:18%;width:120%;height:36%;--stand:40deg;--z:1", svg: hill("#d7eef8", "#7eb6d0", HILL_A) },
+      { style: "left:-6%;bottom:0;width:118%;height:28%;--stand:22deg;--z:2", svg: hill("#8ec8e4", "#3a88a8", HILL_B) },
+      { style: "left:8%;bottom:16%;width:28%;--stand:36deg;--z:4;--d:.12s", svg: boat() },
+      { style: "right:6%;bottom:20%;width:22%;--stand:48deg;--z:4;--d:.24s", svg: reeds() },
+      { style: "left:36%;bottom:22%;width:18%;--stand:30deg;--z:3;--d:.16s", svg: bird() },
+    ],
+  },
 };
 
 function cloud() {
@@ -413,6 +454,59 @@ function bird() {
   </svg>`;
 }
 
+function barn() {
+  return `<svg viewBox="0 0 90 80" aria-hidden="true">
+    <ellipse cx="46" cy="74" rx="28" ry="4" fill="rgba(80,50,10,.18)"/>
+    <path d="M10 70V36h56v34z" fill="#c4844a" transform="translate(0 4)"/>
+    <path d="M8 66V32h56v34z" fill="#f0c48a"/>
+    <path d="M8 32 L36 8 L64 32z" fill="#a84838"/>
+    <path d="M24 46h12v20H24z" fill="#6a4630"/>
+    <path d="M44 42h10v10H44z" fill="#fff6e4"/>
+  </svg>`;
+}
+
+function windmill() {
+  return `<svg viewBox="0 0 80 100" aria-hidden="true">
+    <ellipse cx="40" cy="94" rx="16" ry="4" fill="rgba(40,30,10,.18)"/>
+    <path d="M32 90V48h16v42z" fill="#f4efe4"/>
+    <path d="M32 48 L40 36 L48 48z" fill="#d45a4a"/>
+    <g stroke="#8a5a32" stroke-width="4" stroke-linecap="round">
+      <path d="M40 42 L40 16"/><path d="M40 42 L62 54"/><path d="M40 42 L18 54"/><path d="M40 42 L28 22"/>
+    </g>
+    <circle cx="40" cy="42" r="4" fill="#f6c55a"/>
+  </svg>`;
+}
+
+function bigtop() {
+  return `<svg viewBox="0 0 110 90" aria-hidden="true">
+    <ellipse cx="55" cy="82" rx="36" ry="5" fill="rgba(80,30,40,.16)"/>
+    <path d="M14 70c8-28 22-40 41-40s33 12 41 40z" fill="#f07098"/>
+    <path d="M28 70c6-18 14-26 27-26s21 8 27 26" fill="#fff6e8"/>
+    <path d="M55 30v-12" stroke="#c45a48" stroke-width="2"/>
+    <path d="M55 18h12l-4 6H55z" fill="#f6b73c"/>
+    <path d="M40 58h30" stroke="#fff" stroke-width="3"/>
+  </svg>`;
+}
+
+function block() {
+  return `<svg viewBox="0 0 70 100" aria-hidden="true">
+    <ellipse cx="36" cy="94" rx="22" ry="4" fill="rgba(30,40,50,.16)"/>
+    <path d="M10 90V28h48v62z" fill="#d5e0ea"/>
+    <path d="M10 28h48v8H10z" fill="#8aa0b4"/>
+    <path d="M18 44h8v10h-8zM32 44h8v10h-8zM46 44h6v10h-6zM18 62h8v10h-8zM32 62h8v10h-8zM46 62h6v10h-6z" fill="#f7fbfe"/>
+  </svg>`;
+}
+
+function reeds() {
+  return `<svg viewBox="0 0 70 80" aria-hidden="true">
+    <ellipse cx="36" cy="74" rx="22" ry="4" fill="rgba(20,50,60,.16)"/>
+    <path d="M18 72c2-28 4-40 2-48M30 74c1-36 2-48 0-56M44 72c2-30 6-42 4-50M56 70c1-24 3-34 2-42" fill="none" stroke="#3f8a42" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="20" cy="22" rx="5" ry="3" fill="#6fbf62"/>
+    <ellipse cx="30" cy="16" rx="5" ry="3" fill="#8fd27a"/>
+    <ellipse cx="48" cy="20" rx="5" ry="3" fill="#6fbf62"/>
+  </svg>`;
+}
+
 function confetti() {
   return `<svg viewBox="0 0 28 28" aria-hidden="true">
     <rect x="8" y="8" width="12" height="12" rx="1" fill="#f6b73c" transform="rotate(18 14 14)"/>
@@ -436,6 +530,10 @@ const ISLE_INK = {
   dulces: ["#f48ab0", "#ffe0c4", "#c45a78"],
   castillo: ["#e4d2b4", "#f7efe2", "#8a6848"],
   pradera: ["#b7e07a", "#f3f8d4", "#5e8a38"],
+  granja: ["#e7c56a", "#fff3d0", "#a07830"],
+  circo: ["#f07098", "#ffe0ea", "#c44868"],
+  ciudad: ["#c5d4e4", "#f4f8fc", "#6a849c"],
+  lago: ["#8ec8e4", "#e7f6fb", "#2a7090"],
 };
 
 const ISLE_CUT = [

@@ -14,6 +14,18 @@ const PHASE = {
   huerto: 0.9,
   cielo: 2.4,
   bosque: 4.2,
+  desierto: 0.6,
+  montana: 2.1,
+  selva: 3.8,
+  polo: 5.4,
+  espacio: 1.2,
+  dulces: 2.8,
+  castillo: 4.6,
+  pradera: 0.3,
+  granja: 1.7,
+  circo: 3.1,
+  ciudad: 4.9,
+  lago: 2.2,
 };
 
 const ROAD = {
@@ -24,6 +36,18 @@ const ROAD = {
   huerto: "#6fa85a",
   cielo: "#7eb6d6",
   bosque: "#3f8a42",
+  desierto: "#e0a04a",
+  montana: "#7f97ab",
+  selva: "#2f8a42",
+  polo: "#7aa8c4",
+  espacio: "#6a5a98",
+  dulces: "#e07a9a",
+  castillo: "#b48958",
+  pradera: "#7eaa48",
+  granja: "#d4a04a",
+  circo: "#d45a78",
+  ciudad: "#6a8aaa",
+  lago: "#3a98b4",
 };
 
 export const STICKER_COLORS = [
@@ -107,6 +131,18 @@ const PATH_STYLE = {
   huerto: { shape: "s", ripple: 5.2, freq: 0.72, phase: 1.3 },
   cielo: { shape: "meander", ripple: 3.6, freq: 1.35, phase: 2.4 },
   bosque: { shape: "loop", ripple: 3.1, freq: 0.95, phase: 0.7 },
+  desierto: { shape: "s", ripple: 4.2, freq: 0.8, phase: 0.6 },
+  montana: { shape: "zig", ripple: 5.8, freq: 1.05, phase: 1.4 },
+  selva: { shape: "meander", ripple: 4.8, freq: 1.4, phase: 0.9 },
+  polo: { shape: "s", ripple: 2.4, freq: 0.7, phase: 2.2 },
+  espacio: { shape: "loop", ripple: 3.8, freq: 1.1, phase: 1.8 },
+  dulces: { shape: "meander", ripple: 5.1, freq: 1.25, phase: 0.4 },
+  castillo: { shape: "zig", ripple: 4.6, freq: 0.9, phase: 2.6 },
+  pradera: { shape: "s", ripple: 3.4, freq: 1.05, phase: 1.1 },
+  granja: { shape: "meander", ripple: 3.2, freq: 0.85, phase: 0.5 },
+  circo: { shape: "loop", ripple: 5.6, freq: 1.2, phase: 2.9 },
+  ciudad: { shape: "zig", ripple: 3.9, freq: 1.3, phase: 1.6 },
+  lago: { shape: "meander", ripple: 4.4, freq: 1.55, phase: 0.8 },
 };
 
 function clamp(value, min, max) {
