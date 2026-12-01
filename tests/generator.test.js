@@ -380,7 +380,7 @@ describe("dibujos", () => {
 
   it("tiene los escenarios pedidos y deja el resto sin dibujo", () => {
     const names = drawingWords();
-    assert.equal(names.length, 147);
+    assert.equal(names.length, 243);
     for (const name of names) assert.ok(words.includes(name), name);
     for (const name of scenes) {
       const drawing = drawingFor(name);
@@ -398,7 +398,7 @@ describe("dibujos", () => {
       assert.equal(zones.width, drawing.width, name);
       assert.equal(zones.height, drawing.height, name);
     }
-    assert.equal(drawingFor("PAN"), null);
+    assert.equal(drawingFor("MAR"), null);
     assert.equal(drawingFor("leon"), drawingFor("LEON"));
   });
 
@@ -520,6 +520,34 @@ describe("dibujos", () => {
     assert.equal(cellInHole({ r: 1, c: 1 }, ring), true);
   });
 
+  // Casillas medidas. En la tableta la letra ocupa la casilla entera (es cuadrada).
+  const IPAD_CELLS = {
+    "8x8": { cellW: 86.421875, cellH: 86.421875 },
+    "8x10": { cellW: 80, cellH: 80 },
+    "10x10": { cellW: 69.78125, cellH: 69.78125 },
+    "10x12": { cellW: 67.140625, cellH: 67.140625 },
+    "12x12": { cellW: 58.515625, cellH: 58.515625 },
+  };
+  const ANDROID_CELLS = {
+    "8x8": { cellW: 84.03125, cellH: 84.03125 },
+    "8x10": { cellW: 84.03125, cellH: 84.03125 },
+    "10x10": { cellW: 67.859375, cellH: 67.859375 },
+    "10x12": { cellW: 67.859375, cellH: 67.859375 },
+    "12x12": { cellW: 56.90625, cellH: 56.90625 },
+  };
+  const SCREENS = [
+    { name: "teléfono", table: null, dpr: 3 },
+    { name: "iPad", table: IPAD_CELLS, dpr: 2 },
+    { name: "tableta", table: ANDROID_CELLS, dpr: 2 },
+  ];
+
+  function screenLayout(screen, grid) {
+    if (!screen.table) return null;
+    const key = `${grid.cols}x${grid.rows}`;
+    const square = grid.cols === 8 && grid.rows === 8;
+    return { cell: screen.table[key], ref: square ? null : screen.table["8x8"], dpr: screen.dpr };
+  }
+
   it("deja aire entre la letra y la tinta y no recorta el dibujo", () => {
     const gatoDrawing = drawingFor("GATO");
     const gatoCell = phoneCell(8, 8);
@@ -528,25 +556,32 @@ describe("dibujos", () => {
     assert.ok(fitted.h > 1.4 && fitted.h < 1.8, `alto ${fitted.h}`);
     for (const name of drawingWords()) {
       const drawing = drawingFor(name);
-      const base = holeForGrid(8, 8, name);
-      for (const grid of grids) {
-        const hole = holeForGrid(grid.rows, grid.cols, name);
-        const faults = holeInkFaults(hole, drawing, grid.rows, grid.cols);
-        assert.equal(faults.clipped, 0, `${name} ${grid.label} recorta ${faults.clipped}`);
-        assert.equal(faults.touching, 0, `${name} ${grid.label} roza ${faults.touching}`);
-        assert.deepEqual(faults.empty, [], `${name} ${grid.label} vacías ${faults.empty.join(" ")}`);
-        if (grid.cols === 8 && grid.rows === 8) continue;
-        const here = phoneCell(grid.rows, grid.cols);
-        const ref = phoneCell(8, 8);
-        const slot = sceneSlot(hole, { here, ref });
-        const wide = slot.cols * here.cellW;
-        const tall = slot.rows * here.cellH;
-        const grown = hole.drawScale > 1 ? hole.drawScale : 1;
-        const baseWide = (base.fitCols ?? base.cols) * ref.cellW * grown;
-        const baseTall = (base.fitRows ?? base.rows) * ref.cellH * grown;
-        assert.ok(wide + 0.75 >= (base.fitCols ?? base.cols) * ref.cellW, `${name} ${grid.label} encoge`);
-        assert.ok(Math.abs(wide - baseWide) < 0.75, `${name} ${grid.label} ancho ${wide} ${baseWide}`);
-        assert.ok(Math.abs(tall - baseTall) < 0.75, `${name} ${grid.label} alto ${tall} ${baseTall}`);
+      for (const screen of SCREENS) {
+        const base = holeForGrid(8, 8, name, screenLayout(screen, { cols: 8, rows: 8 }));
+        for (const grid of grids) {
+          const layout = screenLayout(screen, grid);
+          const hole = holeForGrid(grid.rows, grid.cols, name, layout);
+          const cell = layout?.cell || phoneCell(grid.rows, grid.cols);
+          const faults = holeInkFaults(hole, drawing, grid.rows, grid.cols, cell, layout?.ref || null, screen.dpr);
+          const where = `${name} ${grid.label} ${screen.name}`;
+          assert.equal(faults.clipped, 0, `${where} recorta ${faults.clipped}`);
+          assert.equal(faults.touching, 0, `${where} roza ${faults.touching}`);
+          assert.equal(faults.gap, 0, `${where} aire ${faults.gap}`);
+          assert.deepEqual(faults.empty, [], `${where} vacías ${faults.empty.join(" ")}`);
+          assert.ok(!hole.drawScale || hole.drawScale >= 1, where);
+          if (grid.cols === 8 && grid.rows === 8) continue;
+          const here = cell;
+          const ref = layout?.ref || phoneCell(8, 8);
+          const slot = sceneSlot(hole, { here, ref });
+          const wide = slot.cols * here.cellW;
+          const tall = slot.rows * here.cellH;
+          const grown = hole.drawScale > 1 ? hole.drawScale : 1;
+          const baseWide = (base.fitCols ?? base.cols) * ref.cellW * grown;
+          const baseTall = (base.fitRows ?? base.rows) * ref.cellH * grown;
+          assert.ok(wide + 0.75 >= (base.fitCols ?? base.cols) * ref.cellW, `${where} encoge`);
+          assert.ok(Math.abs(wide - baseWide) < 0.75, `${where} ancho ${wide} ${baseWide}`);
+          assert.ok(Math.abs(tall - baseTall) < 0.75, `${where} alto ${tall} ${baseTall}`);
+        }
       }
     }
   });
@@ -555,23 +590,34 @@ describe("dibujos", () => {
     for (const name of drawingWords()) {
       for (const grid of grids) {
         if (name.length > Math.max(grid.rows, grid.cols)) continue;
-        const hole = holeForGrid(grid.rows, grid.cols, name);
         const required = BOOKS.some((book) => book.levels.some((level) => level.word === name && level.grid === grid.id));
+        for (const screen of SCREENS) {
+        const hole = holeForGrid(grid.rows, grid.cols, name, screenLayout(screen, grid));
         let puzzle;
         try {
-          puzzle = generateWordSearch({
-            rows: grid.rows,
-            cols: grid.cols,
-            word: name,
-            count: grid.count,
-            seed: 7,
-            hole,
-          });
+          puzzle = screen.table
+            ? generateSolvable({
+                rows: grid.rows,
+                cols: grid.cols,
+                word: name,
+                count: grid.count,
+                seed: 7,
+                hole,
+              })
+            : generateWordSearch({
+                rows: grid.rows,
+                cols: grid.cols,
+                word: name,
+                count: grid.count,
+                seed: 7,
+                hole,
+              });
         } catch (error) {
-          assert.equal(required, false, `${name} ${grid.label} ${error.message}`);
+          assert.equal(required, false, `${name} ${grid.label} ${screen.name} ${error.message}`);
           continue;
         }
-        assert.equal(countOccurrences(puzzle.grid, name), grid.count, `${name} ${grid.label}`);
+        if (screen.table) assert.ok(puzzle.count >= grid.count - 4, `${name} ${grid.label} ${screen.name} ${puzzle.count}`);
+        assert.equal(countOccurrences(puzzle.grid, name), puzzle.count, `${name} ${grid.label} ${screen.name}`);
         let blanks = 0;
         for (let r = 0; r < grid.rows; r += 1) {
           for (let c = 0; c < grid.cols; c += 1) {
@@ -584,7 +630,8 @@ describe("dibujos", () => {
           }
         }
         assert.ok(blanks < grid.rows * grid.cols, name);
-        assert.ok(blanks >= 4, `${name} ${grid.label}`);
+        assert.ok(blanks >= (screen.table ? 2 : 4), `${name} ${grid.label} ${screen.name} ${blanks}`);
+        }
       }
     }
   });

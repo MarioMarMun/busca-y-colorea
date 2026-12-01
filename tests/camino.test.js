@@ -35,6 +35,18 @@ describe("libros", () => {
         "Circo",
         "Ciudad",
         "Lago",
+        "Playa",
+        "Dinosaurios",
+        "Piratas",
+        "Cocina",
+        "Música",
+        "Deportes",
+        "Transporte",
+        "Jardín",
+        "Invierno",
+        "Volcán",
+        "Fiesta",
+        "Mercado",
       ],
     );
     const seen = new Set();
@@ -63,13 +75,22 @@ describe("libros", () => {
     assert.ok(BOOKS.find((book) => book.id === "otono").levels.some((level) => level.word === "BELLOTA"));
     assert.ok(BOOKS.find((book) => book.id === "navidad").levels.some((level) => level.word === "ARBOL"));
     const curve = ["8", "8", "8x10", "8x10", "10", "10", "10x12", "12"];
-    for (const id of ["huerto", "cielo", "bosque", "desierto", "montana", "selva", "polo", "espacio", "dulces", "castillo", "pradera", "granja", "circo", "ciudad", "lago"]) {
+    for (const id of ["huerto", "cielo", "bosque", "desierto", "montana", "selva", "polo", "espacio", "dulces", "castillo", "pradera", "granja", "circo", "ciudad", "lago", "playa", "piratas", "cocina", "musica", "deportes", "transporte", "jardin", "invierno", "volcan", "fiesta", "mercado"]) {
       assert.deepEqual(
         BOOKS.find((book) => book.id === id).levels.map((level) => level.grid),
         curve,
         id,
       );
     }
+    assert.deepEqual(
+      BOOKS.find((book) => book.id === "dinosaurios").levels.map((level) => level.grid),
+      ["8", "8", "8x10", "8x10", "10", "10", "12", "12"],
+    );
+    assert.deepEqual(
+      BOOKS.find((book) => book.id === "dinosaurios").levels.map((level) => level.word),
+      ["DINO", "HUEVO", "HUESO", "FOSIL", "RAPTOR", "METEORO", "TRICERATOPS", "TIRANOSAURIO"],
+    );
+    assert.equal(BOOKS[0].levels.at(-1).word, "CABALLO");
     assert.deepEqual(
       BOOKS.find((book) => book.id === "huerto").levels.map((level) => level.word),
       ["FLOR", "ROSA", "UVA", "PERA", "ABEJA", "MACETA", "TOMATE", "GIRASOL"],

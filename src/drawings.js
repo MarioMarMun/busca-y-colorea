@@ -34,8 +34,7 @@ export function drawingMarkup(drawing) {
 const HOLE_SLOTS = ["se", "sw", "ne", "nw", "n", "s", "e", "w", "c"];
 const COVER = 24;
 const INK = 96;
-// La letra se quita solo si la tinta entra en su cuadrado más un margen chico:
-// un 7 % del ancho de la casilla, y los mismos píxeles en vertical.
+// La letra se queda solo si su cuadrado queda a 4 px de la tinta.
 const GLYPH_MARGIN = 0.07;
 const PHONE_DPR = 3;
 // Casilla medida en el teléfono (390×844, DPR 3). El hueco se calcula contra
@@ -170,10 +169,21 @@ export function holeSlot(key) {
   return HOLE_SLOTS[(hash >>> 0) % HOLE_SLOTS.length];
 }
 
-export function holeForGrid(rows, cols, key = "") {
-  const cacheKey = `${rows}x${cols}:${key || ""}`;
+function layoutToken(layout) {
+  if (!layout?.cell) return "phone";
+  const { cell } = layout;
+  const ref = layout.ref;
+  const dpr = layout.dpr || PHONE_DPR;
+  const here = `${cell.cellW.toFixed(2)}x${cell.cellH.toFixed(2)}`;
+  const origin = ref ? `${ref.cellW.toFixed(2)}x${ref.cellH.toFixed(2)}` : "0";
+  return `${here}@${dpr}/${origin}`;
+}
+
+/** Hueco para esta cuadrícula. `layout` es la casilla real del dispositivo. */
+export function holeForGrid(rows, cols, key = "", layout = null) {
+  const cacheKey = `${rows}x${cols}:${key || ""}:${layoutToken(layout)}`;
   if (holeCache.has(cacheKey)) return holeCache.get(cacheKey);
-  const hole = buildHole(rows, cols, key);
+  const hole = buildHole(rows, cols, key, layout);
   holeCache.set(cacheKey, hole);
   return hole;
 }
@@ -231,12 +241,12 @@ function blankHole(rows, cols, key = "") {
   return { hole, drawing, base, viewC, viewR, spanC, spanR };
 }
 
-function buildHole(rows, cols, key = "") {
+function buildHole(rows, cols, key = "", layout = null) {
   const blank = blankHole(rows, cols, key);
   if (!blank) return null;
   const { hole, drawing, base, viewC, viewR, spanC, spanR } = blank;
   if (drawing) {
-    const options = inkBits(drawing)?.length ? inkPlacements(hole, drawing, rows, cols) : [];
+    const options = inkBits(drawing)?.length ? inkPlacements(hole, drawing, rows, cols, layout, key) : [];
     const placed = options.length ? choosePlacement(hole, options, rows, cols, key) : null;
     if (!placed) {
       const fills = !base || (Math.abs(viewC - spanC) < 0.05 && Math.abs(viewR - spanR) < 0.05);
@@ -514,11 +524,11 @@ function loadImage(file) {
   });
 }
 
-function phoneCanvasSize(slot, cell) {
+function phoneCanvasSize(slot, cell, dpr = PHONE_DPR) {
   const cssW = Math.max(1, Math.round(slot.cols * cell.cellW));
   const cssH = Math.max(1, Math.round(slot.rows * cell.cellH));
-  let canvasW = Math.max(1, Math.round(cssW * PHONE_DPR));
-  let canvasH = Math.max(1, Math.round(cssH * PHONE_DPR));
+  let canvasW = Math.max(1, Math.round(cssW * dpr));
+  let canvasH = Math.max(1, Math.round(cssH * dpr));
   const edge = Math.max(canvasW, canvasH);
   if (edge > 3072) {
     const fit = 3072 / edge;
@@ -528,14 +538,15 @@ function phoneCanvasSize(slot, cell) {
   return { canvasW, canvasH };
 }
 
-/** Tinta tal como la suaviza el teléfono, en coordenadas 0–1 del dibujo. */
-async function rasterPhone(drawing, rows, cols) {
+/** Tinta tal como la suaviza esta pantalla, en coordenadas 0–1 del dibujo. */
+async function rasterPhone(drawing, rows, cols, layout = null) {
   const blank = blankHole(rows, cols, drawing.word || "");
   if (!blank?.hole || typeof document === "undefined") return null;
-  const cell = phoneCell(rows, cols);
-  const ref = blank.hole.refCols ? phoneCell(8, 8) : null;
+  const cell = layout?.cell || phoneCell(rows, cols);
+  const ref = blank.hole.refCols ? layout?.ref || phoneCell(8, 8) : null;
+  const dpr = layout?.dpr || PHONE_DPR;
   const slot = sceneSlot(blank.hole, { here: cell, ref });
-  const { canvasW, canvasH } = phoneCanvasSize(slot, cell);
+  const { canvasW, canvasH } = phoneCanvasSize(slot, cell, dpr);
   const [lineImg, zoneImg] = await Promise.all([loadImage(drawing.image), loadImage(drawing.zones)]);
   const canvas = document.createElement("canvas");
   canvas.width = canvasW;
@@ -593,16 +604,19 @@ async function rasterPhone(drawing, rows, cols) {
 }
 
 /** Carga la tinta como la pinta el teléfono, antes de decidir qué letras se van. */
-export async function prepareInk(drawing, rows, cols, word = "") {
+export async function prepareInk(drawing, rows, cols, word = "", layout = null) {
   if (!drawing || typeof document === "undefined") return;
-  const key = `${cols}x${rows}`;
+  const key = `${cols}x${rows}:${layoutToken(layout)}`;
   if (rasterKey.get(drawing) === key && inkModels.has(drawing)) return;
   try {
-    const packed = await rasterPhone({ ...drawing, word }, rows, cols);
+    const packed = await rasterPhone({ ...drawing, word }, rows, cols, layout);
     if (!packed) return;
     inkModels.set(drawing, packed);
     rasterKey.set(drawing, key);
-    holeCache.delete(`${rows}x${cols}:${word || ""}`);
+    const prefix = `${rows}x${cols}:${word || ""}`;
+    for (const cacheKey of holeCache.keys()) {
+      if (cacheKey.startsWith(prefix)) holeCache.delete(cacheKey);
+    }
   } catch (error) {
     console.error(error);
   }
@@ -623,32 +637,143 @@ function hitsRect(x0, x1, y0, y1, left, right, top, bottom) {
   return x0 < right && x1 > left && y0 < bottom && y1 > top;
 }
 
-/**
- * Una celda se quita solo si la tinta entra en la letra (con el margen chico).
- * La tinta en el resto de la casilla no basta: la letra se queda.
- * `beside` cuenta celdas con tinta donde la letra sigue, para apartar el dibujo.
- */
-function coverInk(packed, image, rows, cols, cell) {
-  const blocked = new Uint8Array(rows * cols);
-  const painted = new Uint8Array(rows * cols);
-  visitInk(packed, image, cell, (x0, x1, y0, y1, g) => {
-    const cHi = Math.min(cols - 1, Math.floor(x1 - 1e-9));
-    const rHi = Math.min(rows - 1, Math.floor(y1 - 1e-9));
-    for (let r = Math.max(0, Math.floor(y0)); r <= rHi; r += 1) {
-      for (let c = Math.max(0, Math.floor(x0)); c <= cHi; c += 1) painted[r * cols + c] = 1;
-    }
-    const gcLo = Math.max(0, Math.floor(x0 - g.right) + 1);
-    const gcHi = Math.min(cols - 1, Math.ceil(x1 - g.left) - 1);
-    const grLo = Math.max(0, Math.floor(y0 - g.bottom) + 1);
-    const grHi = Math.min(rows - 1, Math.ceil(y1 - g.top) - 1);
-    for (let r = grLo; r <= grHi; r += 1) {
-      for (let c = gcLo; c <= gcHi; c += 1) {
-        if (!hitsRect(x0, x1, y0, y1, c + g.left, c + g.right, r + g.top, r + g.bottom)) continue;
-        blocked[r * cols + c] = 1;
+/** Hueco entre la letra y la tinta, en píxeles CSS. Por debajo de esto la letra se quita. */
+const GAP_PX = 4;
+/** Una celda quitada tiene que llevar tinta de verdad en la letra, no un pico suelto. */
+const MIN_COVER = 0.02;
+/** Tinta mínima, en px² CSS, para que un trazo junto a la letra cuente. */
+const GRAZE_PX2 = 20;
+
+function glyphFrac(cell) {
+  const side = Math.min(cell.cellW, cell.cellH);
+  const left = (cell.cellW - side) / 2;
+  const top = (cell.cellH - side) / 2;
+  return {
+    left: left / cell.cellW,
+    top: top / cell.cellH,
+    right: (left + side) / cell.cellW,
+    bottom: (top + side) / cell.cellH,
+  };
+}
+
+function overlapArea(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) {
+  const w = Math.min(ax1, bx1) - Math.max(ax0, bx0);
+  const h = Math.min(ay1, by1) - Math.max(ay0, by0);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+function rectDistPx(x0, x1, y0, y1, left, right, top, bottom, cellW, cellH) {
+  const dx = x1 <= left ? left - x1 : x0 >= right ? x0 - right : 0;
+  const dy = y1 <= top ? top - y1 : y0 >= bottom ? y0 - bottom : 0;
+  if (dx === 0 && dy === 0) {
+    const penX = Math.min(x1 - left, right - x0) * cellW;
+    const penY = Math.min(y1 - top, bottom - y0) * cellH;
+    return -Math.min(penX, penY);
+  }
+  return Math.hypot(dx * cellW, dy * cellH);
+}
+
+/** Cobertura de la letra, distancia en px CSS y tinta dentro del margen. */
+function measureInk(packed, image, rows, cols, cell) {
+  const g = glyphFrac(cell);
+  const glyphArea = (g.right - g.left) * (g.bottom - g.top);
+  const cover = new Float64Array(rows * cols);
+  const dist = new Float64Array(rows * cols);
+  const near = new Float64Array(rows * cols);
+  const cellDist = new Float64Array(rows * cols);
+  dist.fill(1e9);
+  cellDist.fill(1e9);
+  const gapC = GAP_PX / cell.cellW;
+  const gapR = GAP_PX / cell.cellH;
+  const cellPx = cell.cellW * cell.cellH;
+  const ox = image.x;
+  const oy = image.y;
+  const iw = image.w;
+  const ih = image.h;
+  for (let i = 0; i < packed.length; i += 4) {
+    const x0 = ox + packed[i] * iw;
+    const x1 = ox + packed[i + 1] * iw;
+    const y0 = oy + packed[i + 2] * ih;
+    const y1 = oy + packed[i + 3] * ih;
+    const c0 = Math.max(0, Math.floor(x0 - 1 - gapC));
+    const c1 = Math.min(cols - 1, Math.floor((x1 + gapC) - 1e-9));
+    const r0 = Math.max(0, Math.floor(y0 - 1 - gapR));
+    const r1 = Math.min(rows - 1, Math.floor((y1 + gapR) - 1e-9));
+    for (let r = r0; r <= r1; r += 1) {
+      const top = r + g.top;
+      const bottom = r + g.bottom;
+      for (let c = c0; c <= c1; c += 1) {
+        const left = c + g.left;
+        const right = c + g.right;
+        const index = r * cols + c;
+        const hit = overlapArea(x0, x1, y0, y1, left, right, top, bottom);
+        if (hit > 0) cover[index] += hit;
+        const gapHit = overlapArea(x0, x1, y0, y1, left - gapC, right + gapC, top - gapR, bottom + gapR);
+        if (gapHit > 0) near[index] += gapHit * cellPx;
+        const d = rectDistPx(x0, x1, y0, y1, left, right, top, bottom, cell.cellW, cell.cellH);
+        if (d < dist[index]) dist[index] = d;
+        const box = rectDistPx(x0, x1, y0, y1, c, c + 1, r, r + 1, cell.cellW, cell.cellH);
+        if (box < cellDist[index]) cellDist[index] = box;
       }
     }
-  });
-  return { blocked, painted };
+  }
+  if (glyphArea > 0) {
+    for (let i = 0; i < cover.length; i += 1) cover[i] /= glyphArea;
+  }
+  return { cover, dist, near, cellDist };
+}
+
+function maskSurrounded(blocked, r, c, rows, cols) {
+  for (const [dr, dc] of NEIGHBORS) {
+    const rr = r + dr;
+    const cc = c + dc;
+    if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) return false;
+    if (!blocked[rr * cols + cc]) return false;
+  }
+  return true;
+}
+
+/**
+ * La letra se va si la tinta le entra, si la cubre de verdad, o si un trazo
+ * queda a menos de 4 px. Un pico suelto no abre un hueco: esa casilla vuelve,
+ * salvo que haga falta para el aire o que esté rodeada por los cuatro lados.
+ */
+export function decideCellMask(rows, cols, cover, dist, near) {
+  const blocked = new Uint8Array(rows * cols);
+  for (let i = 0; i < blocked.length; i += 1) {
+    const overlap = dist[i] < 0;
+    const meaningful = cover[i] >= MIN_COVER;
+    const close = dist[i] < GAP_PX && near[i] >= GRAZE_PX2;
+    if (overlap || meaningful || close) blocked[i] = 1;
+  }
+  isolateLetters(blocked, rows, cols);
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const index = r * cols + c;
+      if (!blocked[index]) continue;
+      if (cover[index] >= MIN_COVER) continue;
+      if (dist[index] < 0) continue;
+      if (dist[index] < GAP_PX && near[index] >= GRAZE_PX2) continue;
+      if (maskSurrounded(blocked, r, c, rows, cols)) continue;
+      blocked[index] = 0;
+    }
+  }
+  return blocked;
+}
+
+function inkClipped(packed, image, slot, rows, cols) {
+  let clipped = 0;
+  for (let i = 0; i < packed.length; i += 4) {
+    const x0 = image.x + packed[i] * image.w;
+    const x1 = image.x + packed[i + 1] * image.w;
+    const y0 = image.y + packed[i + 2] * image.h;
+    const y1 = image.y + packed[i + 3] * image.h;
+    const offSlot =
+      x0 < slot.c - 1e-4 || y0 < slot.r - 1e-4 || x1 > slot.c + slot.cols + 1e-4 || y1 > slot.r + slot.rows + 1e-4;
+    const offBoard = x0 < -1e-4 || y0 < -1e-4 || x1 > cols + 1e-4 || y1 > rows + 1e-4;
+    if (offSlot || offBoard) clipped += 1;
+  }
+  return clipped;
 }
 
 function onBoard(slot, rows, cols) {
@@ -739,21 +864,21 @@ function commitInk(hole, refSlot, blocked, rows, cols, scale) {
 }
 
 /**
- * Quita la celda solo si la tinta entra en la letra. El lienzo no encoge:
- * se puede mover una celda y crecer un poco, nunca menguar. Si hay empate,
- * gana el hueco más pequeño y el que deja menos tinta sobre una letra.
+ * Busca sitio y escala (nunca más pequeña) para que cada letra quitada lleve
+ * tinta de verdad y las que se quedan queden a 4 px del dibujo. Recortar no vale.
  */
-function inkPlacements(hole, drawing, rows, cols) {
+function inkPlacements(hole, drawing, rows, cols, layout = null, key = "") {
   const packed = inkBits(drawing);
   if (!packed?.length) return [];
-  const cell = phoneCell(rows, cols);
-  const ref = hole.refCols ? phoneCell(8, 8) : null;
+  const cell = layout?.cell || phoneCell(rows, cols);
+  const ref = hole.refCols ? layout?.ref || phoneCell(8, 8) : null;
+  const dpr = layout?.dpr || PHONE_DPR;
+  const tight = key.length > 0 && key.length >= Math.max(rows, cols) - 1;
   const base = { r: hole.r, c: hole.c, rows: hole.rows, cols: hole.cols };
   const shifts = [-1, 0, 1];
-  const offsets = [-0.33, 0, 0.33];
-  const scales = [1, 1.06, 1.1];
+  const offsets = [-0.4, -0.2, 0, 0.2, 0.4];
   const found = [];
-  for (const scale of scales) {
+  const consider = (scale) => {
     for (const dr of shifts) {
       for (const dc of shifts) {
         for (const offR of offsets) {
@@ -783,37 +908,131 @@ function inkPlacements(hole, drawing, rows, cols) {
               { here: cell, ref },
             );
             if (!onBoard(view, rows, cols)) continue;
-            const image = imageRect(view, drawing, cell.cellW, cell.cellH);
-            const covered = coverInk(packed, image, rows, cols, cell);
-            isolateLetters(covered.blocked, rows, cols);
+            const image = imageRect(view, drawing, cell.cellW, cell.cellH, dpr);
+            if (inkClipped(packed, image, view, rows, cols)) continue;
+            const measured = measureInk(packed, image, rows, cols, cell);
+            const blocked = decideCellMask(rows, cols, measured.cover, measured.dist, measured.near);
             let removed = 0;
+            let emptyish = 0;
+            let crowded = 0;
+            let overlap = 0;
             let beside = 0;
             let minR = rows;
             let minC = cols;
             let maxR = -1;
             let maxC = -1;
-            for (let i = 0; i < covered.blocked.length; i += 1) {
-              if (covered.blocked[i]) {
+            for (let r = 0; r < rows; r += 1) {
+              for (let c = 0; c < cols; c += 1) {
+                const index = r * cols + c;
+                if (blocked[index]) {
+                  removed += 1;
+                  if (r < minR) minR = r;
+                  if (c < minC) minC = c;
+                  if (r > maxR) maxR = r;
+                  if (c > maxC) maxC = c;
+                  if (measured.cover[index] < MIN_COVER && !maskSurrounded(blocked, r, c, rows, cols)) emptyish += 1;
+                } else if (measured.dist[index] < 0) overlap += 1;
+                else if (measured.dist[index] < GAP_PX && measured.near[index] >= GRAZE_PX2) crowded += 1;
+                else if (measured.cellDist[index] < GAP_PX) beside += 1;
+              }
+            }
+            if (!removed) continue;
+            const span = tight ? (maxR - minR + 1 + maxC - minC + 1) * 500 : 0;
+            const score =
+              overlap * 100000 +
+              crowded * 8000 +
+              emptyish * 2500 +
+              beside * 700 +
+              span +
+              removed * 12 +
+              (scale - 1) * 6000 +
+              (Math.abs(dr) + Math.abs(dc)) * 0.45 +
+              (Math.abs(offR) + Math.abs(offC)) * 0.25;
+            found.push({ anchor, blocked, score, removed, scale, emptyish, crowded, overlap, beside });
+          }
+        }
+      }
+    }
+  };
+  const ranked = () => found.reduce((pick, item) => (!pick || item.score < pick.score ? item : pick), null);
+  consider(1);
+  let best = ranked();
+  if (!best || best.emptyish || best.crowded || best.overlap) {
+    consider(1.06);
+    consider(1.1);
+    best = ranked();
+  }
+  if (best && (best.emptyish || best.crowded || best.overlap || tight)) {
+    const fine = [-0.48, -0.32, -0.16, -0.08, 0, 0.08, 0.16, 0.32, 0.48];
+    for (const scale of [1, best.scale, 1.1]) {
+      for (const dr of fine) {
+        for (const dc of fine) {
+          if (!dr && !dc) continue;
+          const anchor = {
+            r: best.anchor.r + dr,
+            c: best.anchor.c + dc,
+            rows: best.anchor.rows,
+            cols: best.anchor.cols,
+          };
+          if (Math.abs(anchor.r - base.r) > 1.5 || Math.abs(anchor.c - base.c) > 1.5) continue;
+          if (!onBoard(anchor, rows, cols)) continue;
+          const view = sceneSlot(
+            {
+              c: hole.c,
+              r: hole.r,
+              cols: hole.cols,
+              rows: hole.rows,
+              refCols: hole.refCols,
+              refRows: hole.refRows,
+              fitC: anchor.c,
+              fitR: anchor.r,
+              fitCols: anchor.cols,
+              fitRows: anchor.rows,
+              drawScale: scale > 1 ? scale : undefined,
+            },
+            { here: cell, ref },
+          );
+          if (!onBoard(view, rows, cols)) continue;
+          const image = imageRect(view, drawing, cell.cellW, cell.cellH, dpr);
+          if (inkClipped(packed, image, view, rows, cols)) continue;
+          const measured = measureInk(packed, image, rows, cols, cell);
+          const blocked = decideCellMask(rows, cols, measured.cover, measured.dist, measured.near);
+          let removed = 0;
+          let emptyish = 0;
+          let crowded = 0;
+          let overlap = 0;
+          let beside = 0;
+          let minR = rows;
+          let minC = cols;
+          let maxR = -1;
+          let maxC = -1;
+          for (let r = 0; r < rows; r += 1) {
+            for (let c = 0; c < cols; c += 1) {
+              const index = r * cols + c;
+              if (blocked[index]) {
                 removed += 1;
-                const r = Math.floor(i / cols);
-                const c = i % cols;
                 if (r < minR) minR = r;
                 if (c < minC) minC = c;
                 if (r > maxR) maxR = r;
                 if (c > maxC) maxC = c;
-              } else if (covered.painted[i]) beside += 1;
+                if (measured.cover[index] < MIN_COVER && !maskSurrounded(blocked, r, c, rows, cols)) emptyish += 1;
+              } else if (measured.dist[index] < 0) overlap += 1;
+              else if (measured.dist[index] < GAP_PX && measured.near[index] >= GRAZE_PX2) crowded += 1;
+              else if (measured.cellDist[index] < GAP_PX) beside += 1;
             }
-            if (!removed) continue;
-            const span = (maxR - minR + 1) * (maxC - minC + 1);
-            const score =
-              removed * 10000 +
-              span * 20 +
-              beside * 2 +
-              (scale - 1) * 3000 +
-              (Math.abs(dr) + Math.abs(dc)) * 0.45 +
-              (Math.abs(offR) + Math.abs(offC)) * 0.25;
-            found.push({ anchor, blocked: covered.blocked, score, removed, scale });
           }
+          if (!removed) continue;
+          const span = tight ? (maxR - minR + 1 + maxC - minC + 1) * 500 : 0;
+          const score =
+            overlap * 100000 +
+            crowded * 8000 +
+            emptyish * 2500 +
+            beside * 700 +
+            span +
+            removed * 12 +
+            (scale - 1) * 6000 +
+            (Math.abs(anchor.r - base.r) + Math.abs(anchor.c - base.c)) * 0.45;
+          found.push({ anchor, blocked, score, removed, scale, emptyish, crowded, overlap, beside });
         }
       }
     }
@@ -831,7 +1050,6 @@ function choosePlacement(hole, options, rows, cols, key) {
     refRows: hole.refRows,
   };
   const ranked = options.slice().sort((a, b) => a.score - b.score);
-  const room = ranked[0].removed + 3;
   const restore = () => {
     hole.r = snap.r;
     hole.c = snap.c;
@@ -850,8 +1068,9 @@ function choosePlacement(hole, options, rows, cols, key) {
       hole.refRows = snap.refRows;
     }
   };
-  for (const option of ranked) {
-    if (option.removed > room) break;
+  const clear = ranked.filter((option) => !option.emptyish && !option.crowded && !option.overlap);
+  const tries = (clear.length ? clear : ranked).slice(0, 24);
+  for (const option of tries) {
     restore();
     if (!commitInk(hole, option.anchor, option.blocked, rows, cols, option.scale)) continue;
     absorbStrays(hole, rows, cols);
@@ -876,51 +1095,112 @@ function fourAround(hole, r, c, rows, cols) {
 }
 
 /**
- * Tinta fuera del lienzo, tinta dentro de una letra que se conservó, y celdas
- * quitadas cuya letra no toca tinta (salvo la letra suelta rodeada por los cuatro lados).
+ * Tinta fuera del lienzo, tinta sobre una letra que se conservó, letras a
+ * menos de 4 px, y celdas quitadas casi vacías (salvo la rodeada por los cuatro lados).
  */
-export function holeInkFaults(hole, drawing, rows, cols) {
+export function holeInkFaults(hole, drawing, rows, cols, cell = phoneCell(rows, cols), refCell = null, dpr = PHONE_DPR) {
   const packed = inkBits(drawing);
-  const cell = phoneCell(rows, cols);
-  const ref = hole?.refCols ? phoneCell(8, 8) : null;
+  const ref = hole?.refCols ? refCell || phoneCell(8, 8) : null;
   const slot = sceneSlot(hole, { here: cell, ref });
-  const image = imageRect(slot, drawing, cell.cellW, cell.cellH);
+  const image = imageRect(slot, drawing, cell.cellW, cell.cellH, dpr);
+  const empty = [];
   let clipped = 0;
   let touching = 0;
-  const onGlyph = new Uint8Array(rows * cols);
-  if (!packed?.length) return { clipped, touching, empty: [], slot, image };
-  visitInk(packed, image, cell, (x0, x1, y0, y1, g) => {
-    const offSlot =
-      x0 < slot.c - 1e-4 ||
-      y0 < slot.r - 1e-4 ||
-      x1 > slot.c + slot.cols + 1e-4 ||
-      y1 > slot.r + slot.rows + 1e-4;
-    const offBoard = x0 < -1e-4 || y0 < -1e-4 || x1 > cols + 1e-4 || y1 > rows + 1e-4;
-    if (offSlot || offBoard) clipped += 1;
-    const gcLo = Math.floor(x0 - g.right) + 1;
-    const gcHi = Math.ceil(x1 - g.left) - 1;
-    const grLo = Math.floor(y0 - g.bottom) + 1;
-    const grHi = Math.ceil(y1 - g.top) - 1;
-    let touch = false;
-    for (let r = grLo; r <= grHi; r += 1) {
-      for (let c = gcLo; c <= gcHi; c += 1) {
-        if (r < 0 || c < 0 || r >= rows || c >= cols) continue;
-        if (!hitsRect(x0, x1, y0, y1, c + g.left, c + g.right, r + g.top, r + g.bottom)) continue;
-        onGlyph[r * cols + c] = 1;
-        if (!cellBlocked(hole, r, c)) touch = true;
-      }
-    }
-    if (touch) touching += 1;
-  });
-  const empty = [];
+  let gap = 0;
+  if (!packed?.length) return { clipped, touching, gap, empty, slot, image };
+  clipped = inkClipped(packed, image, slot, rows, cols);
+  const measured = measureInk(packed, image, rows, cols, cell);
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
-      if (!cellBlocked(hole, r, c) || onGlyph[r * cols + c]) continue;
-      if (fourAround(hole, r, c, rows, cols)) continue;
-      empty.push(cellLabel(r, c));
+      const index = r * cols + c;
+      if (cellBlocked(hole, r, c)) {
+        if (measured.cover[index] < MIN_COVER && !fourAround(hole, r, c, rows, cols)) empty.push(cellLabel(r, c));
+      } else if (measured.dist[index] < 0) touching += 1;
+      else if (measured.dist[index] < GAP_PX && measured.near[index] >= GRAZE_PX2) gap += 1;
     }
   }
-  return { clipped, touching, empty, slot, image };
+  return { clipped, touching, gap, empty, slot, image };
+}
+
+/**
+ * Cómo queda el dibujo sobre la rejilla: letras quitadas, huecos casi vacíos
+ * y letras conservadas a menos de 4 px de la tinta.
+ */
+/** Lo que vería el dispositivo después de ajustar el hueco a la tinta pintada. */
+export function retileLook(hole, drawing, rows, cols, cell = phoneCell(rows, cols), refCell = null, dpr = PHONE_DPR) {
+  const packed = inkBits(drawing);
+  const ref = hole?.refCols ? refCell || phoneCell(8, 8) : null;
+  const slot = sceneSlot(hole, { here: cell, ref });
+  const image = imageRect(slot, drawing, cell.cellW, cell.cellH, dpr);
+  const look = { removed: 0, empty: 0, crowded: 0, touching: 0, clipped: inkClipped(packed, image, slot, rows, cols) };
+  if (!packed?.length || !hole) return look;
+  const measured = measureInk(packed, image, rows, cols, cell);
+  const blocked = decideCellMask(rows, cols, measured.cover, measured.dist, measured.near);
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const index = r * cols + c;
+      if (blocked[index]) {
+        look.removed += 1;
+        if (measured.cover[index] < MIN_COVER && !maskSurrounded(blocked, r, c, rows, cols)) look.empty += 1;
+      } else if (measured.dist[index] < 0) look.touching += 1;
+      else if (measured.dist[index] < GAP_PX && measured.near[index] >= GRAZE_PX2) look.crowded += 1;
+    }
+  }
+  return look;
+}
+
+export function holeCells(hole, drawing, rows, cols, cell = phoneCell(rows, cols), refCell = null, dpr = PHONE_DPR) {
+  const packed = inkBits(drawing);
+  const ref = hole?.refCols ? refCell || phoneCell(8, 8) : null;
+  const slot = sceneSlot(hole, { here: cell, ref });
+  const image = imageRect(slot, drawing, cell.cellW, cell.cellH, dpr);
+  const measured = measureInk(packed, image, rows, cols, cell);
+  const cells = [];
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const index = r * cols + c;
+      if (!cellBlocked(hole, r, c)) continue;
+      if (measured.cover[index] >= MIN_COVER || fourAround(hole, r, c, rows, cols)) continue;
+      cells.push({
+        at: cellLabel(r, c),
+        cover: Number(measured.cover[index].toFixed(4)),
+        dist: Number(measured.dist[index].toFixed(2)),
+        near: Number(measured.near[index].toFixed(1)),
+      });
+    }
+  }
+  return cells;
+}
+
+export function holeLook(hole, drawing, rows, cols, cell = phoneCell(rows, cols), refCell = null, dpr = PHONE_DPR) {
+  const packed = inkBits(drawing);
+  const ref = hole?.refCols ? refCell || phoneCell(8, 8) : null;
+  const slot = sceneSlot(hole, { here: cell, ref });
+  const image = imageRect(slot, drawing, cell.cellW, cell.cellH, dpr);
+  const look = { removed: 0, empty: 0, crowded: 0, touching: 0, clipped: 0 };
+  if (!packed?.length || !hole) return look;
+  for (let i = 0; i < packed.length; i += 4) {
+    const x0 = image.x + packed[i] * image.w;
+    const x1 = image.x + packed[i + 1] * image.w;
+    const y0 = image.y + packed[i + 2] * image.h;
+    const y1 = image.y + packed[i + 3] * image.h;
+    const offSlot =
+      x0 < slot.c - 1e-4 || y0 < slot.r - 1e-4 || x1 > slot.c + slot.cols + 1e-4 || y1 > slot.r + slot.rows + 1e-4;
+    const offBoard = x0 < -1e-4 || y0 < -1e-4 || x1 > cols + 1e-4 || y1 > rows + 1e-4;
+    if (offSlot || offBoard) look.clipped += 1;
+  }
+  const measured = measureInk(packed, image, rows, cols, cell);
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const index = r * cols + c;
+      if (cellBlocked(hole, r, c)) {
+        look.removed += 1;
+        if (measured.cover[index] < MIN_COVER && !fourAround(hole, r, c, rows, cols)) look.empty += 1;
+      } else if (measured.dist[index] < 0) look.touching += 1;
+      else if (measured.dist[index] < GAP_PX && measured.near[index] >= GRAZE_PX2) look.crowded += 1;
+    }
+  }
+  return look;
 }
 
 /**

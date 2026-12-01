@@ -182,6 +182,61 @@ const AMBIENT = {
     ["amb amb-cloud", AMB_CLOUD, "left:60%;top:8%"],
     ["amb amb-spark", AMB_WAVE, "left:16%;top:70%"],
   ],
+  playa: [
+    ["amb amb-gull", AMB_GULL, "left:8%;top:10%"],
+    ["amb amb-spark", AMB_WAVE, "left:18%;top:68%"],
+    ["amb amb-spark", AMB_SPARK, "left:70%;top:14%"],
+  ],
+  dinosaurios: [
+    ["amb amb-leaf", AMB_LEAF, "left:10%;top:16%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:62%;top:10%"],
+  ],
+  piratas: [
+    ["amb amb-gull", AMB_GULL, "left:8%;top:12%"],
+    ["amb amb-spark", AMB_WAVE, "left:20%;top:70%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:60%;top:8%"],
+  ],
+  cocina: [
+    ["amb amb-cloud", AMB_CLOUD, "left:6%;top:10%"],
+    ["amb amb-spark", AMB_SPARK, "left:68%;top:16%"],
+  ],
+  musica: [
+    ["amb amb-spark", AMB_SPARK, "left:12%;top:12%"],
+    ["amb amb-spark amb-spark-b", AMB_SPARK, "left:70%;top:18%"],
+    ["amb amb-flutter", AMB_WING, "left:8%;top:34%"],
+  ],
+  deportes: [
+    ["amb amb-cloud", AMB_CLOUD, "left:6%;top:10%"],
+    ["amb amb-leaf", AMB_LEAF, "left:66%;top:16%"],
+  ],
+  transporte: [
+    ["amb amb-cloud", AMB_CLOUD, "left:4%;top:8%"],
+    ["amb amb-gull", AMB_GULL, "left:64%;top:14%"],
+  ],
+  jardin: [
+    ["amb amb-flutter", AMB_WING, "left:62%;top:12%"],
+    ["amb amb-leaf", AMB_LEAF, "left:8%;top:16%"],
+    ["amb amb-leaf", AMB_LEAF, "left:20%;top:34%"],
+  ],
+  invierno: [
+    ["amb amb-spark", AMB_SPARK, "left:14%;top:12%"],
+    ["amb amb-spark amb-spark-b", AMB_SPARK, "left:68%;top:18%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:8%;top:32%"],
+  ],
+  volcan: [
+    ["amb amb-spark", AMB_SPARK, "left:16%;top:10%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:60%;top:8%"],
+  ],
+  fiesta: [
+    ["amb amb-spark", AMB_SPARK, "left:10%;top:12%"],
+    ["amb amb-spark amb-spark-b", AMB_SPARK, "left:72%;top:16%"],
+    ["amb amb-flutter", AMB_WING, "left:8%;top:30%"],
+  ],
+  mercado: [
+    ["amb amb-leaf", AMB_LEAF, "left:8%;top:14%"],
+    ["amb amb-cloud", AMB_CLOUD, "left:62%;top:10%"],
+    ["amb amb-gull", AMB_GULL, "left:12%;top:32%"],
+  ],
 };
 
 function bubble(text, className = "") {
@@ -634,6 +689,18 @@ export function createShell(root, { words, grids, homeSeed }) {
     { id: "circo", x: 27 },
     { id: "ciudad", x: 73 },
     { id: "lago", x: 26 },
+    { id: "playa", x: 75 },
+    { id: "dinosaurios", x: 28 },
+    { id: "piratas", x: 73 },
+    { id: "cocina", x: 26 },
+    { id: "musica", x: 74 },
+    { id: "deportes", x: 28 },
+    { id: "transporte", x: 72 },
+    { id: "jardin", x: 30 },
+    { id: "invierno", x: 74 },
+    { id: "volcan", x: 27 },
+    { id: "fiesta", x: 73 },
+    { id: "mercado", x: 26 },
   ];
 
   function stopMeta(stop, here) {

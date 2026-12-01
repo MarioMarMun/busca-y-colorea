@@ -26,6 +26,18 @@ const PHASE = {
   circo: 3.1,
   ciudad: 4.9,
   lago: 2.2,
+  playa: 0.8,
+  dinosaurios: 3.4,
+  piratas: 1.5,
+  cocina: 4.1,
+  musica: 2.6,
+  deportes: 0.2,
+  transporte: 5.2,
+  jardin: 1.1,
+  invierno: 3.6,
+  volcan: 4.8,
+  fiesta: 2.0,
+  mercado: 0.7,
 };
 
 const ROAD = {
@@ -48,6 +60,18 @@ const ROAD = {
   circo: "#d45a78",
   ciudad: "#6a8aaa",
   lago: "#3a98b4",
+  playa: "#3aa8c4",
+  dinosaurios: "#b48448",
+  piratas: "#c4843a",
+  cocina: "#d4845a",
+  musica: "#a070b4",
+  deportes: "#3a9a62",
+  transporte: "#5a88b0",
+  jardin: "#5a9a42",
+  invierno: "#8ab0c8",
+  volcan: "#c45a32",
+  fiesta: "#d05088",
+  mercado: "#c48830",
 };
 
 export const STICKER_COLORS = [
@@ -143,6 +167,18 @@ const PATH_STYLE = {
   circo: { shape: "loop", ripple: 5.6, freq: 1.2, phase: 2.9 },
   ciudad: { shape: "zig", ripple: 3.9, freq: 1.3, phase: 1.6 },
   lago: { shape: "meander", ripple: 4.4, freq: 1.55, phase: 0.8 },
+  playa: { shape: "meander", ripple: 5.2, freq: 1.4, phase: 0.3 },
+  dinosaurios: { shape: "zig", ripple: 4.8, freq: 0.9, phase: 1.7 },
+  piratas: { shape: "loop", ripple: 3.6, freq: 1.1, phase: 2.2 },
+  cocina: { shape: "s", ripple: 3.2, freq: 0.8, phase: 0.9 },
+  musica: { shape: "meander", ripple: 4.1, freq: 1.2, phase: 1.4 },
+  deportes: { shape: "zig", ripple: 5.4, freq: 1.05, phase: 0.5 },
+  transporte: { shape: "s", ripple: 2.8, freq: 1.3, phase: 2.8 },
+  jardin: { shape: "loop", ripple: 3.4, freq: 0.75, phase: 1.1 },
+  invierno: { shape: "s", ripple: 2.2, freq: 0.7, phase: 3.1 },
+  volcan: { shape: "zig", ripple: 6.1, freq: 1.15, phase: 0.2 },
+  fiesta: { shape: "loop", ripple: 5.0, freq: 1.25, phase: 2.4 },
+  mercado: { shape: "meander", ripple: 3.8, freq: 0.95, phase: 1.6 },
 };
 
 function clamp(value, min, max) {

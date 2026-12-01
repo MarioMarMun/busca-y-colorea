@@ -2,7 +2,7 @@ import { createAudio } from "./audio.js";
 import { BRUSHES, markerRadius, smoothPoint, stampSolid } from "./brush.js";
 import { coverBounds, createColoring, frameCamera, pinchOverDrawing, pinchSpread, pinchZoomIntent } from "./coloring.js";
 import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
-import { drawingFor, glyphMarginPx, holeClipPath, holeForGrid, prepareInk, retileHole, sceneSlot } from "./drawings.js";
+import { decideCellMask, drawingFor, holeClipPath, holeForGrid, prepareInk, retileHole, sceneSlot } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
 import { defaultGridId, defaultWord, difficultyLabel, displayWord, gridById, wordByName } from "./levels.js";
 import { PALETTES, paletteById } from "./palette.js";
@@ -910,6 +910,18 @@ export function createGame(root, options) {
     return { cellW, cellH };
   }
 
+  /** Casilla de esta pantalla, para calcular el hueco con su aspecto real. */
+  function measureLayout() {
+    const here = boardCell(currentGrid.cols, currentGrid.rows);
+    if (!here) return null;
+    const square = currentGrid.cols === 8 && currentGrid.rows === 8;
+    return {
+      cell: here,
+      ref: square ? null : boardCell(8, 8),
+      dpr: Math.min(window.devicePixelRatio || 1, 3),
+    };
+  }
+
   function fitBoard() {
     if (!puzzle) return;
     const { cols, rows } = puzzle;
@@ -1473,7 +1485,12 @@ export function createGame(root, options) {
     clearFx();
     const drawing = drawingFor(currentWord);
     const useHole = mode === "dentro" && Boolean(drawing);
-    if (useHole) await prepareInk(drawing, currentGrid.rows, currentGrid.cols, currentWord);
+    let layout = useHole ? measureLayout() : null;
+    if (useHole && !layout) {
+      await frame();
+      layout = measureLayout();
+    }
+    if (useHole) await prepareInk(drawing, currentGrid.rows, currentGrid.cols, currentWord, layout);
     try {
       puzzle = generateSolvable({
         rows: currentGrid.rows,
@@ -1481,7 +1498,7 @@ export function createGame(root, options) {
         word: currentWord,
         count: currentGrid.count,
         seed,
-        hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols, currentWord) : null,
+        hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols, currentWord, layout) : null,
       });
     } catch (error) {
       console.error(error);
@@ -1548,7 +1565,7 @@ export function createGame(root, options) {
 
   /**
    * La tinta que el teléfono pinta de verdad, letra por letra.
-   * Misma cuenta que el margen del hueco: 7 % del ancho de la casilla.
+   * La letra se quita si la tinta le entra, si la cubre, o si queda a menos de 4 px.
    * Las medidas se toman juntas: un await en medio mueve el tablero.
    */
   function readGlyphHits(canvas, rows, cols, zoneImg) {
@@ -1582,39 +1599,61 @@ export function createGame(root, options) {
     const zone = zctx.getImageData(0, 0, off.width, off.height);
     const sx = canvas.width / crect.width;
     const sy = canvas.height / crect.height;
-    const margin = glyphMarginPx(cellW);
+    const gap = 4;
+    const pixel = 1 / (sx * sy);
     const side = Math.min(cellW, cellH);
-    const hits = new Uint8Array(rows * cols);
+    const cover = new Float64Array(rows * cols);
+    const dist = new Float64Array(rows * cols);
+    const near = new Float64Array(rows * cols);
+    dist.fill(1e9);
     for (let r = 0; r < rows; r += 1) {
-      const top = originBox.top + r * cellH + (cellH - side) / 2 - margin;
-      const bottom = top + side + margin * 2;
+      const glyphTop = originBox.top + r * cellH + (cellH - side) / 2;
+      const glyphBottom = glyphTop + side;
+      const top = glyphTop - gap;
+      const bottom = glyphBottom + gap;
       const y0 = Math.max(0, Math.floor((top - crect.top) * sy));
       const y1 = Math.min(canvas.height - 1, Math.ceil((bottom - crect.top) * sy));
       if (y1 < y0) continue;
+      const glyphPixels = Math.max(1, Math.round(side * sy) * Math.round(side * sx));
       for (let c = 0; c < cols; c += 1) {
-        const left = originBox.left + c * cellW + (cellW - side) / 2 - margin;
-        const right = left + side + margin * 2;
+        const glyphLeft = originBox.left + c * cellW + (cellW - side) / 2;
+        const glyphRight = glyphLeft + side;
+        const left = glyphLeft - gap;
+        const right = glyphRight + gap;
         const x0 = Math.max(0, Math.floor((left - crect.left) * sx));
         const x1 = Math.min(canvas.width - 1, Math.ceil((right - crect.left) * sx));
         if (x1 < x0) continue;
-        let seen = false;
-        for (let py = y0; py <= y1 && !seen; py += 1) {
+        let glyphInk = 0;
+        let nearest = 1e9;
+        let gapInk = 0;
+        for (let py = y0; py <= y1; py += 1) {
           const cssY = crect.top + (py + 0.5) / sy;
           if (cssY < top || cssY > bottom) continue;
           for (let px = x0; px <= x1; px += 1) {
             const cssX = crect.left + (px + 0.5) / sx;
             if (cssX < left || cssX > right) continue;
             const i = (py * canvas.width + px) * 4;
-            if (line.data[i + 3] > 16 || zone.data[i] > 0) {
-              seen = true;
-              break;
+            if (!(line.data[i + 3] > 16 || zone.data[i] > 0)) continue;
+            const inside = cssX >= glyphLeft && cssX <= glyphRight && cssY >= glyphTop && cssY <= glyphBottom;
+            gapInk += pixel;
+            if (inside) {
+              glyphInk += 1;
+              nearest = -0.5;
+            } else if (nearest > 0) {
+              const dx = cssX < glyphLeft ? glyphLeft - cssX : cssX > glyphRight ? cssX - glyphRight : 0;
+              const dy = cssY < glyphTop ? glyphTop - cssY : cssY > glyphBottom ? cssY - glyphBottom : 0;
+              const d = Math.hypot(dx, dy);
+              if (d < nearest) nearest = d;
             }
           }
         }
-        if (seen) hits[r * cols + c] = 1;
+        const index = r * cols + c;
+        cover[index] = glyphInk / glyphPixels;
+        dist[index] = nearest;
+        near[index] = gapInk;
       }
     }
-    return hits;
+    return decideCellMask(rows, cols, cover, dist, near);
   }
 
   function frame() {

@@ -258,6 +258,119 @@ const WORLDS = {
       { style: "left:36%;bottom:22%;width:18%;--stand:30deg;--z:3;--d:.16s", svg: bird() },
     ],
   },
+  playa: {
+    sky: "linear-gradient(180deg,#fff6df 0%,#c5e8f4 48%,#7ec4de 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:16%;width:120%;height:34%;--stand:36deg;--z:1", svg: hill("#f6e2b4", "#e0c48a", HILL_A) },
+      { style: "left:-6%;bottom:0;width:118%;height:26%;--stand:20deg;--z:2", svg: hill("#7ec8e4", "#2a88a8", HILL_B) },
+      { style: "left:8%;bottom:18%;width:26%;--stand:40deg;--z:4;--d:.12s", svg: boat() },
+      { style: "right:8%;bottom:28%;width:22%;--stand:30deg;--z:3;--d:.2s", svg: sunDisc() },
+      { style: "left:40%;bottom:14%;width:18%;--stand:24deg;--z:4", svg: reeds() },
+    ],
+  },
+  dinosaurios: {
+    sky: "linear-gradient(180deg,#fff3d8 0%,#e7d2a4 55%,#c4a574 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:12%;width:120%;height:42%;--stand:48deg;--z:1", svg: hill("#d7c48a", "#a48448", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:24%;--stand:22deg;--z:2", svg: hill("#b49258", "#6a4a28", HILL_B) },
+      { style: "left:10%;bottom:16%;width:22%;--stand:40deg;--z:4;--d:.14s", svg: peak("#efe2c4", "#8a6840", "#fff") },
+      { style: "right:8%;bottom:18%;width:28%;--stand:52deg;--z:4;--d:.26s", svg: tree("#6f9a48", "#3a5a28") },
+    ],
+  },
+  piratas: {
+    sky: "linear-gradient(180deg,#fff6e4 0%,#f0d8a8 50%,#e0b878 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:14%;width:120%;height:36%;--stand:40deg;--z:1", svg: hill("#e7c98a", "#c4a05a", HILL_A) },
+      { style: "left:-6%;bottom:0;width:118%;height:24%;--stand:20deg;--z:2", svg: hill("#7eb6d0", "#3a7090", HILL_B) },
+      { style: "left:12%;bottom:16%;width:34%;--stand:36deg;--z:4;--d:.12s", svg: boat() },
+      { style: "right:6%;bottom:22%;width:20%;--stand:48deg;--z:4;--d:.24s", svg: palm() },
+    ],
+  },
+  cocina: {
+    sky: "linear-gradient(180deg,#fff6ee 0%,#f6e0c8 55%,#f0c4a0 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:12%;width:120%;height:36%;--stand:40deg;--z:1", svg: hill("#f6d8b4", "#e0b48a", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:24%;--stand:20deg;--z:2", svg: hill("#e8c49a", "#c49060", HILL_B) },
+      { style: "left:16%;bottom:16%;width:22%;--stand:50deg;--z:4;--d:.12s", svg: candy("#f0a070") },
+      { style: "right:12%;bottom:18%;width:24%;--stand:46deg;--z:4;--d:.24s", svg: candy("#e07050") },
+    ],
+  },
+  musica: {
+    sky: "linear-gradient(180deg,#f8eef8 0%,#e4d0ee 50%,#c4a8d8 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:14%;width:120%;height:36%;--stand:42deg;--z:1", svg: hill("#e4d0ee", "#b090c4", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:24%;--stand:20deg;--z:2", svg: hill("#c4a8d4", "#806090", HILL_B) },
+      { flutter: true, style: "left:18%;top:16%;width:8%;--z:4;--d:.2s", svg: paperStar() },
+      { flutter: true, style: "right:16%;top:20%;width:7%;--z:4;--d:.8s", svg: paperStar() },
+      { style: "left:30%;bottom:16%;width:28%;--stand:36deg;--z:4", svg: bloom() },
+    ],
+  },
+  deportes: {
+    sky: "linear-gradient(180deg,#f4fbe8 0%,#d4eeb0 50%,#8ec46a 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:14%;width:120%;height:38%;--stand:44deg;--z:1", svg: hill("#c6e59a", "#6aaa48", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:24%;--stand:20deg;--z:2", svg: hill("#8ec46a", "#3a7828", HILL_B) },
+      { style: "left:8%;bottom:16%;width:24%;--stand:40deg;--z:4;--d:.12s", svg: tree("#6fbf62", "#2f6234") },
+      { style: "right:8%;bottom:18%;width:22%;--stand:36deg;--z:4;--d:.22s", svg: bloom() },
+    ],
+  },
+  transporte: {
+    sky: "linear-gradient(180deg,#f4f8fc 0%,#d5e4f2 50%,#b7cce0 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:10%;width:120%;height:34%;--stand:36deg;--z:1", svg: hill("#d5e0ea", "#8aa8c0", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:22%;--stand:18deg;--z:2", svg: hill("#b7c8d8", "#6a849c", HILL_B) },
+      { style: "left:16%;bottom:14%;width:36%;--stand:28deg;--z:4;--d:.12s", svg: bridge() },
+      { style: "right:8%;bottom:20%;width:22%;--stand:50deg;--z:4;--d:.22s", svg: tower() },
+    ],
+  },
+  jardin: {
+    sky: "linear-gradient(180deg,#fff8e4 0%,#e4f4c4 50%,#a8d878 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:14%;width:120%;height:38%;--stand:44deg;--z:1", svg: hill("#d4eeb0", "#7eb85a", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:24%;--stand:20deg;--z:2", svg: hill("#8ec46a", "#3a7828", HILL_B) },
+      { style: "left:6%;bottom:16%;width:28%;--stand:48deg;--z:4;--d:.1s", svg: hedge("#8fd27a", "#3d7040") },
+      { style: "right:4%;bottom:18%;width:26%;--stand:52deg;--z:4;--d:.24s", svg: bloom() },
+      { style: "left:40%;bottom:10%;width:16%;--stand:30deg;--z:5", svg: bloom() },
+    ],
+  },
+  invierno: {
+    sky: "linear-gradient(180deg,#f7fbfe 0%,#e4eef6 48%,#d0e0ec 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:16%;width:120%;height:40%;--stand:46deg;--z:1", svg: hill("#f7fbfe", "#c5d6e6", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:24%;--stand:20deg;--z:2", svg: hill("#e7f2fa", "#a8c0d4", HILL_B) },
+      { style: "left:8%;bottom:16%;width:28%;--stand:54deg;--z:4;--d:.12s", svg: pine("#d5e6f2", "#8aa8c0") },
+      { flutter: true, style: "left:40%;top:12%;width:6%;--z:5;--d:.3s", svg: flake() },
+      { flutter: true, style: "right:18%;top:18%;width:5%;--z:5;--d:.9s", svg: flake() },
+    ],
+  },
+  volcan: {
+    sky: "linear-gradient(180deg,#fff0e0 0%,#f0c0a0 46%,#e09070 100%)",
+    pieces: [
+      { style: "left:-10%;bottom:8%;width:70%;height:62%;--stand:58deg;--z:2", svg: peak("#f6d0b0", "#a06040", "#e07848") },
+      { style: "right:-8%;bottom:4%;width:64%;height:56%;--stand:52deg;--z:3;--d:.18s", svg: peak("#e8b898", "#8a4030", "#f0a060") },
+      { style: "left:20%;bottom:0;width:70%;height:24%;--stand:20deg;--z:4", svg: hill("#c47848", "#6a3018", HILL_B) },
+    ],
+  },
+  fiesta: {
+    sky: "linear-gradient(180deg,#fff0f6 0%,#f7d0e4 48%,#f0b8d0 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:12%;width:120%;height:34%;--stand:40deg;--z:1", svg: hill("#f7c6dc", "#e090b0", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:22%;--stand:18deg;--z:2", svg: hill("#f0d0a4", "#d0a070", HILL_B) },
+      { flutter: true, style: "left:12%;top:14%;width:8%;--z:5;--d:.2s", svg: confetti() },
+      { flutter: true, style: "right:14%;top:18%;width:8%;--z:5;--d:.7s", svg: confetti() },
+      { style: "left:28%;bottom:14%;width:24%;--stand:46deg;--z:4", svg: candy("#e070a0") },
+      { style: "right:10%;bottom:16%;width:22%;--stand:40deg;--z:4;--d:.2s", svg: candy("#f6b73c") },
+    ],
+  },
+  mercado: {
+    sky: "linear-gradient(180deg,#fff6e4 0%,#f6e0b8 50%,#e8c888 100%)",
+    pieces: [
+      { style: "left:-8%;bottom:14%;width:120%;height:36%;--stand:42deg;--z:1", svg: hill("#f0d8a0", "#d0a860", HILL_A) },
+      { style: "left:-6%;bottom:0;width:116%;height:22%;--stand:18deg;--z:2", svg: hill("#e0c080", "#b08040", HILL_B) },
+      { style: "left:10%;bottom:16%;width:28%;--stand:48deg;--z:4;--d:.12s", svg: barn() },
+      { style: "right:8%;bottom:18%;width:22%;--stand:40deg;--z:4;--d:.22s", svg: bloom() },
+    ],
+  },
 };
 
 function cloud() {
@@ -534,6 +647,18 @@ const ISLE_INK = {
   circo: ["#f07098", "#ffe0ea", "#c44868"],
   ciudad: ["#c5d4e4", "#f4f8fc", "#6a849c"],
   lago: ["#8ec8e4", "#e7f6fb", "#2a7090"],
+  playa: ["#7ec8e4", "#fff6df", "#2a88a4"],
+  dinosaurios: ["#c4a574", "#efe2c4", "#6a4a28"],
+  piratas: ["#e0b060", "#f7e6c4", "#8a5a28"],
+  cocina: ["#f0b48a", "#fff0e0", "#a06040"],
+  musica: ["#c4a0d4", "#f6e8f8", "#684878"],
+  deportes: ["#7ec48a", "#e8f6d8", "#2a6840"],
+  transporte: ["#8eb4d4", "#e8f2f8", "#3a5878"],
+  jardin: ["#8ec46a", "#eef8d4", "#3a6828"],
+  invierno: ["#d5e6f2", "#f7fbfe", "#6a88a0"],
+  volcan: ["#e07848", "#f6d0b0", "#6a2818"],
+  fiesta: ["#e070a0", "#ffe0ee", "#882850"],
+  mercado: ["#e0a050", "#fff0d0", "#8a5820"],
 };
 
 const ISLE_CUT = [
