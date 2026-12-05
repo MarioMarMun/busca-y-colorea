@@ -69,6 +69,59 @@ export function keepLockColor(current, incoming) {
   return current || incoming || null;
 }
 
+function ownsCell(occurrence, cell) {
+  return occurrence?.cells?.some((item) => item.r === cell.r && item.c === cell.c);
+}
+
+/**
+ * Color ya usado en alguna aparición que pasa por esta casilla.
+ * La primera tinta gana, también si la letra es de dos palabras.
+ */
+export function wordInkAt(occurrences, cell) {
+  let ink = null;
+  for (const occurrence of occurrences || []) {
+    if (!occurrence?.ink || !ownsCell(occurrence, cell)) continue;
+    ink = keepLockColor(ink, occurrence.ink);
+  }
+  return ink;
+}
+
+/** Fija ese color en las apariciones de la casilla que todavía no tenían tinta. */
+export function claimWordInk(occurrences, cell, color) {
+  const ink = wordInkAt(occurrences, cell) || color || null;
+  if (!ink) return null;
+  for (const occurrence of occurrences || []) {
+    if (occurrence.ink || !ownsCell(occurrence, cell)) continue;
+    occurrence.ink = ink;
+  }
+  return ink;
+}
+
+/**
+ * El rotulador no cambia solo. `ink` se queda en la firma para no
+ * mover la mano del jugador aunque la palabra ya tenga color.
+ */
+export function brushForWord(_ink, tool) {
+  const current = tool || { type: "color", color: null };
+  return { ...current, snapped: false };
+}
+
+/**
+ * Una palabra cerrada solo acepta su color. Otro rotulador, o la goma,
+ * no pintan. El botón del color bueno puede palpitar, sin seleccionarse.
+ */
+export function sealedPaint(lockColor, tool) {
+  if (!lockColor) return "open";
+  if (
+    tool?.type === "color" &&
+    tool.color &&
+    tool.color.toLowerCase() === String(lockColor).toLowerCase()
+  ) {
+    return "ok";
+  }
+  return "block";
+}
+
 /** La primera letra de la palabra, aunque la aparición esté escrita al revés. */
 export function firstLetterCell(cells, letters, word) {
   const text = letters.join("");

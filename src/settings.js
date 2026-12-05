@@ -13,9 +13,10 @@ export const defaultSettings = {
   sounds: true,
   vibrate: true,
   volume: 0.6,
-  palette: "pastel",
+  palette: "tropical",
   drawMode: "dentro",
   brush: "rotulador",
+  debugGrid: false,
 };
 
 export function normalizeSettings(raw) {
@@ -30,6 +31,7 @@ export function normalizeSettings(raw) {
   if (PALETTE_IDS.includes(raw.palette)) settings.palette = raw.palette;
   if (raw.drawMode === "final" || raw.drawMode === "dentro") settings.drawMode = raw.drawMode;
   if (BRUSH_IDS.includes(raw.brush)) settings.brush = raw.brush;
+  if (typeof raw.debugGrid === "boolean") settings.debugGrid = raw.debugGrid;
   return settings;
 }
 

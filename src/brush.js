@@ -80,6 +80,39 @@ function brushStyle(brush) {
   return "rotulador";
 }
 
+/**
+ * Tinta plana para las letras. Un disco o un trazo opaco del mismo color:
+ * las pasadas no se oscurecen y no dejan velo ni fibras.
+ */
+export function stampSolid(ctx, x, y, radius, color, erasing, from = null) {
+  if (!ctx || !(radius > 0)) return;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = radius * 2;
+  if (erasing) {
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.strokeStyle = "#000";
+    ctx.fillStyle = "#000";
+  } else {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+  }
+  if (from && Number.isFinite(from.x) && Number.isFinite(from.y)) {
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulador") {
   if (!ctx || !(radius > 0)) return;
   const style = brushStyle(brush);
@@ -109,6 +142,7 @@ export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulado
     ctx.fill();
   }
 
+  const felt = style === "rotulador";
   const stops =
     style === "acuarela"
       ? [
@@ -124,32 +158,44 @@ export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulado
             [0.76, 0.16],
             [1, 0],
           ]
-        : [
-            [0.04, 0.7],
-            [0.42, 0.4],
-            [0.78, 0.14],
-            [1, 0],
-          ];
-  const gradient = ctx.createRadialGradient(x, y, radius * 0.04, x, y, radius);
+        : felt
+          ? [
+              [0.0, 0.82],
+              [0.34, 0.62],
+              [0.68, 0.3],
+              [1, 0],
+            ]
+          : [
+              [0.04, 0.7],
+              [0.42, 0.4],
+              [0.78, 0.14],
+              [1, 0],
+            ];
+  ctx.save();
+  ctx.translate(x, y);
+  if (felt) ctx.rotate(-0.58);
+  const rx = felt ? radius * 1.22 : radius;
+  const ry = felt ? radius * 0.78 : radius;
+  const gradient = ctx.createRadialGradient(0, 0, rx * 0.05, 0, 0, rx);
   for (const [offset, alpha] of stops) gradient.addColorStop(offset, withAlpha(color, alpha));
   ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = gradient;
   ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (style !== "acuarela") {
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate((((Math.floor(x) * 13 + Math.floor(y) * 7) % 360) * Math.PI) / 180);
+    ctx.rotate(felt ? 0.15 : (((Math.floor(x) * 13 + Math.floor(y) * 7) % 360) * Math.PI) / 180);
     ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
     ctx.clip();
     ctx.globalCompositeOperation = "destination-out";
-    ctx.globalAlpha = style === "neon" ? 0.12 : 0.22;
-    ctx.drawImage(fiberTip(), -radius, -radius, radius * 2, radius * 2);
+    ctx.globalAlpha = style === "neon" ? 0.12 : felt ? 0.28 : 0.22;
+    ctx.drawImage(fiberTip(), -rx, -ry, rx * 2, ry * 2);
     ctx.restore();
   }
+  ctx.restore();
 
   if (style === "purpurina") {
     ctx.globalCompositeOperation = "source-over";

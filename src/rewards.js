@@ -4,7 +4,9 @@
  */
 
 import { isBookComplete } from "./books.js";
+import { BRUSH_IDS } from "./brush.js";
 import { streakEnding } from "./daily.js";
+import { PALETTE_IDS } from "./palette.js";
 
 export const FREE_PALETTES = ["pastel", "tropical", "otono", "clasica"];
 export const FREE_BRUSHES = ["rotulador"];
@@ -94,8 +96,9 @@ export function freshRewards(progress, books, today) {
   return REWARDS.filter((reward) => isEarned(reward, stats) && !seen.has(reward.id));
 }
 
-export function openSets(progress, books, today) {
+export function openSets(progress, books, today, premium = false) {
   const stats = statsOf(progress, books, today);
+  if (premium) return { palettes: [...PALETTE_IDS], brushes: [...BRUSH_IDS], stats };
   const palettes = [...FREE_PALETTES];
   const brushes = [...FREE_BRUSHES];
   for (const reward of REWARDS) {
@@ -106,7 +109,8 @@ export function openSets(progress, books, today) {
   return { palettes, brushes, stats };
 }
 
-export function lockText(progress, books, today) {
+export function lockText(progress, books, today, premium = false) {
+  if (premium) return {};
   const stats = statsOf(progress, books, today);
   const text = {};
   for (const reward of REWARDS) {

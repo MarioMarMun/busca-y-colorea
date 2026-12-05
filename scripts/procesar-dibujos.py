@@ -65,7 +65,223 @@ LABELS = {
     "SOL": "el sol",
     "VELA": "la vela",
     "ZORRO": "el zorro",
+    "ROSA": "la rosa",
+    "UVA": "la uva",
+    "PERA": "la pera",
+    "ABEJA": "la abeja",
+    "MACETA": "la maceta",
+    "TOMATE": "el tomate",
+    "GIRASOL": "el girasol",
+    "LUNA": "la luna",
+    "NUBE": "la nube",
+    "COMETA": "el cometa",
+    "GLOBO": "el globo",
+    "AVION": "el avión",
+    "RAYO": "el rayo",
+    "ARCOIRIS": "el arcoíris",
+    "NIDO": "el nido",
+    "PINO": "el pino",
+    "HONGO": "el hongo",
+    "BUHO": "el búho",
+    "MUSGO": "el musgo",
+    "TRONCO": "el tronco",
+    "CIERVO": "el ciervo",
+    "ROBLE": "el roble",
 }
+
+# Las láminas de antes no juntan manchas: su tinta ya está cerrada.
+LEGACY = set(LABELS)
+
+LABELS.update({
+    "DUNA": "la duna",
+    "OASIS": "el oasis",
+    "CACTUS": "el cactus",
+    "CAMELLO": "el camello",
+    "PALMERA": "la palmera",
+    "LAGARTO": "el lagarto",
+    "PIRAMIDE": "la pirámide",
+    "SURICATO": "el suricato",
+    "OSO": "el oso",
+    "ROCA": "la roca",
+    "CABRA": "la cabra",
+    "AGUILA": "el águila",
+    "REFUGIO": "el refugio",
+    "MARMOTA": "la marmota",
+    "MOCHILA": "la mochila",
+    "CASCADA": "la cascada",
+    "MONO": "el mono",
+    "LORO": "el loro",
+    "TUCAN": "el tucán",
+    "TIGRE": "el tigre",
+    "LIANA": "la liana",
+    "PEREZOSO": "el perezoso",
+    "MARIPOSA": "la mariposa",
+    "CAMALEON": "el camaleón",
+    "IGLU": "el iglú",
+    "ORCA": "la orca",
+    "MORSA": "la morsa",
+    "HUSKY": "el husky",
+    "TRINEO": "el trineo",
+    "AURORA": "la aurora",
+    "BUFANDA": "la bufanda",
+    "PINGUINO": "el pingüino",
+    "OVNI": "el ovni",
+    "ROBOT": "el robot",
+    "ALIEN": "el alien",
+    "COHETE": "el cohete",
+    "SATURNO": "el saturno",
+    "PLANETA": "el planeta",
+    "TELESCOPIO": "el telescopio",
+    "ASTRONAUTA": "el astronauta",
+    "DONUT": "el donut",
+    "TARTA": "la tarta",
+    "HELADO": "el helado",
+    "GALLETA": "la galleta",
+    "CARAMELO": "el caramelo",
+    "PIRULETA": "la piruleta",
+    "CHOCOLATE": "el chocolate",
+    "MAGDALENA": "la magdalena",
+    "TORRE": "la torre",
+    "CORONA": "la corona",
+    "DRAGON": "el dragón",
+    "ESCUDO": "el escudo",
+    "ESPADA": "la espada",
+    "BANDERA": "la bandera",
+    "PRINCESA": "la princesa",
+    "CABALLERO": "el caballero",
+    "GRILLO": "el grillo",
+    "TREBOL": "el trébol",
+    "HORMIGA": "la hormiga",
+    "CARACOL": "el caracol",
+    "AMAPOLA": "la amapola",
+    "LIBELULA": "la libélula",
+    "MARIQUITA": "la mariquita",
+    "MARGARITA": "la margarita",
+    "VACA": "la vaca",
+    "OVEJA": "la oveja",
+    "CERDO": "el cerdo",
+    "GALLINA": "la gallina",
+    "POLLITO": "el pollito",
+    "GRANERO": "el granero",
+    "TRACTOR": "el tractor",
+    "MOLINO": "el molino",
+    "MAGO": "el mago",
+    "CARPA": "la carpa",
+    "PELOTA": "la pelota",
+    "PAYASO": "el payaso",
+    "TAMBOR": "el tambor",
+    "TRAPECIO": "el trapecio",
+    "ACROBATA": "el acróbata",
+    "MONOCICLO": "el monociclo",
+    "TAXI": "el taxi",
+    "PARQUE": "el parque",
+    "FUENTE": "la fuente",
+    "FAROLA": "la farola",
+    "TRANVIA": "el tranvía",
+    "SEMAFORO": "el semáforo",
+    "BICICLETA": "la bicicleta",
+    "RASCACIELOS": "el rascacielos",
+    "BARCA": "la barca",
+    "JUNCO": "el junco",
+    "CISNE": "el cisne",
+    "GARZA": "la garza",
+    "TRUCHA": "la trucha",
+    "CASTOR": "el castor",
+    "MUELLE": "el muelle",
+    "NENUFAR": "el nenúfar",
+    "OLA": "la ola",
+    "BOYA": "la boya",
+    "CUBO": "el cubo",
+    "CORAL": "el coral",
+    "MEDUSA": "la medusa",
+    "TIBURON": "el tiburón",
+    "SOMBRILLA": "la sombrilla",
+    "DINO": "el dino",
+    "HUEVO": "el huevo",
+    "HUESO": "el hueso",
+    "FOSIL": "el fósil",
+    "RAPTOR": "el raptor",
+    "METEORO": "el meteoro",
+    "TRICERATOPS": "el triceratops",
+    "TIRANOSAURIO": "el tiranosaurio",
+    "ISLA": "la isla",
+    "MAPA": "el mapa",
+    "COFRE": "el cofre",
+    "TIMON": "el timón",
+    "PIRATA": "el pirata",
+    "GALEON": "el galeón",
+    "BRUJULA": "la brújula",
+    "COCODRILO": "el cocodrilo",
+    "OLLA": "la olla",
+    "PIZZA": "la pizza",
+    "TETERA": "la tetera",
+    "PAELLA": "la paella",
+    "BATIDORA": "la batidora",
+    "TOSTADORA": "la tostadora",
+    "ARPA": "el arpa",
+    "PIANO": "el piano",
+    "RADIO": "la radio",
+    "VIOLIN": "el violín",
+    "SAXOFON": "el saxofón",
+    "GUITARRA": "la guitarra",
+    "ACORDEON": "el acordeón",
+    "AURICULARES": "los auriculares",
+    "BOTA": "la bota",
+    "CASCO": "el casco",
+    "DIANA": "la diana",
+    "TROFEO": "el trofeo",
+    "CANASTA": "la canasta",
+    "RAQUETA": "la raqueta",
+    "PATINETA": "la patineta",
+    "ZAPATILLA": "la zapatilla",
+    "TREN": "el tren",
+    "MOTO": "la moto",
+    "GRUA": "la grúa",
+    "CAMION": "el camión",
+    "AUTOBUS": "el autobús",
+    "SUBMARINO": "el submarino",
+    "HELICOPTERO": "el helicóptero",
+    "SETO": "el seto",
+    "POZO": "el pozo",
+    "BANCO": "el banco",
+    "GNOMO": "el gnomo",
+    "LAVANDA": "la lavanda",
+    "COLUMPIO": "el columpio",
+    "REGADERA": "la regadera",
+    "INVERNADERO": "el invernadero",
+    "LANA": "la lana",
+    "GORRO": "el gorro",
+    "NIEVE": "la nieve",
+    "MUNECO": "el muñeco",
+    "ESTUFA": "la estufa",
+    "GUANTES": "los guantes",
+    "CHIMENEA": "la chimenea",
+    "QUITANIEVES": "el quitanieves",
+    "LAVA": "la lava",
+    "FUEGO": "el fuego",
+    "FENIX": "el fénix",
+    "GEISER": "el géiser",
+    "VOLCAN": "el volcán",
+    "CRISTAL": "el cristal",
+    "ANTORCHA": "la antorcha",
+    "DIAMANTE": "el diamante",
+    "COPA": "la copa",
+    "DISCO": "el disco",
+    "LUCES": "las luces",
+    "PINATA": "la piñata",
+    "CARETA": "la careta",
+    "CORNETA": "la corneta",
+    "PALOMITAS": "las palomitas",
+    "MATASUEGRAS": "el matasuegras",
+    "AJO": "el ajo",
+    "MAIZ": "el maíz",
+    "FRESA": "la fresa",
+    "CARRO": "el carro",
+    "SANDIA": "la sandía",
+    "PUESTO": "el puesto",
+    "BALANZA": "la balanza",
+    "ZANAHORIA": "la zanahoria",
+})
 
 
 def flood(mask: np.ndarray) -> tuple[np.ndarray, list[int], list[bool]]:
@@ -178,6 +394,73 @@ def save_line(ink: np.ndarray, path: Path) -> None:
     Image.fromarray(line, "RGBA").save(path, optimize=True)
 
 
+# Láminas nuevas. Las de antes no se tocan: su tinta ya está cerrada.
+NEW_ART = {
+    "ROSA", "UVA", "PERA", "ABEJA", "MACETA", "TOMATE", "GIRASOL",
+    "LUNA", "NUBE", "COMETA", "GLOBO", "AVION", "RAYO", "ARCOIRIS",
+    "NIDO", "PINO", "HONGO", "BUHO", "MUSGO", "TRONCO", "CIERVO", "ROBLE",
+}
+# Semillas, el tramado de la bellota y las franjas del globo sí se pintan.
+KEEP_SPECKS = {"GIRASOL", "ROBLE"}
+SPECK_AREA = 180
+
+
+def absorb_specks(name: str, ink: np.ndarray, zone: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
+    """Junta las manchas minúsculas con la zona de al lado, o las tapa con tinta.
+
+    Así el jugador no tiene que rellenar un punto de pocos píxeles. Las
+    semillas, el tramado y las rayas se quedan como zonas.
+    """
+    if name in LEGACY or name in KEEP_SPECKS:
+        return ink, zone, int(zone.max()) if zone.size else 0
+    limit = 140 if name == "GLOBO" else SPECK_AREA
+    zone = zone.copy()
+    ink = ink.copy()
+    height, width = zone.shape
+    while True:
+        ids, areas = np.unique(zone, return_counts=True)
+        area_of = {int(i): int(a) for i, a in zip(ids, areas) if int(i) != 0}
+        small = [i for i, area in area_of.items() if area < limit]
+        if not small:
+            break
+        small.sort(key=lambda i: area_of[i])
+        progressed = False
+        for sid in small:
+            if area_of.get(sid, 0) <= 0 or area_of[sid] >= limit:
+                continue
+            mask = zone == sid
+            counts: dict[int, int] = {}
+            ys, xs = np.nonzero(mask)
+            for y, x in zip(ys.tolist(), xs.tolist()):
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    ny = y + dy
+                    nx = x + dx
+                    if ny < 0 or nx < 0 or ny >= height or nx >= width:
+                        continue
+                    nid = int(zone[ny, nx])
+                    if nid == 0 or nid == sid:
+                        continue
+                    counts[nid] = counts.get(nid, 0) + 1
+            if not counts:
+                ink[mask] = True
+                zone[mask] = 0
+            else:
+                big = [nid for nid in counts if area_of.get(nid, 0) >= limit]
+                pool = big or list(counts)
+                target = max(pool, key=lambda nid: (counts[nid], area_of.get(nid, 0)))
+                zone[mask] = target
+                area_of[target] = area_of.get(target, 0) + area_of[sid]
+            area_of[sid] = 0
+            progressed = True
+        if not progressed:
+            break
+    kept = [i for i in np.unique(zone).tolist() if i != 0]
+    mapping = np.zeros(int(zone.max()) + 1 if zone.size else 1, np.uint8)
+    for new_id, old in enumerate(kept, start=1):
+        mapping[old] = new_id
+    return ink, mapping[zone], len(kept)
+
+
 def label_for(name: str) -> str:
     if name in LABELS:
         return LABELS[name]
@@ -210,6 +493,10 @@ def main() -> None:
             raise SystemExit(f"{name}: solo {count} zonas. Revisa que el contorno cierre.")
         if paintable < 0.08:
             raise SystemExit(f"{name}: el color se escapa al fondo (área {paintable:.0%}).")
+        ink, zone, count = absorb_specks(name, ink, zone)
+        paintable = float(zone.astype(bool).mean()) if zone.size else 0
+        if count < 3:
+            raise SystemExit(f"{name}: solo {count} zonas tras quitar las manchas.")
         height, width = ink.shape
         save_line(ink, OUT / f"{name}.png")
         Image.fromarray(zone, "L").save(OUT / f"{name}.zonas.png", optimize=True)

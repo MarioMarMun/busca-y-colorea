@@ -188,7 +188,11 @@ function emptyGrid(rows, cols) {
 
 export function cellInHole(cell, hole) {
   if (!hole) return false;
-  return cell.r >= hole.r && cell.c >= hole.c && cell.r < hole.r + hole.rows && cell.c < hole.c + hole.cols;
+  if (cell.r < hole.r || cell.c < hole.c || cell.r >= hole.r + hole.rows || cell.c >= hole.c + hole.cols) {
+    return false;
+  }
+  if (!hole.mask) return true;
+  return Boolean(hole.mask[(cell.r - hole.r) * hole.cols + (cell.c - hole.c)]);
 }
 
 function candidateSlots(rows, cols, chars, hole) {
@@ -349,8 +353,10 @@ function fillAndRepair(grid, placed, word, rng, hole) {
     for (const { r, c } of slot.cells) frozen[r][c] = true;
   }
   if (hole) {
-    for (let r = hole.r; r < hole.r + hole.rows; r += 1) {
-      for (let c = hole.c; c < hole.c + hole.cols; c += 1) frozen[r][c] = true;
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        if (cellInHole({ r, c }, hole)) frozen[r][c] = true;
+      }
     }
   }
   const allowedKeys = new Set(placed.map((slot) => slot.key));
@@ -377,7 +383,7 @@ function fillAndRepair(grid, placed, word, rng, hole) {
  * @param {{ size?: number, rows?: number, cols?: number, word: string, count: number, seed: number }} options
  * `size` arma una cuadrícula cuadrada. `rows` son las filas y `cols` las columnas.
  */
-export function generateWordSearch({ size, rows, cols, word, count, seed, hole = null }) {
+export function generateWordSearch({ size, rows, cols, word, count, seed, hole = null, maxAttempts } = {}) {
   const normalized = normalizeWord(word);
   const chars = lettersOf(normalized);
   const height = rows ?? size;
@@ -406,10 +412,17 @@ export function generateWordSearch({ size, rows, cols, word, count, seed, hole =
     if (!fits) throw new Error("El hueco del dibujo no cabe en la cuadrícula");
   }
 
-  const rng = mulberry32(seed >>> 0);
-  const maxAttempts = 240;
+  const slotCount = new Set(candidateSlots(height, width, chars, hole).map((slot) => slot.key)).size;
+  if (slotCount < count) {
+    throw new Error(
+      `No caben ${count} de ${normalized} en ${width}×${height}: solo hay ${slotCount} sitios distintos`,
+    );
+  }
 
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+  const rng = mulberry32(seed >>> 0);
+  const attempts = maxAttempts ?? 240;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     const mixDirections = attempt < 160;
     const placedResult = tryPlaceWords(height, width, chars, count, rng, { mixDirections, hole });
     if (!placedResult) continue;
@@ -453,6 +466,36 @@ export function generateWordSearch({ size, rows, cols, word, count, seed, hole =
   throw new Error(
     `No se pudo armar ${normalized} ×${count} en ${width}×${height} (semilla ${seed >>> 0})`,
   );
+}
+
+/**
+ * Pide `count` apariciones exactas. Si con solo las letras de la palabra
+ * ese número no cabe (palabra larga, hueco del dibujo, semilla difícil),
+ * baja de uno en uno, como mucho cuatro pasos, y devuelve un tablero que
+ * sí tiene exactamente `puzzle.count`. `adjusted` avisa del cambio.
+ * Por debajo de ese suelo, lanza el mismo error que generateWordSearch.
+ */
+export function generateSolvable(options) {
+  const requested = options.count;
+  const floor = Math.max(1, Math.min(requested, options.minCount ?? Math.max(1, requested - 4)));
+  let lastError = null;
+  for (let count = requested; count >= floor; count -= 1) {
+    try {
+      const puzzle = generateWordSearch({
+        ...options,
+        count,
+        maxAttempts: count === requested ? options.maxAttempts : Math.min(options.maxAttempts ?? 80, 80),
+      });
+      return {
+        ...puzzle,
+        requestedCount: requested,
+        adjusted: count !== requested,
+      };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error("No se pudo armar el tablero");
 }
 
 export function generateFromLevel(level, seed) {

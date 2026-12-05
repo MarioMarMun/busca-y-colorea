@@ -45,6 +45,17 @@ export function dailySpec(dateKey, books = BOOKS) {
   return { dateKey, seed, ...pick };
 }
 
+export function longDate(dateKey) {
+  const [year, month, day] = String(dateKey).split("-").map(Number);
+  const formatted = new Intl.DateTimeFormat("es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+  return formatted.charAt(0).toLocaleUpperCase("es-ES") + formatted.slice(1);
+}
+
 export function monthTitle(dateKey) {
   const [year, month] = String(dateKey).split("-").map(Number);
   const name = new Intl.DateTimeFormat("es-ES", {
@@ -77,4 +88,66 @@ export function streakLabel(count, todayDone) {
   if (!count) return "Hoy empieza la racha";
   const days = count === 1 ? "1 día" : `${count} días`;
   return todayDone ? `Racha de ${days}` : `Racha de ${days} · hoy pendiente`;
+}
+
+/** Reloj de Europa/Madrid: hora, minuto y segundo. */
+export function madridClock(date = new Date()) {
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = Object.fromEntries(
+    fmt
+      .formatToParts(date)
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    hour: Number(parts.hour) % 24,
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
+/** Milisegundos hasta la próxima medianoche en Europa/Madrid. */
+export function msUntilNextMadridDay(date = new Date()) {
+  const { hour, minute, second } = madridClock(date);
+  const elapsed = hour * 3600 + minute * 60 + second;
+  return (24 * 3600 - elapsed) * 1000;
+}
+
+export function countdownLabel(ms) {
+  const total = Math.max(0, Math.floor(Number(ms) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const hh = String(hours).padStart(2, "0");
+  const mm = String(minutes).padStart(2, "0");
+  const ss = String(seconds).padStart(2, "0");
+  return `Nuevo reto en ${hh}:${mm}:${ss}`;
+}
+
+/** Mejor tiempo, en m:ss. */
+export function formatTime(ms) {
+  const total = Math.max(0, Math.round(Number(ms) / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+const WEEK = ["L", "M", "X", "J", "V", "S", "D"];
+
+/** Lunes a domingo de la semana de `today`, en claves de fecha. */
+export function weekStrip(dates, today) {
+  const [year, month, day] = String(today).split("-").map(Number);
+  const weekday = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+  const monday = shiftDateKey(today, -weekday);
+  const done = new Set(dates || []);
+  return WEEK.map((label, index) => {
+    const key = shiftDateKey(monday, index);
+    return { key, label, done: done.has(key), today: key === today };
+  });
 }
