@@ -8,6 +8,12 @@ import { watchVersion } from "./version.js";
 
 watchVersion(__BUILD_ID__);
 
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
 createShell(document.querySelector("#app"), {
   words,
   grids,

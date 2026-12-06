@@ -3,6 +3,8 @@
  * Se salta, y al terminar no vuelve solo.
  */
 
+import { language, t } from "./i18n.js";
+
 export const TUTORIAL_ID = "tutorial";
 
 export function tutorialPending(progress) {
@@ -24,22 +26,10 @@ const STEPS = [
     pick: ["#board-view"],
   },
   {
-    title: "Pinta la letra",
+    title: "Píntala",
     copy: "La palabra coge un color. Cada letra se pinta a mano.",
     hand: "is-tap",
     pick: ["#palette", "#board-view"],
-  },
-  {
-    title: "Luego, el dibujo",
-    copy: "Cuando las encuentres todas, pinta el dibujo del centro.",
-    hand: "is-paint",
-    pick: ["canvas.scene"],
-  },
-  {
-    title: "Pista y lupa",
-    copy: "La pista señala una letra. La lupa acerca el dibujo.",
-    hand: "is-point",
-    pick: ["#hint-btn", "#zoom-btn"],
   },
 ];
 
@@ -121,7 +111,7 @@ export function mountTutorial(host, { onDone }) {
   const skip = document.createElement("button");
   skip.type = "button";
   skip.className = "coach-skip";
-  skip.textContent = "Saltar";
+  skip.textContent = language() === "en" ? t("tutorial.skip") : "Saltar";
   const next = document.createElement("button");
   next.type = "button";
   next.className = "coach-next stamp";
@@ -143,10 +133,10 @@ export function mountTutorial(host, { onDone }) {
   function place() {
     const current = STEPS[step];
     layer.dataset.step = String(step);
-    kicker.textContent = `${step + 1} de ${STEPS.length}`;
-    title.textContent = current.title;
-    copy.textContent = current.copy;
-    next.textContent = step === STEPS.length - 1 ? "Listo" : "Siguiente";
+    kicker.textContent = `${step + 1} / ${STEPS.length}`;
+    title.textContent = t(step === 0 ? "tutorial.find" : "tutorial.paint");
+    copy.textContent = t(step === 0 ? "tutorial.findCopy" : "tutorial.paintCopy");
+    next.textContent = step === STEPS.length - 1 ? t("tutorial.done") : t("tutorial.next");
     hand.className = `coach-hand ${current.hand}`;
     const board = host.querySelector("#board-view");
     let found = targetsFor(host, current.pick);

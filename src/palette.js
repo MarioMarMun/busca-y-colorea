@@ -95,6 +95,21 @@ export const PALETTES = [
   },
 ];
 
+PALETTES.push({
+  id: "contraste",
+  name: "Contraste",
+  colors: [
+    marker("cb-azul", "Azul", "#0072b2"),
+    marker("cb-naranja", "Naranja", "#e69f00"),
+    marker("cb-verde", "Verde", "#009e73"),
+    marker("cb-amarillo", "Amarillo", "#f0e442"),
+    marker("cb-cielo", "Cielo", "#56b4e9"),
+    marker("cb-rojo", "Rojo", "#d55e00"),
+    marker("cb-rosa", "Rosa", "#cc79a7"),
+    marker("cb-negro", "Negro", "#333333"),
+  ],
+});
+
 export const PALETTE_IDS = PALETTES.map((palette) => palette.id);
 
 export function paletteById(id) {

@@ -7,6 +7,7 @@ import { isBookComplete } from "./books.js";
 import { BRUSH_IDS } from "./brush.js";
 import { streakEnding } from "./daily.js";
 import { PALETTE_IDS } from "./palette.js";
+import { SHOP } from "./shop.js";
 
 export const FREE_PALETTES = ["pastel", "tropical", "otono", "clasica"];
 export const FREE_BRUSHES = ["rotulador"];
@@ -105,6 +106,12 @@ export function openSets(progress, books, today, premium = false) {
     if (!isEarned(reward, stats)) continue;
     if (reward.palette) palettes.push(reward.palette);
     if (reward.brush) brushes.push(reward.brush);
+  }
+  for (const id of progress?.owned || []) {
+    const item = SHOP.find((entry) => entry.id === id);
+    if (!item) continue;
+    if (item.palette && !palettes.includes(item.palette)) palettes.push(item.palette);
+    if (item.brush && !brushes.includes(item.brush)) brushes.push(item.brush);
   }
   return { palettes, brushes, stats };
 }

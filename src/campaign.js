@@ -6,7 +6,19 @@
 export const CAMPAIGN_KEY = "busca-camino";
 
 export function emptyProgress() {
-  return { completed: [], daily: [], seen: [], stars: {}, times: {}, painted: {} };
+  return {
+    completed: [],
+    daily: [],
+    seen: [],
+    stars: {},
+    times: {},
+    painted: {},
+    owned: [],
+    medals: [],
+    bonus: 0,
+    spent: 0,
+    reminderSent: "",
+  };
 }
 
 function cleanStars(raw) {
@@ -34,7 +46,23 @@ export function normalizeProgress(raw) {
   progress.stars = cleanStars(raw.stars);
   progress.times = cleanTimes(raw.times);
   progress.painted = cleanPainted(raw.painted);
+  progress.owned = cleanIds(raw.owned);
+  progress.medals = cleanIds(raw.medals);
+  progress.bonus = cleanPurse(raw.bonus);
+  progress.spent = cleanPurse(raw.spent);
+  progress.reminderSent = /^\d{4}-\d{2}-\d{2}$/.test(raw.reminderSent || "") ? raw.reminderSent : "";
   return progress;
+}
+
+function cleanIds(raw) {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((id) => typeof id === "string" && id.length > 0 && id.length < 40))];
+}
+
+function cleanPurse(raw) {
+  const value = Math.round(Number(raw) || 0);
+  if (value < 1 || value > 100000) return 0;
+  return value;
 }
 
 function cleanPainted(raw) {
@@ -120,6 +148,26 @@ export function withPainted(progress, id, dateKey) {
   if (typeof id !== "string" || !id.includes(":")) return next;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || "")) return next;
   if (!next.painted[id]) next.painted[id] = dateKey;
+  return next;
+}
+
+export function withMedal(progress, bookId) {
+  const next = normalizeProgress(progress);
+  if (typeof bookId === "string" && bookId && !next.medals.includes(bookId)) next.medals.push(bookId);
+  return next;
+}
+
+export function withOwned(progress, id, price) {
+  const next = normalizeProgress(progress);
+  if (typeof id !== "string" || next.owned.includes(id)) return next;
+  next.owned.push(id);
+  next.spent += Math.max(0, Math.round(Number(price) || 0));
+  return next;
+}
+
+export function withBonus(progress, stars) {
+  const next = normalizeProgress(progress);
+  next.bonus += Math.max(0, Math.round(Number(stars) || 0));
   return next;
 }
 

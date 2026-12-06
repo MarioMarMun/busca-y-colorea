@@ -355,5 +355,13 @@ export function createAudio(initial) {
         /* */
       }
     },
+    playStar() {
+      try {
+        tone(880, 0, 0.2, 0.05);
+        tone(1174.66, 0.09, 0.28, 0.045);
+      } catch {
+        /* */
+      }
+    },
   };
 }

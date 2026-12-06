@@ -1,0 +1,4 @@
+OpenDyslexic
+Copyright (c) Abelardo Gonzalez.
+Released under the SIL Open Font License 1.1.
+https://github.com/antijingoist/open-dyslexic

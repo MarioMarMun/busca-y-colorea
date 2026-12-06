@@ -180,10 +180,11 @@ function layoutToken(layout) {
 }
 
 /** Hueco para esta cuadrícula. `layout` es la casilla real del dispositivo. */
-export function holeForGrid(rows, cols, key = "", layout = null) {
-  const cacheKey = `${rows}x${cols}:${key || ""}:${layoutToken(layout)}`;
+export function holeForGrid(rows, cols, key = "", layout = null, puzzleWord = "") {
+  const sought = puzzleWord || key;
+  const cacheKey = `${rows}x${cols}:${key || ""}:${sought}:${layoutToken(layout)}`;
   if (holeCache.has(cacheKey)) return holeCache.get(cacheKey);
-  const hole = buildHole(rows, cols, key, layout);
+  const hole = buildHole(rows, cols, key, layout, sought);
   holeCache.set(cacheKey, hole);
   return hole;
 }
@@ -241,13 +242,14 @@ function blankHole(rows, cols, key = "") {
   return { hole, drawing, base, viewC, viewR, spanC, spanR };
 }
 
-function buildHole(rows, cols, key = "", layout = null) {
+function buildHole(rows, cols, key = "", layout = null, sought = "") {
   const blank = blankHole(rows, cols, key);
   if (!blank) return null;
   const { hole, drawing, base, viewC, viewR, spanC, spanR } = blank;
+  const word = sought || key;
   if (drawing) {
-    const options = inkBits(drawing)?.length ? inkPlacements(hole, drawing, rows, cols, layout, key) : [];
-    const placed = options.length ? choosePlacement(hole, options, rows, cols, key) : null;
+    const options = inkBits(drawing)?.length ? inkPlacements(hole, drawing, rows, cols, layout, word) : [];
+    const placed = options.length ? choosePlacement(hole, options, rows, cols, word) : null;
     if (!placed) {
       const fills = !base || (Math.abs(viewC - spanC) < 0.05 && Math.abs(viewR - spanR) < 0.05);
       const mask = fills ? maskFor(drawing, spanR, spanC) : maskForPlaced(drawing, spanR, spanC, viewR, viewC);

@@ -37,7 +37,7 @@ export function watchVersion(localId) {
       } catch {
         return;
       }
-      location.reload();
+      document.dispatchEvent(new CustomEvent("busca-update", { detail: remoteId }));
     } catch {
       /* sin red, se sigue con lo guardado */
     }

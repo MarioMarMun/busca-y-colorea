@@ -60,6 +60,7 @@ export function smoothPoint(previous, point, follow = 0.62) {
 export const BRUSHES = [
   { id: "rotulador", name: "Rotulador" },
   { id: "acuarela", name: "Acuarela" },
+  { id: "cera", name: "Cera" },
   { id: "purpurina", name: "Purpurina" },
   { id: "neon", name: "Neón" },
 ];
@@ -76,7 +77,7 @@ function lighten(hex) {
 }
 
 function brushStyle(brush) {
-  if (brush === "acuarela" || brush === "neon" || brush === "purpurina") return brush;
+  if (brush === "acuarela" || brush === "neon" || brush === "purpurina" || brush === "oro" || brush === "cera") return brush;
   return "rotulador";
 }
 
@@ -184,6 +185,13 @@ export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulado
   ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  if (style === "cera") {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = withAlpha("#fffdf8", 0.4);
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.18, -ry * 0.22, rx * 0.26, ry * 0.16, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   if (style !== "acuarela") {
     ctx.save();
     ctx.rotate(felt ? 0.15 : (((Math.floor(x) * 13 + Math.floor(y) * 7) % 360) * Math.PI) / 180);
@@ -197,13 +205,14 @@ export function stampMarker(ctx, x, y, radius, color, erasing, brush = "rotulado
   }
   ctx.restore();
 
-  if (style === "purpurina") {
+  if (style === "purpurina" || style === "oro") {
     ctx.globalCompositeOperation = "source-over";
+    const spark = style === "oro" ? "#f6e7a8" : "#fffdf8";
     for (let index = 0; index < 5; index += 1) {
       const spin = ((Math.floor(x) * 17 + Math.floor(y) * 13 + index * 29) % 100) / 100;
       const angle = spin * Math.PI * 2;
       const dist = spin * radius * 0.62;
-      ctx.fillStyle = withAlpha("#fffdf8", 0.9);
+      ctx.fillStyle = withAlpha(spark, 0.9);
       ctx.beginPath();
       ctx.arc(x + Math.cos(angle) * dist, y + Math.sin(angle) * dist, Math.max(0.7, radius * 0.07), 0, Math.PI * 2);
       ctx.fill();

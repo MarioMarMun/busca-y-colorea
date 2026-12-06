@@ -10,9 +10,9 @@ export const BOOKS = [
     blurb: "Del gato al caballo",
     tint: "#f3d2b0",
     levels: [
-      { word: "GATO", grid: "8" },
-      { word: "RANA", grid: "8" },
-      { word: "PATO", grid: "8x10" },
+      { word: "GATO", grid: "8", count: 3 },
+      { word: "RANA", grid: "8", count: 3 },
+      { word: "PATO", grid: "8", count: 3 },
       { word: "LEON", grid: "8x10" },
       { word: "CONEJO", grid: "10" },
       { word: "PERRO", grid: "10" },

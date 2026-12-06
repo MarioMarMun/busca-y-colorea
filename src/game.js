@@ -7,7 +7,11 @@ import { cellInHole, generateSolvable } from "./generator.js";
 import { defaultGridId, defaultWord, difficultyLabel, displayWord, gridById, wordByName } from "./levels.js";
 import { PALETTES, paletteById } from "./palette.js";
 import { loadSettings, saveSettings } from "./settings.js";
+import { applyA11y } from "./a11y.js";
 import { mountSettingControls } from "./settings-panel.js";
+import { haptic } from "./haptics.js";
+import { language, resolveLanguage, setLanguage, t } from "./i18n.js";
+import { puzzleWordFor } from "./lexicon.js";
 import { FULL_RATIO, starsEarned } from "./journey.js";
 import {
   canRetouch,
@@ -540,6 +544,13 @@ export function createGame(root, options) {
     if (words.includes(session.word)) currentWord = session.word;
     if (grids.some((grid) => grid.id === session.gridId)) currentGrid = gridById(session.gridId);
   }
+  if (session?.finale) {
+    root.classList.add("is-finale");
+    const badge = document.createElement("p");
+    badge.className = "finale-badge";
+    badge.textContent = t("finale.badge");
+    root.querySelector(".play-top")?.append(badge);
+  }
   let settings = loadSettings();
   let devOn = Boolean(devMode);
   if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "tropical" });
@@ -548,8 +559,17 @@ export function createGame(root, options) {
   let mode = settings.drawMode === "final" ? "final" : "dentro";
   if (freePlay && (params.get("modo") === "final" || params.get("modo") === "dentro")) mode = params.get("modo");
   root.dataset.mode = mode;
+  let artWord = currentWord;
   let word = currentWord;
-  let total = currentGrid.count;
+  function refreshSought() {
+    word = puzzleWordFor(artWord, language());
+  }
+  refreshSought();
+  function puzzleCount() {
+    const override = Number(session?.count);
+    return override > 0 ? override : currentGrid.count;
+  }
+  let total = puzzleCount();
   els.word.textContent = displayWord(word).toLocaleUpperCase("es-ES");
   els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${displayWord(word)}.` : `Pintaste las ${total} de ${displayWord(word)}.`;
   if (session?.eyebrow) els.bookNote.textContent = session.eyebrow;
@@ -629,7 +649,7 @@ export function createGame(root, options) {
   const paletteButtons = [];
 
   function activeMarkers() {
-    return paletteById(settings.palette).colors;
+    return paletteById(settings.contrast ? "contraste" : settings.palette).colors;
   }
 
   function inkFallback() {
@@ -676,7 +696,18 @@ export function createGame(root, options) {
     eraser.addEventListener("click", () => selectTool({ type: "erase", id: "goma" }));
     els.palette.append(eraser);
     swatches.push(eraser);
-    if (tool.type === "erase") {
+    if (session?.finale) {
+      const gold = document.createElement("button");
+      gold.type = "button";
+      gold.className = "swatch is-gold";
+      gold.setAttribute("role", "radio");
+      gold.setAttribute("aria-label", "Oro");
+      gold.dataset.tool = "oro";
+      gold.addEventListener("click", () => selectTool({ type: "color", color: "#e2b657", id: "oro" }));
+      els.palette.append(gold);
+      swatches.push(gold);
+    }
+    if (tool.type === "erase" || tool.id === "oro") {
       selectTool(tool);
       return;
     }
@@ -779,7 +810,10 @@ export function createGame(root, options) {
 
   function applySettings(partial) {
     const previousMode = mode;
+    const previousLang = language();
     settings = saveSettings({ ...settings, ...partial });
+    setLanguage(resolveLanguage(settings.language));
+    applyA11y(settings);
     if (partial.drawMode) {
       mode = settings.drawMode === "final" ? "final" : "dentro";
       root.dataset.mode = mode;
@@ -787,7 +821,12 @@ export function createGame(root, options) {
     audio.apply(settings);
     syncSettings();
     syncSizeTools();
-    if (partial.drawMode && mode !== previousMode && puzzle) start(puzzle.seed);
+    if (partial.contrast) renderSwatches();
+    if ((partial.drawMode && mode !== previousMode && puzzle) || (partial.language && language() !== previousLang && puzzle)) {
+      artWord = currentWord;
+      refreshSought();
+      start(puzzle.seed);
+    }
   }
 
   els.musicVolume.addEventListener("input", () => {
@@ -972,7 +1011,7 @@ export function createGame(root, options) {
   }
 
   function playingHint() {
-    const drawing = drawingFor(currentWord);
+    const drawing = drawingFor(artWord);
     if (!drawing) return "Esta palabra todavía no tiene dibujo. Pinta las letras.";
     if (mode === "dentro") return "El dibujo está en la esquina. Pinta las letras y también el dibujo.";
     return "Cuando las pintes todas, aparece el dibujo para colorearlo.";
@@ -980,7 +1019,7 @@ export function createGame(root, options) {
 
   function fitFinale() {
     const frame = els.finaleFrame.getBoundingClientRect();
-    const drawing = drawingFor(word);
+    const drawing = drawingFor(artWord);
     const aspect = drawing?.width && drawing?.height ? drawing.width / drawing.height : 1;
     let width = Math.floor(frame.width);
     let height = Math.floor(width / aspect);
@@ -1022,13 +1061,7 @@ export function createGame(root, options) {
 
   function buzz(pattern) {
     if (!settings.vibrate) return;
-    const vibrate = navigator.vibrate?.bind(navigator);
-    if (typeof vibrate !== "function") return;
-    try {
-      vibrate(pattern);
-    } catch {
-      /* En el iPhone no vibra, y algunos navegadores lo rechazan. */
-    }
+    haptic(pattern?.length > 2 ? "win" : "word", pattern);
   }
 
   function buzzSpaced(pattern, gap) {
@@ -1239,6 +1272,12 @@ export function createGame(root, options) {
     line.dataset.c2 = String(last.c);
     line.dataset.r2 = String(last.r);
     line.setAttribute("stroke", color);
+    if (settings.contrast) {
+      const shapes = ["4 3", "1 3", "9 3 2 3", "2 2", "12 3", "3 1 1 2", "7 2 1 2", "1 2 4 2"];
+      const index = Math.max(0, activeMarkers().findIndex((marker) => marker.color === color));
+      line.setAttribute("stroke-dasharray", shapes[index % shapes.length]);
+      line.dataset.mark = String(index % shapes.length);
+    }
     marks?.append(line);
     layoutLines();
     for (const cell of occurrence.cells) {
@@ -1286,8 +1325,13 @@ export function createGame(root, options) {
     const message = victory ? "¡Las pintaste todas!" : cheerMessage(fresh.length, lastCheer);
     if (!victory) lastCheer = message;
     showCheer(message, color, victory);
-    if (victory) audio.playWin();
-    else audio.playWord();
+    if (victory) {
+      audio.playWin();
+      els.board?.classList.add("is-reveal");
+    } else {
+      audio.playWord();
+      if (settings.vibrate) haptic("word");
+    }
     const origin = wordPoint(fresh[0].cells);
     const box = els.stage.getBoundingClientRect();
     const x = origin?.x ?? box.left + box.width / 2;
@@ -1387,7 +1431,7 @@ export function createGame(root, options) {
     els.cells.append(marks);
 
     sceneColoring = null;
-    const drawing = mode === "dentro" ? drawingFor(puzzle.word) : null;
+    const drawing = mode === "dentro" ? drawingFor(artWord) : null;
     if (puzzle.hole && drawing) {
       const canvas = document.createElement("canvas");
       canvas.className = "scene";
@@ -1483,22 +1527,24 @@ export function createGame(root, options) {
     finaleColoring = null;
     els.board.dataset.aligned = "";
     clearFx();
-    const drawing = drawingFor(currentWord);
+    const drawing = drawingFor(artWord);
     const useHole = mode === "dentro" && Boolean(drawing);
     let layout = useHole ? measureLayout() : null;
     if (useHole && !layout) {
       await frame();
       layout = measureLayout();
     }
-    if (useHole) await prepareInk(drawing, currentGrid.rows, currentGrid.cols, currentWord, layout);
+    refreshSought();
+    const sought = word;
+    if (useHole) await prepareInk(drawing, currentGrid.rows, currentGrid.cols, artWord, layout);
     try {
       puzzle = generateSolvable({
         rows: currentGrid.rows,
         cols: currentGrid.cols,
-        word: currentWord,
-        count: currentGrid.count,
+        word: sought,
+        count: puzzleCount(),
         seed,
-        hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols, currentWord, layout) : null,
+        hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols, artWord, layout, sought) : null,
       });
     } catch (error) {
       console.error(error);
@@ -1514,7 +1560,7 @@ export function createGame(root, options) {
     renderLevelLabel();
     els.word.textContent = displayWord(word).toLocaleUpperCase("es-ES");
     els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${displayWord(word)}.` : `Pintaste las ${total} de ${displayWord(word)}.`;
-    els.wordSelect.value = word;
+    els.wordSelect.value = artWord;
     els.hint.textContent = playingHint();
     if (useHole) els.board.style.visibility = "hidden";
     renderGrid();
@@ -1663,7 +1709,7 @@ export function createGame(root, options) {
   }
 
   async function alignHoleToInk(seed) {
-    const drawing = drawingFor(currentWord);
+    const drawing = drawingFor(artWord);
     if (!drawing?.zones || !puzzle?.hole) return;
     let zoneImg;
     try {
@@ -1688,8 +1734,8 @@ export function createGame(root, options) {
         rebuilt = generateSolvable({
           rows: currentGrid.rows,
           cols: currentGrid.cols,
-          word: currentWord,
-          count: currentGrid.count,
+          word: word,
+          count: puzzleCount(),
           seed,
           hole: next,
         });
@@ -1789,7 +1835,7 @@ export function createGame(root, options) {
   }
 
   function inkInHole(hole) {
-    const drawing = drawingFor(puzzle?.word);
+    const drawing = drawingFor(artWord);
     const aspect = drawing?.width && drawing?.height ? drawing.width / drawing.height : hole.w / hole.h;
     const pad = Math.min(hole.w, hole.h) * 0.05;
     const boxW = Math.max(1, hole.w - pad * 2);
@@ -1938,7 +1984,8 @@ export function createGame(root, options) {
     const cameraScale = zoom.on ? Math.max(zoom.scale, 1) : 1;
     const zoomFactor = coloring === sceneColoring ? 1 / cameraScale : 1;
     const radius = (tool.type === "erase" ? 12 : 8.2) * radiusScale * zoomFactor;
-    const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase", settings.brush);
+    const finish = tool.id === "oro" ? "oro" : settings.brush;
+    const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase", finish);
     if (!painted) return;
     dirtyColoring.add(coloring);
     if (!coloringFrame) {
@@ -2248,6 +2295,7 @@ export function createGame(root, options) {
       image,
       stars,
       hintsUsed,
+      finale: Boolean(session?.finale),
     });
     if (result && session?.kind === "daily") {
       if (Array.isArray(result.dates)) session.dates = result.dates;
@@ -2309,7 +2357,7 @@ export function createGame(root, options) {
 
   function openWin() {
     if (found !== total) return;
-    const drawing = drawingFor(puzzle?.word);
+    const drawing = drawingFor(artWord);
     if (mode === "final" && drawing && els.finale.hidden) {
       showFinale(drawing);
       return;
@@ -2487,6 +2535,8 @@ export function createGame(root, options) {
   });
   els.wordSelect.addEventListener("change", () => {
     currentWord = wordByName(els.wordSelect.value);
+    artWord = currentWord;
+    refreshSought();
     start(puzzle?.seed ?? seedFromUrl(homeSeed));
   });
   els.newGrid.addEventListener("click", () => {
