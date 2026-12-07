@@ -12,13 +12,13 @@ Se juega en el navegador: [busca-y-colorea.vercel.app](https://busca-y-colorea.v
 
 ## Cómo se juega / How to play
 
-1. En el mapa, abre un mundo y el primer nivel. El siguiente se desbloquea al terminar el anterior. Desde 700 px de ancho (una tablet) el mapa va en horizontal y el camino del mundo usa cuatro columnas. **Juego libre** deja elegir palabra y tamaño.
+1. En el mapa, abre un mundo y el primer nivel. El siguiente se desbloquea al terminar el anterior. Desde 700 px de ancho el camino del mundo usa cuatro columnas; en el teléfono, tres. El mapa de mundos empieza en vertical y se puede poner en horizontal.
 2. Pinta **dentro** de las letras. Al 60 % esa letra cuenta. Si completas una aparición, una raya une las letras y el contador sube.
 3. **Pista** ilumina un momento la primera letra de una palabra que aún no has encontrado.
 4. Al completarlas todas, el dibujo se puede colorear (o ya estaba en un recuadro de la cuadrícula, en el modo *Dibujo dentro*). La partida pasa al álbum.
 5. El **reto diario** usa la fecha de Europa/Madrid, para que todo el mundo tenga el mismo tablero ese día.
 
-Open a world on the map and play its levels in order, or use free play to pick a word and a grid size. On a tablet the map scrolls sideways. Color inside the letters; a letter counts at 60% fill. A hint briefly highlights a starting letter. A daily challenge uses the Europe/Madrid date so everyone gets the same board.
+Open a world on the map and play its levels in order. From 700 px wide, that world's path uses four columns; on a phone it uses three. The world map starts vertical and can be switched to horizontal. Color inside the letters; a letter counts at 60% fill. A hint briefly highlights a starting letter. A daily challenge uses the Europe/Madrid date so everyone gets the same board.
 
 Los tamaños esconden la palabra 6, 7, 8, 9 y 10 veces: **8×8**, **8×10**, **10×10**, **10×12** y **12×12**. El primer número son columnas.
 
@@ -54,7 +54,7 @@ La URL de producción es [busca-y-colorea.vercel.app](https://busca-y-colorea.ve
 
 Los mundos están en `src/books.js` (`BOOKS`). Cada nivel es `{ word, grid }` y `grid` vale `8`, `8x10`, `10`, `10x12` o `12`. Un mundo tiene entre 5 y 8 niveles.
 
-La lista del juego libre está en `src/levels.js` (`words`). Mayúsculas y sin acento: `LEON`, no `LEÓN`. Las palabras de los libros van de 3 a 12 letras, tienen que estar también en `words` y caber en la cuadrícula (al menos 2 letras, y no más largas que el lado mayor). Los acentos de pantalla, si hacen falta, van en `DISPLAY` del mismo archivo.
+La lista del juego libre está en `src/levels.js` (`words`). Se abre con `?palabra`, `?semilla`, `?tamano` o `?modo` en la URL; no hay un botón en el mapa. El selector de palabra y de tamaño aparece con `?prueba=1`. Mayúsculas y sin acento: `LEON`, no `LEÓN`. Las palabras de los libros van de 3 a 12 letras, tienen que estar también en `words` y caber en la cuadrícula (al menos 2 letras, y no más largas que el lado mayor). Los acentos de pantalla, si hacen falta, van en `DISPLAY` del mismo archivo.
 
 Los originales de los dibujos van en `dibujos/` como `PALABRA.jpg` (línea negra sobre fondo blanco). Después:
 

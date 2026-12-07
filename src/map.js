@@ -1,10 +1,10 @@
-/**
- * El camino del cuaderno. Cada libro es una página y los niveles
- * son pegatinas sobre una carretera que serpentea.
- * Las coordenadas van en un ancho de 100, así la página escala.
- */
+/** Camino del cuaderno. Las coordenadas van en un ancho de 100. */
 
 import { isLevelOpen, levelId } from "./books.js";
+
+export function storedMapMode(stored) {
+  return stored === "horizontal" ? "horizontal" : "vertical";
+}
 
 const PHASE = {
   animales: 0.4,

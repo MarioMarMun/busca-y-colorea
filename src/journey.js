@@ -1,7 +1,4 @@
-/**
- * El recorrido único: el siguiente nivel libre, o el paywall
- * si el capítulo que toca es de pago.
- */
+/** Siguiente nivel libre, o el paywall si el capítulo es de pago. */
 
 import { bookProgress, isLevelOpen, levelId } from "./books.js";
 
@@ -32,15 +29,7 @@ export function nextStop(completed, books, premium) {
   return { kind: "done", bookId: books[0]?.id ?? null, index: 0 };
 }
 
-/**
- * Estrellas de un nivel, de 0 a 3. Son aditivas:
- * 1 al terminarlo,
- * +1 si no se usó la pista,
- * +1 si cada letra de las apariciones está casi llena (FULL_RATIO).
- * El recorte ya impide pintar fuera del contorno, así que la tercera
- * no pide casillas vacías: pide que el color llegue hasta el filo.
- * Un nivel antiguo, guardado sin estrellas, cuenta como 1.
- */
+/** 1 al terminar, +1 sin pista, +1 si el color llega al filo. Un nivel antiguo cuenta como 1. */
 export const FULL_RATIO = 0.92;
 
 export function starsEarned({ completed, hintsUsed, lettersFull }) {

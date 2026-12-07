@@ -21,11 +21,11 @@ import {
 import { dioramaMarkup } from "./diorama.js";
 import { mountColored } from "./preview.js";
 import { drawingFor } from "./drawings.js";
-import { displayWord } from "./levels.js";
+import { displayWord, isFreePlaySearch } from "./levels.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
 import { nextStop, starsFor, starsOn, chapterOpen } from "./journey.js";
-import { layoutChapter, layoutWorlds, nodeStatus, roadColor, stickerColor } from "./map.js";
+import { layoutChapter, layoutWorlds, nodeStatus, roadColor, stickerColor, storedMapMode } from "./map.js";
 import { TURN_MS, classifyTurn, swipeCommit, turnPose, turnTarget } from "./page-turn.js";
 import { loadDevDate, loadDevMode, saveDevDate, saveDevMode } from "./dev.js";
 import { loadPremium, planById, PLANS, purchasePlan, restorePurchases, savePremium } from "./premium.js";
@@ -310,9 +310,9 @@ function mountWorldImage(img, id, sizes) {
 
 function mapMode() {
   try {
-    return localStorage.getItem(MAP_KEY) === "horizontal" ? "horizontal" : "vertical";
+    return storedMapMode(localStorage.getItem(MAP_KEY));
   } catch {
-    return "vertical";
+    return storedMapMode(null);
   }
 }
 
@@ -2888,7 +2888,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   });
 
   const params = new URLSearchParams(location.search);
-  const deepLink = params.get("palabra") || params.get("semilla") || params.get("tamano") || params.get("modo");
+  const deepLink = isFreePlaySearch(params);
   if (deepLink) openPlay({ kind: "free", eyebrow: "Juego libre" });
   else if (tutorialPending(progress)) openLevel(BOOKS[0], 0, { tutorial: true });
   else showHome();

@@ -1,15 +1,6 @@
 /**
- * Palabras y tamaños del cuaderno.
- *
- * Las palabras van sin acento y en mayúsculas. Cada tamaño dice cuántas
- * veces se esconde la palabra: 6, 7, 8, 9 y 10 según crece el tablero.
- * 10×8 de Mario se juega como 8 columnas por 10 filas (y 12×10 como
- * 10 por 12): en un móvil vertical la cuadrícula queda más alta que
- * ancha y las letras se leen mejor.
- *
- * Si con solo las letras de la palabra no cabe exactamente ese número,
- * la partida baja el contador (ver generateSolvable) y lo dice en el
- * tablero. Con las palabras de los libros cabe el número de aquí.
+ * Palabras sin acento y tamaños del cuaderno.
+ * 8×10 son 8 columnas por 10 filas: en un móvil vertical se lee mejor.
  */
 
 export const homeSeed = 42;
@@ -353,4 +344,10 @@ export function displayWord(word) {
   if (DISPLAY[key]) return DISPLAY[key];
   if (!key) return "";
   return key.charAt(0) + key.slice(1).toLocaleLowerCase("es-ES");
+}
+
+/** El juego libre solo entra por la URL, no por un botón del mapa. */
+export function isFreePlaySearch(params) {
+  const read = (key) => (params && typeof params.get === "function" ? params.get(key) : params?.[key]);
+  return Boolean(read("palabra") || read("semilla") || read("tamano") || read("modo"));
 }

@@ -255,6 +255,9 @@ describe("premium de ejemplo", () => {
     savePremium(false, storage);
     assert.equal(loadPremium(storage), false);
     assert.equal(PLANS[0].badge, "Ahorra 44 %");
+    assert.equal(PLANS[0].trial, true);
+    assert.match(PLANS[0].detail, /7 días/);
+    assert.equal(PLANS[1].trial, false);
     assert.match(PLANS[0].price, /19,99/);
     assert.match(PLANS[1].price, /2,99/);
     assert.deepEqual(lockText(emptyProgress(), BOOKS, "2026-10-12", true), {});

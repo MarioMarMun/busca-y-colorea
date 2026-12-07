@@ -1,7 +1,4 @@
-/**
- * Los libros del mapa. Dentro de cada uno los niveles van en orden
- * y la cuadrícula crece de poco en poco. Desde Mar, todo es Premium.
- */
+/** Libros del mapa, en el orden en que se juegan. */
 
 export const BOOKS = [
   {

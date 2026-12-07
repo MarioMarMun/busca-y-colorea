@@ -1,7 +1,4 @@
-/**
- * Paletas y rotuladores que se abren pintando.
- * Los cuatro cuadernos de color de siempre siguen libres.
- */
+/** Paletas y rotuladores que se abren pintando. */
 
 import { isBookComplete } from "./books.js";
 import { BRUSH_IDS } from "./brush.js";

@@ -1,12 +1,9 @@
 /**
- * Sonido del cuaderno, generado aquí. No hay archivos de música.
- * Cada tema es una pieza original de ambiente (piano suave, rasgueo
- * o lo-fi), hecha con osciladores. No usa obras de terceros.
- * La licencia está en docs/musica.md.
- * La música no arranca sola: iOS solo deja sonar después de un toque.
+ * Sonido generado con osciladores. Las piezas son originales: no hay
+ * archivos ni obras de terceros. En iOS no arranca hasta el primer toque.
  */
 
-const CROSSFADE = 1.15;
+export const CROSSFADE = 1.15;
 
 /** Un tema por sitio. Las notas son Hz, el paso es el pulso en segundos. */
 export const MUSIC = {
@@ -85,6 +82,11 @@ export const MUSIC = {
   },
 };
 
+/** `menu` si ese sitio no tiene tema propio. */
+export function musicSceneId(id) {
+  return MUSIC[id] ? id : "menu";
+}
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -113,17 +115,17 @@ export function createAudio(initial) {
 
   function ensure() {
     if (ctx) return ctx;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AudioCtx) return null;
     ctx = new AudioCtx();
     out = ctx.createGain();
     out.gain.value = 1;
     out.connect(ctx.destination);
     try {
-      if (typeof window.__audioTap === "function") {
+      if (typeof globalThis.__audioTap === "function") {
         const streamDest = ctx.createMediaStreamDestination();
         out.connect(streamDest);
-        window.__audioTap(streamDest.stream);
+        globalThis.__audioTap(streamDest.stream);
       }
     } catch {
       /* Grabar el audio es opcional. */
@@ -160,8 +162,8 @@ export function createAudio(initial) {
 
   function stopBed(item) {
     if (!item) return;
-    window.clearInterval(item.timer);
-    window.clearTimeout(item.stopTimer);
+    globalThis.clearInterval(item.timer);
+    globalThis.clearTimeout(item.stopTimer);
     for (const node of item.nodes) {
       try {
         node.stop();
@@ -191,7 +193,7 @@ export function createAudio(initial) {
   }
 
   function startBed(sceneId) {
-    const spec = MUSIC[sceneId] || MUSIC.menu;
+    const spec = MUSIC[musicSceneId(sceneId)];
     const bus = ctx.createGain();
     bus.gain.value = 0.0001;
     bus.connect(out);
@@ -229,7 +231,7 @@ export function createAudio(initial) {
       nodes.push(haze);
     }
     let step = 0;
-    const timer = window.setInterval(() => {
+    const timer = globalThis.setInterval(() => {
       if (!settings.music || !ctx) return;
       const note = spec.notes[step % spec.notes.length];
       step += 1;
@@ -240,7 +242,7 @@ export function createAudio(initial) {
   }
 
   function scene(id) {
-    const nextId = MUSIC[id] ? id : "menu";
+    const nextId = musicSceneId(id);
     queued = nextId;
     try {
       if (!ctx || !settings.music) return;
@@ -251,7 +253,7 @@ export function createAudio(initial) {
       bed = next;
       if (previous) {
         fadeGain(previous.bus.gain, 0, CROSSFADE);
-        previous.stopTimer = window.setTimeout(() => stopBed(previous), CROSSFADE * 1000 + 80);
+        previous.stopTimer = globalThis.setTimeout(() => stopBed(previous), CROSSFADE * 1000 + 80);
       }
     } catch {
       /* Sin audio, el juego sigue. */
@@ -263,7 +265,7 @@ export function createAudio(initial) {
     const previous = bed;
     bed = null;
     fadeGain(previous.bus.gain, 0, 0.45);
-    previous.stopTimer = window.setTimeout(() => stopBed(previous), 560);
+    previous.stopTimer = globalThis.setTimeout(() => stopBed(previous), 560);
   }
 
   function tone(freq, delay, length, peak) {
