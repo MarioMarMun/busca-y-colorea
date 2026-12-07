@@ -1,7 +1,4 @@
-/**
- * Tutorial corto, encima de la partida. No cambia las reglas del tablero.
- * Se salta, y al terminar no vuelve solo.
- */
+/** Tutorial corto encima de la partida. No cambia las reglas del tablero. */
 
 export const TUTORIAL_ID = "tutorial";
 

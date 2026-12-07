@@ -1,7 +1,4 @@
-/**
- * Música, sonidos, vibración, volumen y paleta.
- * Se guardan en el navegador. Si no se puede, se usan los valores de siempre.
- */
+/** Música, sonidos, vibración, volumen y paleta, en el navegador. */
 
 import { BRUSH_IDS } from "./brush.js";
 import { PALETTE_IDS } from "./palette.js";

@@ -1,7 +1,4 @@
-/**
- * El reto del día. La semilla sale de la fecha en Europa/Madrid,
- * así todo el mundo pinta el mismo tablero.
- */
+/** Reto del día. La semilla es la fecha de Europa/Madrid. */
 
 import { BOOKS } from "./books.js";
 

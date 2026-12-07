@@ -1,7 +1,4 @@
-/**
- * Progreso en el teléfono: niveles, días del reto y premios ya vistos.
- * No hay cuenta.
- */
+/** Progreso en el teléfono. No hay cuenta. */
 
 export const CAMPAIGN_KEY = "busca-camino";
 

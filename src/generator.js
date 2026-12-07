@@ -1,11 +1,4 @@
-/**
- * Generador de sopa de letras para colorear.
- *
- * Coloca exactamente `count` apariciones de una palabra en las 8 direcciones.
- * El resto de casillas se rellena solo con letras de esa palabra, y el
- * resultado se comprueba: la cuadrícula terminada contiene exactamente
- * esas apariciones (leerla al revés es la misma, no una extra).
- */
+/** Sopa de letras: exactamente `count` apariciones, solo con letras de esa palabra. */
 
 const CANONICAL_DIRS = [
   { dr: 0, dc: 1 },
