@@ -5,18 +5,17 @@ import { flameMarkup, monthGrid, monthTitle, streakLabel } from "./daily.js";
 import { decideCellMask, drawingFor, holeClipPath, holeForGrid, prepareInk, retileHole, sceneSlot } from "./drawings.js";
 import { cellInHole, generateSolvable } from "./generator.js";
 import { defaultGridId, defaultWord, difficultyLabel, displayWord, gridById, wordByName } from "./levels.js";
+import { language, setLanguage, t } from "./i18n.js";
+import { puzzleWordFor } from "./lexicon.js";
 import { PALETTES, paletteById } from "./palette.js";
 import { loadSettings, saveSettings } from "./settings.js";
-import { applyA11y } from "./a11y.js";
 import { mountSettingControls } from "./settings-panel.js";
-import { haptic } from "./haptics.js";
-import { language, resolveLanguage, setLanguage, t } from "./i18n.js";
-import { puzzleWordFor } from "./lexicon.js";
 import { FULL_RATIO, starsEarned } from "./journey.js";
 import {
   canRetouch,
   sealedPaint,
   cellKey,
+  CHEERS,
   cheerMessage,
   claimCoveredOccurrences,
   claimWordInk,
@@ -544,13 +543,6 @@ export function createGame(root, options) {
     if (words.includes(session.word)) currentWord = session.word;
     if (grids.some((grid) => grid.id === session.gridId)) currentGrid = gridById(session.gridId);
   }
-  if (session?.finale) {
-    root.classList.add("is-finale");
-    const badge = document.createElement("p");
-    badge.className = "finale-badge";
-    badge.textContent = t("finale.badge");
-    root.querySelector(".play-top")?.append(badge);
-  }
   let settings = loadSettings();
   let devOn = Boolean(devMode);
   if (!unlocks.palettes.includes(settings.palette)) settings = saveSettings({ ...settings, palette: "tropical" });
@@ -565,13 +557,21 @@ export function createGame(root, options) {
     word = puzzleWordFor(artWord, language());
   }
   refreshSought();
-  function puzzleCount() {
-    const override = Number(session?.count);
-    return override > 0 ? override : currentGrid.count;
+  function shownWord(value = word) {
+    if (language() === "en") return String(value || "").toLocaleUpperCase("en-US");
+    return displayWord(artWord).toLocaleUpperCase("es-ES");
   }
-  let total = puzzleCount();
-  els.word.textContent = displayWord(word).toLocaleUpperCase("es-ES");
-  els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${displayWord(word)}.` : `Pintaste las ${total} de ${displayWord(word)}.`;
+  function diffWord() {
+    const raw = difficultyLabel(currentGrid);
+    if (raw === "FÁCIL") return t("diff.easy");
+    if (raw === "DIFÍCIL") return t("diff.hard");
+    return t("diff.mid");
+  }
+  let total = currentGrid.count;
+  els.word.textContent = shownWord();
+  els.winCopy.textContent = session?.kind === "daily"
+    ? t("game.winDaily", { word: shownWord() })
+    : t("game.winLevel", { total, word: shownWord() });
   if (session?.eyebrow) els.bookNote.textContent = session.eyebrow;
 
   for (const name of words) {
@@ -590,7 +590,7 @@ export function createGame(root, options) {
     button.textContent = grid.label;
     button.dataset.size = grid.id;
     button.setAttribute("role", "radio");
-    button.setAttribute("aria-label", `${grid.cols} columnas por ${grid.rows} filas`);
+    button.setAttribute("aria-label", t("game.gridSize", { cols: grid.cols, rows: grid.rows }));
     button.addEventListener("click", () => {
       if (currentGrid.id === grid.id) return;
       currentGrid = grid;
@@ -632,15 +632,66 @@ export function createGame(root, options) {
 
   syncSizeTools();
 
+  function paintGameChrome() {
+    const back = root.querySelector("#back");
+    const backText = [...(back?.childNodes || [])].find((node) => node.nodeType === 3 && node.textContent.trim());
+    if (backText) backText.textContent = ` ${t("game.back")}`;
+    root.querySelector("#settings-btn")?.setAttribute("aria-label", t("game.settings"));
+    root.querySelector("#finale-canvas")?.setAttribute("aria-label", t("game.colorDrawing"));
+    const finaleDone = root.querySelector("#finale-done");
+    if (finaleDone) finaleDone.textContent = t("game.album");
+    root.querySelector("#palette")?.setAttribute("aria-label", t("game.markers"));
+    const hintBtn = root.querySelector("#hint-btn");
+    const hintText = [...(hintBtn?.childNodes || [])].find((node) => node.nodeType === 3 && node.textContent.trim());
+    if (hintText) hintText.textContent = ` ${t("game.hint")}`;
+    root.querySelector("#palettes")?.setAttribute("aria-label", t("game.palette"));
+    const hidden = root.querySelector("#hint");
+    if (hidden) hidden.textContent = t("game.hidden");
+    const card = root.querySelector("#settings .settings-card");
+    const eyebrow = card?.querySelector(".eyebrow");
+    if (eyebrow) eyebrow.textContent = t("game.match");
+    const title = root.querySelector("#settings-title");
+    if (title) title.textContent = t("game.settings");
+    const volume = root.querySelector(".setting-volume span");
+    if (volume) volume.textContent = t("game.volume");
+    const fresh = root.querySelector("#new-grid");
+    if (fresh) fresh.textContent = guided ? t("home.again") : t("game.newGrid");
+    const close = root.querySelector("#settings-close");
+    if (close) close.textContent = t("game.ready");
+    const winEyebrow = root.querySelector("#win .eyebrow");
+    if (winEyebrow) winEyebrow.textContent = t("game.levelReady");
+    const winTitle = root.querySelector("#win-title");
+    if (winTitle) winTitle.textContent = t("game.allPainted");
+    const winNew = root.querySelector("#win-new");
+    if (winNew && session?.kind !== "level") winNew.textContent = t("game.newGrid");
+    const winHome = root.querySelector("#win-home");
+    if (winHome) winHome.textContent = t("game.home");
+    for (const label of root.querySelectorAll("#dev-bench .setting-label")) {
+      if (label.textContent === "Palabra" || label.dataset.i18n === "word") {
+        label.dataset.i18n = "word";
+        label.textContent = t("game.word");
+      }
+      if (label.textContent === "Tamaño" || label.dataset.i18n === "size") {
+        label.dataset.i18n = "size";
+        label.textContent = t("game.size");
+      }
+    }
+    root.querySelector("#word-select")?.setAttribute("aria-label", t("game.word"));
+    root.querySelector("#sizes")?.setAttribute("aria-label", t("game.sizeAria"));
+    const seed = root.querySelector(".seed-line");
+    if (seed?.firstChild) seed.firstChild.textContent = `${t("game.board")} `;
+  }
+
   function renderLevelLabel() {
-    const diff = difficultyLabel(currentGrid);
+    const diff = diffWord();
     let text = diff;
     if (session?.kind === "level" && Number.isInteger(session.levelIndex) && session.levelCount) {
       text = `${diff} · ${session.levelIndex + 1}/${session.levelCount}`;
     } else if (session?.kind === "daily") {
-      text = `HOY · ${diff}`;
+      text = `${t("game.today")} · ${diff}`;
     }
     els.lvlText.textContent = text;
+    paintGameChrome();
   }
 
   renderLevelLabel();
@@ -649,7 +700,7 @@ export function createGame(root, options) {
   const paletteButtons = [];
 
   function activeMarkers() {
-    return paletteById(settings.contrast ? "contraste" : settings.palette).colors;
+    return paletteById(settings.palette).colors;
   }
 
   function inkFallback() {
@@ -689,25 +740,14 @@ export function createGame(root, options) {
     eraser.type = "button";
     eraser.className = "swatch eraser";
     eraser.setAttribute("role", "radio");
-    eraser.setAttribute("aria-label", "Goma de borrar");
+    eraser.setAttribute("aria-label", t("game.eraser"));
     eraser.dataset.tool = "goma";
     eraser.innerHTML =
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 20 10a1.6 1.6 0 0 1 0 2.3L13 19.3H8.6L4 14.7a1.6 1.6 0 0 1 0-2.3l8.2-8a1.6 1.6 0 0 1 2.3.1Z" fill="#F7C9C0" stroke="#2E2724" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8.5 15.5 15" stroke="#2E2724" stroke-width="1.8"/><path d="M8.6 19.3H20" stroke="#2E2724" stroke-width="1.8" stroke-linecap="round"/></svg>';
     eraser.addEventListener("click", () => selectTool({ type: "erase", id: "goma" }));
     els.palette.append(eraser);
     swatches.push(eraser);
-    if (session?.finale) {
-      const gold = document.createElement("button");
-      gold.type = "button";
-      gold.className = "swatch is-gold";
-      gold.setAttribute("role", "radio");
-      gold.setAttribute("aria-label", "Oro");
-      gold.dataset.tool = "oro";
-      gold.addEventListener("click", () => selectTool({ type: "color", color: "#e2b657", id: "oro" }));
-      els.palette.append(gold);
-      swatches.push(gold);
-    }
-    if (tool.type === "erase" || tool.id === "oro") {
+    if (tool.type === "erase") {
       selectTool(tool);
       return;
     }
@@ -716,8 +756,10 @@ export function createGame(root, options) {
   }
 
   function markPalettes() {
-    const name = paletteById(settings.palette).name;
-    els.paletteName.textContent = name;
+    const palette = paletteById(settings.palette);
+    const paletteKey = `palette.${palette.id}`;
+    const paletteLabel = t(paletteKey);
+    els.paletteName.textContent = paletteLabel === paletteKey ? palette.name : paletteLabel;
     for (const button of paletteButtons) {
       const on = button.dataset.palette === settings.palette;
       button.setAttribute("aria-checked", on ? "true" : "false");
@@ -740,7 +782,9 @@ export function createGame(root, options) {
       button.className = "palette-pick";
       button.replaceChildren();
       const label = document.createElement("span");
-      label.textContent = palette.name;
+      const paletteKey = `palette.${palette.id}`;
+      const paletteLabel = t(paletteKey);
+      label.textContent = paletteLabel === paletteKey ? palette.name : paletteLabel;
       const inks = document.createElement("span");
       inks.className = "mini-inks";
       inks.setAttribute("aria-hidden", "true");
@@ -753,12 +797,12 @@ export function createGame(root, options) {
       button.dataset.palette = palette.id;
       button.setAttribute("role", "radio");
       button.classList.toggle("is-locked", !open);
-      button.setAttribute("aria-label", open ? palette.name : `${palette.name}, cerrada`);
+      button.setAttribute("aria-label", open ? paletteLabel : t("game.locked", { name: paletteLabel }));
       button.addEventListener("click", () => {
         if (!unlocks.palettes.includes(palette.id)) {
           onNotice?.({
-            title: "Todavía cerrado",
-            text: unlocks.text?.[palette.id] || "Sigue pintando para abrir esta paleta.",
+            title: t("settings.closed"),
+            text: unlocks.text?.[palette.id] || t("game.closed"),
           });
           return;
         }
@@ -778,10 +822,21 @@ export function createGame(root, options) {
 
   const settingControls = mountSettingControls(els.settingsBody, {
     onChange: (partial) => {
+      if (partial.language) {
+        setLanguage(partial.language);
+        artWord = currentWord;
+        refreshSought();
+        paintGameChrome();
+        renderLevelLabel();
+        settingControls.sync(settings, unlocks.brushes, unlocks.text, { devMode: devOn });
+        if (puzzle) start(puzzle.seed);
+        audio.unlock();
+        return;
+      }
       applySettings(partial);
       audio.unlock();
     },
-    onLocked: (text) => onNotice?.({ title: "Todavía cerrado", text }),
+    onLocked: (text) => onNotice?.({ title: t("settings.closed"), text }),
     onTutorial: onReplayTutorial
       ? () => {
           els.settings.hidden = true;
@@ -810,10 +865,7 @@ export function createGame(root, options) {
 
   function applySettings(partial) {
     const previousMode = mode;
-    const previousLang = language();
     settings = saveSettings({ ...settings, ...partial });
-    setLanguage(resolveLanguage(settings.language));
-    applyA11y(settings);
     if (partial.drawMode) {
       mode = settings.drawMode === "final" ? "final" : "dentro";
       root.dataset.mode = mode;
@@ -821,12 +873,7 @@ export function createGame(root, options) {
     audio.apply(settings);
     syncSettings();
     syncSizeTools();
-    if (partial.contrast) renderSwatches();
-    if ((partial.drawMode && mode !== previousMode && puzzle) || (partial.language && language() !== previousLang && puzzle)) {
-      artWord = currentWord;
-      refreshSought();
-      start(puzzle.seed);
-    }
+    if (partial.drawMode && mode !== previousMode && puzzle) start(puzzle.seed);
   }
 
   els.musicVolume.addEventListener("input", () => {
@@ -1012,9 +1059,9 @@ export function createGame(root, options) {
 
   function playingHint() {
     const drawing = drawingFor(artWord);
-    if (!drawing) return "Esta palabra todavía no tiene dibujo. Pinta las letras.";
-    if (mode === "dentro") return "El dibujo está en la esquina. Pinta las letras y también el dibujo.";
-    return "Cuando las pintes todas, aparece el dibujo para colorearlo.";
+    if (!drawing) return t("game.noDrawing");
+    if (mode === "dentro") return t("game.onBoard");
+    return t("game.atEnd");
   }
 
   function fitFinale() {
@@ -1049,7 +1096,7 @@ export function createGame(root, options) {
   function updateStatus() {
     els.foundNum.textContent = String(found);
     els.foundTotal.textContent = `/${total}`;
-    els.counter.setAttribute("aria-label", `${displayWord(word).toLocaleUpperCase("es-ES")}: ${found} de ${total}`);
+    els.counter.setAttribute("aria-label", t("game.counter", { word: shownWord(), found, total }));
     renderDots();
   }
 
@@ -1061,7 +1108,13 @@ export function createGame(root, options) {
 
   function buzz(pattern) {
     if (!settings.vibrate) return;
-    haptic(pattern?.length > 2 ? "win" : "word", pattern);
+    const vibrate = navigator.vibrate?.bind(navigator);
+    if (typeof vibrate !== "function") return;
+    try {
+      vibrate(pattern);
+    } catch {
+      /* En el iPhone no vibra, y algunos navegadores lo rechazan. */
+    }
   }
 
   function buzzSpaced(pattern, gap) {
@@ -1272,12 +1325,6 @@ export function createGame(root, options) {
     line.dataset.c2 = String(last.c);
     line.dataset.r2 = String(last.r);
     line.setAttribute("stroke", color);
-    if (settings.contrast) {
-      const shapes = ["4 3", "1 3", "9 3 2 3", "2 2", "12 3", "3 1 1 2", "7 2 1 2", "1 2 4 2"];
-      const index = Math.max(0, activeMarkers().findIndex((marker) => marker.color === color));
-      line.setAttribute("stroke-dasharray", shapes[index % shapes.length]);
-      line.dataset.mark = String(index % shapes.length);
-    }
     marks?.append(line);
     layoutLines();
     for (const cell of occurrence.cells) {
@@ -1322,16 +1369,13 @@ export function createGame(root, options) {
     bumpCounter();
     const victory = found === puzzle.count;
     const color = colors[0] || inkFallback();
-    const message = victory ? "¡Las pintaste todas!" : cheerMessage(fresh.length, lastCheer);
+    const message = victory ? t("game.allPainted") : cheerMessage(fresh.length, lastCheer);
+    const cheerIndex = CHEERS.indexOf(message);
+    const shown = cheerIndex >= 0 && language() === "en" ? t(`cheer.${cheerIndex}`) : message;
     if (!victory) lastCheer = message;
-    showCheer(message, color, victory);
-    if (victory) {
-      audio.playWin();
-      els.board?.classList.add("is-reveal");
-    } else {
-      audio.playWord();
-      if (settings.vibrate) haptic("word");
-    }
+    showCheer(shown, color, victory);
+    if (victory) audio.playWin();
+    else audio.playWord();
     const origin = wordPoint(fresh[0].cells);
     const box = els.stage.getBoundingClientRect();
     const x = origin?.x ?? box.left + box.width / 2;
@@ -1500,7 +1544,7 @@ export function createGame(root, options) {
   }
 
   function showError() {
-    els.hint.textContent = "No pude preparar esta cuadrícula. Prueba con otra.";
+    els.hint.textContent = t("game.fail");
     els.cells.replaceChildren();
   }
 
@@ -1542,7 +1586,7 @@ export function createGame(root, options) {
         rows: currentGrid.rows,
         cols: currentGrid.cols,
         word: sought,
-        count: puzzleCount(),
+        count: currentGrid.count,
         seed,
         hole: useHole ? holeForGrid(currentGrid.rows, currentGrid.cols, artWord, layout, sought) : null,
       });
@@ -1558,8 +1602,10 @@ export function createGame(root, options) {
     total = puzzle.count;
     glyphsReady = false;
     renderLevelLabel();
-    els.word.textContent = displayWord(word).toLocaleUpperCase("es-ES");
-    els.winCopy.textContent = session?.kind === "daily" ? `El reto de hoy era ${displayWord(word)}.` : `Pintaste las ${total} de ${displayWord(word)}.`;
+    els.word.textContent = shownWord();
+    els.winCopy.textContent = session?.kind === "daily"
+      ? t("game.winDaily", { word: shownWord() })
+      : t("game.winLevel", { total, word: shownWord() });
     els.wordSelect.value = artWord;
     els.hint.textContent = playingHint();
     if (useHole) els.board.style.visibility = "hidden";
@@ -1735,7 +1781,7 @@ export function createGame(root, options) {
           rows: currentGrid.rows,
           cols: currentGrid.cols,
           word: word,
-          count: puzzleCount(),
+          count: currentGrid.count,
           seed,
           hole: next,
         });
@@ -1943,7 +1989,7 @@ export function createGame(root, options) {
     else writeCamera();
     els.zoomBtn.classList.toggle("is-on", zoom.on);
     els.zoomBtn.setAttribute("aria-pressed", zoom.on ? "true" : "false");
-    els.zoomBtn.setAttribute("aria-label", zoom.on ? "Volver a la cuadrícula" : "Ampliar el dibujo");
+    els.zoomBtn.setAttribute("aria-label", zoom.on ? t("game.zoomBack") : t("game.zoom"));
   }
 
   function syncZoomButton() {
@@ -1984,8 +2030,7 @@ export function createGame(root, options) {
     const cameraScale = zoom.on ? Math.max(zoom.scale, 1) : 1;
     const zoomFactor = coloring === sceneColoring ? 1 / cameraScale : 1;
     const radius = (tool.type === "erase" ? 12 : 8.2) * radiusScale * zoomFactor;
-    const finish = tool.id === "oro" ? "oro" : settings.brush;
-    const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase", finish);
+    const painted = coloring.dab(clientX, clientY, radius, tool.color, tool.type === "erase", settings.brush);
     if (!painted) return;
     dirtyColoring.add(coloring);
     if (!coloringFrame) {
@@ -2291,11 +2336,10 @@ export function createGame(root, options) {
       word,
       seed: puzzle.seed,
       dateKey: session?.dateKey || "",
-      title: session?.galleryTitle || displayWord(word),
+      title: session?.galleryTitle || shownWord(),
       image,
       stars,
       hintsUsed,
-      finale: Boolean(session?.finale),
     });
     if (result && session?.kind === "daily") {
       if (Array.isArray(result.dates)) session.dates = result.dates;
@@ -2348,7 +2392,7 @@ export function createGame(root, options) {
     els.finale.classList.remove("is-in");
     void els.finale.offsetWidth;
     els.finale.classList.add("is-in");
-    els.finaleCaption.textContent = `¡Las pintaste todas! Colorea ${drawing.label}.`;
+    els.finaleCaption.textContent = t("game.finale", { label: shownWord() });
     els.finaleCanvas.setAttribute("aria-label", `Dibujo de ${drawing.label}`);
     finaleColoring = createColoring(els.finaleCanvas, drawing);
     fitFinale();
@@ -2599,5 +2643,12 @@ export function createGame(root, options) {
       syncSizeTools();
     },
     showHint,
+    reloadLanguage() {
+      artWord = currentWord;
+      refreshSought();
+      paintGameChrome();
+      renderLevelLabel();
+      if (puzzle) start(puzzle.seed);
+    },
   };
 }

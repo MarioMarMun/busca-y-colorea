@@ -159,13 +159,6 @@ describe("ajustes", () => {
       drawMode: "dentro",
       brush: "rotulador",
       debugGrid: false,
-      reminder: false,
-      reminderHour: 18,
-      language: "auto",
-      largeType: false,
-      dyslexia: false,
-      contrast: false,
-      reduceMotion: false,
     });
     assert.equal(normalizeSettings({ drawMode: "final", brush: "inventado" }).drawMode, "final");
     assert.equal(normalizeSettings({ drawMode: "final", brush: "inventado" }).brush, "rotulador");

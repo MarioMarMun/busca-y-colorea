@@ -26,10 +26,22 @@ const STEPS = [
     pick: ["#board-view"],
   },
   {
-    title: "Píntala",
+    title: "Pinta la letra",
     copy: "La palabra coge un color. Cada letra se pinta a mano.",
     hand: "is-tap",
     pick: ["#palette", "#board-view"],
+  },
+  {
+    title: "Luego, el dibujo",
+    copy: "Cuando las encuentres todas, pinta el dibujo del centro.",
+    hand: "is-paint",
+    pick: ["canvas.scene"],
+  },
+  {
+    title: "Pista y lupa",
+    copy: "La pista señala una letra. La lupa acerca el dibujo.",
+    hand: "is-point",
+    pick: ["#hint-btn", "#zoom-btn"],
   },
 ];
 
@@ -133,9 +145,10 @@ export function mountTutorial(host, { onDone }) {
   function place() {
     const current = STEPS[step];
     layer.dataset.step = String(step);
+    const keys = ["find", "paint", "draw", "tools"];
     kicker.textContent = `${step + 1} / ${STEPS.length}`;
-    title.textContent = t(step === 0 ? "tutorial.find" : "tutorial.paint");
-    copy.textContent = t(step === 0 ? "tutorial.findCopy" : "tutorial.paintCopy");
+    title.textContent = t(`tutorial.${keys[step]}`);
+    copy.textContent = t(`tutorial.${keys[step]}Copy`);
     next.textContent = step === STEPS.length - 1 ? t("tutorial.done") : t("tutorial.next");
     hand.className = `coach-hand ${current.hand}`;
     const board = host.querySelector("#board-view");

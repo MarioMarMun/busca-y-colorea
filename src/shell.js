@@ -5,7 +5,7 @@
 
 import { createAudio } from "./audio.js";
 import { BOOKS, bookById, bookProgress, isBookComplete, levelId, levelSeed } from "./books.js";
-import { emptyProgress, loadProgress, saveProgress, withBestTime, withBonus, withDaily, withLevel, withMedal, withOwned, withPainted, withSeen, withStars } from "./campaign.js";
+import { emptyProgress, loadProgress, saveProgress, withBestTime, withDaily, withLevel, withPainted, withSeen, withStars } from "./campaign.js";
 import {
   countdownLabel,
   dailySpec,
@@ -21,7 +21,7 @@ import {
 import { dioramaMarkup } from "./diorama.js";
 import { mountColored } from "./preview.js";
 import { drawingFor } from "./drawings.js";
-import { displayWord, gridById } from "./levels.js";
+import { displayWord } from "./levels.js";
 import { createGame } from "./game.js";
 import { downloadImage, listPages, savePage, shareImage } from "./gallery.js";
 import { nextStop, starsFor, starsOn, chapterOpen } from "./journey.js";
@@ -31,19 +31,10 @@ import { loadDevDate, loadDevMode, saveDevDate, saveDevMode } from "./dev.js";
 import { loadPremium, planById, PLANS, purchasePlan, restorePurchases, savePremium } from "./premium.js";
 import { freshRewards, gapText, lockText, nextReward, openSets, statsOf } from "./rewards.js";
 import { loadSettings, saveSettings } from "./settings.js";
+import { language, loadLanguage, setLanguage, streakText as streakCopy, t } from "./i18n.js";
+import { puzzleWordFor } from "./lexicon.js";
 import { mountSettingControls } from "./settings-panel.js";
 import { TUTORIAL_ID, mountTutorial, tutorialPending } from "./tutorial.js";
-import { albumOf } from "./album.js";
-import { daysLeft, eventOn } from "./events.js";
-import { language, resolveLanguage, setLanguage, t } from "./i18n.js";
-import { puzzleWordFor } from "./lexicon.js";
-import { reminderDue, maybeNotify } from "./reminders.js";
-import { buyItem, canBuy, SHOP, starWallet } from "./shop.js";
-import { applyStreakGifts } from "./streak-gifts.js";
-import { applyA11y } from "./a11y.js";
-import { track } from "./analytics.js";
-import { buyProduct, loadPurse, startTrial, takeHint, trialActive, welcomeDue } from "./payments.js";
-import { PALETTES } from "./palette.js";
 
 const INK = "#2E2724";
 const BUBBLE = ["#F4826C", "#F6B73C", "#6FCBAE", "#B69CE0", "#fffdf8", "#45B3C8", "#EC7AA6"];
@@ -76,6 +67,23 @@ function titleWord(word) {
     return en.charAt(0) + en.slice(1).toLocaleLowerCase("en-US");
   }
   return displayWord(word);
+}
+
+function uiDate(dateKey) {
+  const [year, month, day] = String(dateKey).split("-").map(Number);
+  const formatted = new Intl.DateTimeFormat(language() === "en" ? "en-US" : "es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+  return formatted.charAt(0).toLocaleUpperCase(language() === "en" ? "en-US" : "es-ES") + formatted.slice(1);
+}
+
+function uiCountdown(ms) {
+  const label = countdownLabel(ms);
+  const time = label.slice(label.lastIndexOf(" ") + 1);
+  return t("daily.countdown", { time });
 }
 
 function worldLabel(book) {
@@ -382,11 +390,33 @@ export function createShell(root, { words, grids, homeSeed }) {
           <span>Volumen de la música</span>
           <input id="home-volume" type="range" min="0" max="100" step="1" />
         </label>
-        <p class="hint">Dentro deja el dibujo en el tablero, en un sitio distinto según el nivel. Al final, sale cuando terminas las palabras.</p>
+        <p class="hint" id="home-settings-hint">Dentro deja el dibujo en el tablero, en un sitio distinto según el nivel. Al final, sale cuando terminas las palabras.</p>
         <button type="button" id="home-settings-close" class="stamp">Listo</button>
       </div>
     </div>
   `;
+
+  function paintShellChrome() {
+    const title = root.querySelector("#home-settings-title");
+    if (title) title.textContent = t("settings.title");
+    const eyebrow = root.querySelector("#home-settings .eyebrow");
+    if (eyebrow) eyebrow.textContent = t("settings.title");
+    const volume = root.querySelector("#home-settings .setting-volume span");
+    if (volume) volume.textContent = t("settings.volume");
+    const hint = root.querySelector("#home-settings-hint");
+    if (hint) hint.textContent = t("settings.hint");
+    const close = root.querySelector("#home-settings-close");
+    if (close) close.textContent = t("game.ready");
+    const noteCloseBtn = root.querySelector("#note-close");
+    if (noteCloseBtn) noteCloseBtn.textContent = t("note.ok");
+    const share = root.querySelector("#viewer-share");
+    if (share) share.textContent = t("share.share");
+    const download = root.querySelector("#viewer-download");
+    if (download) download.textContent = t("share.download");
+    const viewerCloseBtn = root.querySelector("#viewer-close");
+    if (viewerCloseBtn) viewerCloseBtn.textContent = t("share.close");
+    if (typeof document !== "undefined") document.documentElement.lang = language();
+  }
 
   const homeRoot = root.querySelector("#home-root");
   const playRoot = root.querySelector("#play-root");
@@ -410,14 +440,11 @@ export function createShell(root, { words, grids, homeSeed }) {
   const homeSettingsClose = root.querySelector("#home-settings-close");
 
   let settings = loadSettings();
-  setLanguage(resolveLanguage(settings.language));
-  applyA11y(settings);
+  loadLanguage();
   const audio = createAudio(settings);
   let progress = loadProgress();
   let premium = loadPremium();
   let devMode = loadDevMode();
-  let devGesture = new URLSearchParams(location.search).get("dev") === "1";
-  let logoTaps = 0;
   let game = null;
   let viewing = null;
   let liveSession = null;
@@ -447,7 +474,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function bookAccess(bookId) {
-    return chapterOpen(bookId, premium || devMode || trialActive(loadPurse()));
+    return chapterOpen(bookId, premium || devMode);
   }
 
   function refreshUnlocks() {
@@ -464,8 +491,21 @@ export function createShell(root, { words, grids, homeSeed }) {
   refreshUnlocks();
 
   const homeControls = mountSettingControls(root.querySelector("#home-settings-body"), {
-    onChange: (partial) => applyHomeSettings(partial),
-    onLocked: (text) => showNote("Todavía cerrado", text, "Colección"),
+    onChange: (partial) => {
+      if (partial.language) {
+        setLanguage(partial.language);
+        paintShellChrome();
+        homeControls.sync(settings, unlocks.brushes, unlocks.text, { devMode });
+        if (!playRoot.hidden) game?.reloadLanguage?.();
+        else if (homeMode === "chapter") renderWorld(worldIndex);
+        else if (homeMode === "daily") showDaily();
+        else if (homeMode === "album") showAlbum();
+        else renderHome();
+        return;
+      }
+      applyHomeSettings(partial);
+    },
+    onLocked: (text) => showNote(t("settings.closed"), text, t("map.collection", { n: "" }).trim()),
     onTutorial: () => {
       homeSettings.hidden = true;
       homeSettings.classList.remove("is-in");
@@ -484,7 +524,8 @@ export function createShell(root, { words, grids, homeSeed }) {
   mountDevTools(homeControls.devBox);
 
   function syncHomeSettings() {
-    homeControls.sync(settings, unlocks.brushes, unlocks.text, { devMode, devVisible: devMode || devGesture });
+    paintShellChrome();
+    homeControls.sync(settings, unlocks.brushes, unlocks.text, { devMode });
     homeVolume.value = String(Math.round(settings.volume * 100));
   }
 
@@ -495,7 +536,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     premiumRow.dataset.dev = "premium";
     premiumRow.setAttribute("role", "switch");
     const premiumName = document.createElement("span");
-    premiumName.textContent = "Premium de prueba";
+    premiumName.textContent = t("dev.premium");
     const premiumKnob = document.createElement("span");
     premiumKnob.className = "switch-ui";
     premiumKnob.setAttribute("aria-hidden", "true");
@@ -511,7 +552,7 @@ export function createShell(root, { words, grids, homeSeed }) {
 
     const dateLabel = document.createElement("label");
     dateLabel.className = "dev-date";
-    dateLabel.textContent = "Fecha del reto";
+    dateLabel.textContent = t("dev.date");
     const dateInput = document.createElement("input");
     dateInput.type = "date";
     dateInput.addEventListener("change", () => {
@@ -523,7 +564,7 @@ export function createShell(root, { words, grids, homeSeed }) {
 
     const jumpLabel = document.createElement("label");
     jumpLabel.className = "dev-date";
-    jumpLabel.textContent = "Ir a un nivel";
+    jumpLabel.textContent = t("dev.jump");
     const jumpSelect = document.createElement("select");
     for (const book of BOOKS) {
       book.levels.forEach((level, index) => {
@@ -536,7 +577,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const jumpGo = document.createElement("button");
     jumpGo.type = "button";
     jumpGo.className = "stamp slim";
-    jumpGo.textContent = "Abrir";
+    jumpGo.textContent = t("dev.open");
     jumpGo.addEventListener("click", () => {
       const [bookId, indexText] = jumpSelect.value.split(":");
       const book = bookById(bookId);
@@ -550,7 +591,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const complete = document.createElement("button");
     complete.type = "button";
     complete.className = "stamp slim";
-    complete.textContent = "Completar nivel";
+    complete.textContent = t("dev.complete");
     complete.addEventListener("click", () => {
       homeSettings.hidden = true;
       homeSettings.classList.remove("is-in");
@@ -560,7 +601,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const reset = document.createElement("button");
     reset.type = "button";
     reset.className = "stamp slim ghost";
-    reset.textContent = "Borrar el progreso";
+    reset.textContent = t("dev.reset");
     reset.addEventListener("click", () => {
       progress = saveProgress({ ...emptyProgress(), seen: progress.seen });
       refreshUnlocks();
@@ -608,32 +649,10 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function applyHomeSettings(partial) {
-    const previous = settings.language;
     settings = saveSettings({ ...settings, ...partial });
-    setLanguage(resolveLanguage(settings.language));
-    applyA11y(settings);
-    if (partial.language && partial.language !== previous && playRoot.hidden) {
-      if (homeMode === "home") renderHome();
-      else if (homeMode === "shop") showShop();
-      else if (homeMode === "album") showCollection();
-      else if (homeMode === "chapter") renderWorld(worldIndex);
-    }
-    if (partial.reminder === true && typeof Notification !== "undefined" && Notification.permission === "default") {
-      Notification.requestPermission().catch(() => {});
-    }
     refreshUnlocks();
     syncHomeSettings();
     game?.refreshUnlocks();
-  }
-
-  function pingReminder() {
-    const hour = Number(
-      new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hourCycle: "h23" }).format(new Date()),
-    );
-    const today = todayKey();
-    if (!reminderDue({ ...settings, hour, sentKey: progress.reminderSent, today })) return;
-    if (maybeNotify({ reminder: true, title: t("daily.kicker"), body: t("app.name") }) !== "shown") return;
-    progress = saveProgress({ ...progress, reminderSent: today });
   }
 
   function showNote(title, text, kicker = "Nuevo") {
@@ -701,7 +720,6 @@ export function createShell(root, { words, grids, homeSeed }) {
       onDone: () => {
         coach = null;
         progress = saveProgress(withSeen(progress, [TUTORIAL_ID]));
-        track("tutorial_done");
       },
     });
   }
@@ -758,8 +776,8 @@ export function createShell(root, { words, grids, homeSeed }) {
     const current = Boolean(book && here.book?.id === book.id);
     const done = book ? bookProgress(progress.completed, book) : 0;
     const stars = book ? starsFor(progress.completed, book, progress.stars) : 0;
-    let label = stop.soon ? `${stop.soon}, pronto` : worldLabel(book);
-    if (book && locked) label = `${worldLabel(book)}, con Premium`;
+    let label = stop.soon ? `${stop.soon}, ${t("map.soon")}` : worldLabel(book);
+    if (book && locked) label = `${worldLabel(book)}, ${t("node.premium")}`;
     else if (book) label = `${worldLabel(book)}, ${done} de ${book.levels.length}`;
     return {
       id: stop.id,
@@ -767,7 +785,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       soon: Boolean(stop.soon),
       locked,
       current,
-      meta: book ? `${done}/${book.levels.length} · ${stars}` : "Pronto",
+      meta: book ? `${done}/${book.levels.length} · ${stars}` : t("map.soon"),
       label,
       book,
     };
@@ -778,7 +796,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const book = stop.soon ? null : bookById(stop.id);
     const locked = book ? !bookAccess(book.id) : false;
     if (stop.soon) {
-      showNote("Pronto", "Este mundo llega más adelante.", "Mapa");
+      showNote(t("map.soon"), t("map.soonCopy"), t("home.album"));
       return;
     }
     if (locked) {
@@ -918,13 +936,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     const name = document.createElement("span");
     name.className = "world-name";
     name.textContent = meta.name;
-    if ((progress.medals || []).includes(stop.id)) {
-      const medal = document.createElement("i");
-      medal.className = "world-medal";
-      medal.textContent = "★";
-      medal.setAttribute("aria-label", t("album.medal"));
-      name.append(medal);
-    }
     button.append(art, name);
     if (meta.locked || stop.soon) {
       const mark = document.createElement("i");
@@ -949,10 +960,10 @@ export function createShell(root, { words, grids, homeSeed }) {
     toggle.setAttribute("aria-label", "Disposición del mapa");
     const vertical = document.createElement("button");
     vertical.type = "button";
-    vertical.textContent = "Vertical";
+    vertical.textContent = t("home.vertical");
     const horizontal = document.createElement("button");
     horizontal.type = "button";
-    horizontal.textContent = "Horizontal";
+    horizontal.textContent = t("home.horizontal");
     toggle.append(vertical, horizontal);
     const scroll = document.createElement("div");
     scroll.className = "atlas-scroll";
@@ -1209,12 +1220,12 @@ export function createShell(root, { words, grids, homeSeed }) {
     header.className = "flow-hdr";
     const gear = iconButton(t("home.settings"), GEAR);
     gear.addEventListener("click", openSettings);
-    const logo = bubble("Busca y colorea", "logo-bub");
+    const logo = bubble(t("app.name"), "logo-bub");
     logo.setAttribute("role", "heading");
     logo.setAttribute("aria-level", "1");
     if (albumOpen) {
       const album = iconButton(t("home.album"), ALBUM);
-      album.addEventListener("click", () => showCollection());
+      album.addEventListener("click", () => showAlbum());
       header.append(gear, logo, album);
     } else {
       const ghost = document.createElement("span");
@@ -1281,18 +1292,18 @@ export function createShell(root, { words, grids, homeSeed }) {
     chip.textContent = dailyDone ? t("daily.done") : t("daily.free");
     const when = document.createElement("span");
     when.className = "daily-when";
-    when.textContent = longDate(today);
+    when.textContent = uiDate(today);
     dailyMeta.append(chip, when);
     const streak = document.createElement("span");
     streak.className = "daily-streak";
     streak.innerHTML = flameMarkup();
     const streakText = document.createElement("span");
-    streakText.textContent = streakLabel(dailyStreak, dailyDone);
+    streakText.textContent = streakCopy(dailyStreak, dailyDone);
     streak.append(streakText);
     const clock = document.createElement("span");
     clock.className = "daily-clock";
     clock.dataset.countdown = "1";
-    clock.textContent = countdownLabel(msUntilNextMadridDay());
+    clock.textContent = uiCountdown(msUntilNextMadridDay());
     dailyCopy.append(dailyKick, dailyDate, dailyMeta, streak, clock);
     main.append(artBox, dailyCopy);
     const week = weekPills(progress.daily, today);
@@ -1308,246 +1319,11 @@ export function createShell(root, { words, grids, homeSeed }) {
       showDaily();
     });
 
-    const gifted = applyStreakGifts(progress, dailyStreak);
-    if (gifted.gifts.length) progress = saveProgress(gifted.progress);
-    const event = eventOn(today);
     view.append(header, atlas, play, daily);
-    if (event) view.insertBefore(buildEventCard(event), daily);
     homeRoot.append(view);
     settleAtlas(atlas);
     armDailyClock();
-    pingReminder();
     enterHome();
-    if (welcomeDue(progress, loadPurse()) && !document.querySelector(".welcome-card")) showWelcome();
-  }
-
-  function buildEventCard(event) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "sheet flow-event";
-    const art = document.createElement("span");
-    art.className = "event-art";
-    const img = document.createElement("img");
-    mountWorldImage(img, event.worldId, "240px");
-    img.alt = "";
-    art.append(img);
-    const copy = document.createElement("span");
-    copy.className = "event-copy";
-    const kick = document.createElement("span");
-    kick.className = "kick kick-coral";
-    kick.textContent = t("event.kicker");
-    const name = document.createElement("b");
-    const book = bookById(event.worldId);
-    name.textContent = book ? worldLabel(book) : event.name;
-    const left = daysLeft(event, todayKey());
-    const more = document.createElement("small");
-    more.textContent = left <= 0 ? t("event.lastday") : t("event.days", { n: left });
-    copy.append(kick, name, more);
-    button.append(art, copy);
-    button.setAttribute("aria-label", `${t("event.kicker")} ${name.textContent}`);
-    button.addEventListener("click", () => {
-      audio.unlock();
-      const index = BOOKS.findIndex((item) => item.id === event.worldId);
-      if (index >= 0) showChapter(index);
-    });
-    return button;
-  }
-
-  function shopPreview(item) {
-    const preview = document.createElement("span");
-    preview.className = `shop-preview is-${item.kind}`;
-    preview.setAttribute("aria-hidden", "true");
-    if (item.kind === "palette") {
-      const palette = PALETTES.find((entry) => entry.id === item.palette);
-      for (const color of (palette?.colors || []).slice(0, 8)) {
-        const dot = document.createElement("i");
-        dot.style.background = color.color;
-        preview.append(dot);
-      }
-    } else if (item.kind === "brush") {
-      preview.dataset.brush = item.brush || "rotulador";
-      const blot = document.createElement("i");
-      blot.className = "shop-blot";
-      preview.append(blot);
-    } else {
-      preview.dataset.album = item.id;
-    }
-    return preview;
-  }
-
-  function equipped(item) {
-    if (item.kind === "palette") return settings.palette === item.palette;
-    if (item.kind === "brush") return settings.brush === item.brush;
-    if (item.id === "fondo-noche") return (progress.owned || []).includes(item.id);
-    if (item.id === "fondo-papel") return (progress.owned || []).includes(item.id);
-    return false;
-  }
-
-  function showShop() {
-    homeMode = "shop";
-    homeRoot.replaceChildren();
-    const view = document.createElement("div");
-    view.className = "desk flow";
-    const header = document.createElement("header");
-    header.className = "flow-hdr";
-    const back = iconButton(t("home.back"), BACK);
-    back.addEventListener("click", () => showHome());
-    const logo = bubble(t("shop.title"), "logo-bub");
-    const balance = document.createElement("span");
-    balance.className = "shop-balance";
-    balance.textContent = t("shop.balance", { n: starWallet(progress) });
-    header.append(back, logo, balance);
-    const list = document.createElement("div");
-    list.className = "shop-cards";
-    for (const item of SHOP) {
-      const owned = (progress.owned || []).includes(item.id);
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = owned ? "shop-card is-owned" : "shop-card";
-      if (owned && equipped(item)) card.classList.add("is-using");
-      const itemName = t(`shop.item.${item.id}`);
-      const pretty = itemName.startsWith("shop.item.") ? item.name : itemName;
-      card.setAttribute("aria-label", `${pretty}, ${owned ? t("shop.owned") : item.price}`);
-      card.append(shopPreview(item));
-      const label = document.createElement("span");
-      label.className = "shop-name";
-      label.textContent = pretty;
-      const price = document.createElement("b");
-      price.className = "shop-price";
-      if (owned && equipped(item)) price.textContent = t("shop.using");
-      else if (owned) price.textContent = t("shop.use");
-      else if (canBuy(progress, item)) price.textContent = `★ ${item.price}`;
-      else price.textContent = t("shop.short", { n: item.price - starWallet(progress) });
-      card.append(label, price);
-      card.addEventListener("click", () => {
-        if (owned) {
-          if (item.palette) settings = saveSettings({ ...settings, palette: item.palette });
-          if (item.brush) settings = saveSettings({ ...settings, brush: item.brush });
-          card.classList.add("is-pop");
-          window.setTimeout(() => showShop(), 280);
-          return;
-        }
-        if (!canBuy(progress, item)) return;
-        progress = saveProgress(withOwned(progress, item.id, item.price));
-        if (item.palette) settings = saveSettings({ ...settings, palette: item.palette });
-        if (item.brush) settings = saveSettings({ ...settings, brush: item.brush });
-        refreshUnlocks();
-        card.classList.add("is-pop");
-        window.setTimeout(() => showShop(), 320);
-      });
-      list.append(card);
-    }
-    view.append(header, list);
-    homeRoot.append(view);
-  }
-
-  function showCollection() {
-    homeMode = "album";
-    homeRoot.replaceChildren();
-    const view = document.createElement("div");
-    view.className = "desk flow";
-    const header = document.createElement("header");
-    header.className = "flow-hdr";
-    const back = iconButton("Inicio", BACK);
-    back.addEventListener("click", () => showHome());
-    const logo = bubble(t("album.title"), "logo-bub");
-    const shop = iconButton(t("home.shop"), ALBUM);
-    shop.addEventListener("click", () => showShop());
-    header.append(back, logo, shop);
-    const board = document.createElement("div");
-    board.className = `collection${(progress.owned || []).includes("fondo-noche") ? " is-night" : ""}${(progress.owned || []).includes("fondo-papel") ? " is-paper" : ""}`;
-    for (const world of albumOf(BOOKS, progress)) {
-      const block = document.createElement("section");
-      block.className = "album-world";
-      const head = document.createElement("h2");
-      const named = bookById(world.id);
-      head.textContent = `${named ? worldLabel(named) : world.name} ${t("album.progress", { done: world.done, total: world.total })}`;
-      if (world.medal) {
-        const medal = document.createElement("i");
-        medal.className = "world-medal";
-        medal.textContent = "★";
-        head.append(medal);
-      }
-      const grid = document.createElement("div");
-      grid.className = "album-grid";
-      for (const item of world.items) {
-        const cell = document.createElement("button");
-        cell.type = "button";
-        cell.className = item.painted ? "album-cell is-done" : "album-cell is-empty";
-        if (item.finale) cell.classList.add("is-finale");
-        const src = artSrc(item.word);
-        if (src) {
-          const img = document.createElement("img");
-          img.src = src;
-          img.alt = "";
-          img.draggable = false;
-          cell.append(img);
-        }
-        const caption = document.createElement("span");
-        caption.textContent = item.painted ? titleWord(item.word) : t("album.empty");
-        cell.append(caption);
-        cell.addEventListener("click", () => {
-          if (!item.painted) return;
-          openAlbumPiece(world, item);
-        });
-        grid.append(cell);
-      }
-      block.append(head, grid);
-      board.append(block);
-    }
-    view.append(header, board);
-    homeRoot.append(view);
-  }
-
-  function openAlbumPiece(world, item) {
-    const layer = document.createElement("div");
-    layer.className = "sheet-layer is-in";
-    const card = document.createElement("div");
-    card.className = "sheet album-piece";
-    const img = document.createElement("img");
-    img.src = artSrc(item.word) || "";
-    img.alt = titleWord(item.word);
-    const share = document.createElement("button");
-    share.type = "button";
-    share.className = "stamp";
-    share.textContent = t("album.share");
-    share.addEventListener("click", async () => {
-      const framed = await framedShare(img.src, titleWord(item.word));
-      shareImage({ word: item.word, title: t("share.caption"), image: framed });
-    });
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "stamp slim";
-    close.textContent = "Cerrar";
-    close.addEventListener("click", () => layer.remove());
-    card.append(img, share, close);
-    layer.append(card);
-    homeRoot.append(layer);
-  }
-
-  function framedShare(src, title) {
-    return new Promise((resolve) => {
-      const image = new Image();
-      image.onload = () => {
-        const canvas = document.createElement("canvas");
-        const pad = 48;
-        canvas.width = image.width + pad * 2;
-        canvas.height = image.height + pad * 2 + 56;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#f7f1e6";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.strokeStyle = "#e2b657";
-        ctx.lineWidth = 8;
-        ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
-        ctx.drawImage(image, pad, pad);
-        ctx.fillStyle = "#2e2724";
-        ctx.font = "28px sans-serif";
-        ctx.fillText(title ? `${t("share.caption")} · ${title}` : t("share.caption"), pad, canvas.height - 28);
-        resolve(canvas.toDataURL("image/png"));
-      };
-      image.onerror = () => resolve(src);
-      image.src = src;
-    });
   }
 
   function chapterNodes(book, layout, board) {
@@ -1572,18 +1348,18 @@ export function createShell(root, { words, grids, homeSeed }) {
       if (devMode && status === "locked") status = "ready";
       const button = document.createElement("button");
       button.type = "button";
-      button.className = `lvl is-${status}${index === book.levels.length - 1 ? " is-finale" : ""}`;
+      button.className = `lvl is-${status}`;
       button.style.left = `${spot.x}%`;
       button.style.top = `${spot.y}%`;
       button.style.setProperty("--node", status === "done" ? stickerColor(index) : "#F4826C");
       const playable = !lockedBook && status !== "locked";
       button.disabled = !lockedBook && status === "locked";
-      const state = lockedBook ? "con Premium" : status === "done" ? "hecha" : status === "locked" ? "cerrada" : "jugar";
+      const state = lockedBook ? t("node.premium") : status === "done" ? t("node.done") : status === "locked" ? t("node.locked") : t("node.play");
       button.setAttribute("aria-label", `${titleWord(level.word)}, nivel ${index + 1}, ${state}`);
       if (status === "current") {
         const here = document.createElement("span");
         here.className = "lvl-here";
-        here.textContent = "¡Aquí!";
+        here.textContent = t("map.here");
         button.append(here);
       }
       const disc = document.createElement("span");
@@ -1666,11 +1442,12 @@ export function createShell(root, { words, grids, homeSeed }) {
     const name = document.createElement("h1");
     name.className = "flow-name";
     if (!book) {
-      kick.textContent = "Pronto";
+      kick.textContent = t("map.soon");
       name.textContent = stop.soon;
     } else {
       const bookIndex = BOOKS.findIndex((item) => item.id === book.id);
-      kick.textContent = `Colección ${bookIndex + 1}`;
+      const collection = `Colección ${bookIndex + 1}`;
+      kick.textContent = language() === "en" ? t("map.collection", { n: bookIndex + 1 }) : collection;
       name.textContent = worldLabel(book);
     }
     return [kick, name];
@@ -1701,7 +1478,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const stars = starsFor(progress.completed, book, progress.stars);
     const maxStars = book.levels.length * 3;
     const footDone = document.createElement("span");
-    footDone.textContent = `${done} de ${book.levels.length} completados`;
+    footDone.textContent = t("map.completed", { done, total: book.levels.length });
     const footStars = document.createElement("span");
     footStars.append(document.createTextNode(`${stars} / ${maxStars} `));
     footStars.append(starIcon(true));
@@ -1788,11 +1565,11 @@ export function createShell(root, { words, grids, homeSeed }) {
       const mark = document.createElement("i");
       mark.className = "hold-lock";
       mark.innerHTML = LOCK;
-      copy.textContent = "Esta colección es Premium.";
+      copy.textContent = t("map.premiumCopy");
       const button = document.createElement("button");
       button.type = "button";
       button.className = "stamp";
-      button.textContent = "Ver Premium";
+      button.textContent = t("map.seePremium");
       button.addEventListener("click", () => {
         audio.unlock();
         openPaywall();
@@ -1801,8 +1578,8 @@ export function createShell(root, { words, grids, homeSeed }) {
     } else {
       const kicker = document.createElement("p");
       kicker.className = "kick";
-      kicker.textContent = "Pronto";
-      copy.textContent = "Este mundo llega más adelante.";
+      kicker.textContent = t("map.soon");
+      copy.textContent = t("map.soonCopy");
       card.append(kicker, title, copy);
     }
     board.append(card);
@@ -2259,7 +2036,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     kick.textContent = pages.length ? `${pages.length} dibujos` : "Todavía vacío";
     const name = document.createElement("h1");
     name.className = "flow-name";
-    name.textContent = "Mi álbum";
+    name.textContent = t("album.mine");
     heading.append(kick, name);
     const mark = document.createElement("div");
     mark.className = "round-btn";
@@ -2284,14 +2061,14 @@ export function createShell(root, { words, grids, homeSeed }) {
         photo.append(img);
       }
       const caption = document.createElement("b");
-      caption.textContent = "Tu primer dibujo";
+      caption.textContent = t("album.first");
       const small = document.createElement("small");
-      small.textContent = "Termina un nivel";
+      small.textContent = t("album.finish");
       empty.append(photo, caption, small);
       grid.append(empty);
       const line = document.createElement("p");
       line.className = "album-empty";
-      line.textContent = "Cuando termines un nivel, la página se queda aquí.";
+      line.textContent = t("album.empty");
       paper.append(grid, line);
     } else {
       const viewport = document.createElement("div");
@@ -2331,7 +2108,7 @@ export function createShell(root, { words, grids, homeSeed }) {
               button.classList.add("is-reto");
               const mark = document.createElement("span");
               mark.className = "reto-mark";
-              mark.innerHTML = `${RETO_MARK}<span>Reto</span>`;
+              mark.innerHTML = `${RETO_MARK}<span>${t("daily.mark")}</span>`;
               foot.append(mark);
             }
             button.append(foot);
@@ -2435,7 +2212,6 @@ export function createShell(root, { words, grids, homeSeed }) {
 
   function openPaywall(options = {}) {
     hintAfterPremium = Boolean(options.hint);
-    track("paywall_view", { hint: Boolean(options.hint) });
     audio.unlock();
     paywall.replaceChildren();
     const card = document.createElement("div");
@@ -2479,9 +2255,9 @@ export function createShell(root, { words, grids, homeSeed }) {
     const list = document.createElement("ul");
     list.className = "pay-benefits";
     for (const [icon, name, detail] of [
-      [BOOK, "Todas las colecciones", "Mar, Otoño y Navidad"],
-      [PAL, "Todas las paletas", "Tropical, Pastel, Neón y más"],
-      [BULB, "Pistas sin anuncios", "Pide ayuda cuando quieras"],
+      [BOOK, t("pay.all"), t("pay.allNote")],
+      [PAL, t("pay.palettes"), t("pay.palettesNote")],
+      [BULB, t("pay.hints"), t("pay.hintsNote")],
     ]) {
       const item = document.createElement("li");
       const mark = document.createElement("span");
@@ -2506,8 +2282,7 @@ export function createShell(root, { words, grids, homeSeed }) {
         button.setAttribute("aria-checked", on ? "true" : "false");
       }
       const plan = planById(selectedPlan);
-      const trialOpen = plan.trial && !loadPurse().trialUntil;
-      cta.textContent = trialOpen ? t("pay.trial") : plan.trial ? plan.price : t("pay.monthly");
+      cta.textContent = plan.trial ? t("pay.trial") : t("pay.monthly");
     }
     for (const plan of PLANS) {
       const button = document.createElement("button");
@@ -2551,13 +2326,10 @@ export function createShell(root, { words, grids, homeSeed }) {
     cta.className = "flow-play pay-cta";
     cta.addEventListener("click", async () => {
       cta.disabled = true;
-      const plan = planById(selectedPlan);
-      track("purchase_mock", { id: plan.id });
-      const trialOpen = plan.trial && !loadPurse().trialUntil;
-      const result = trialOpen ? startTrial() : await purchasePlan(selectedPlan);
+      const result = await purchasePlan(selectedPlan);
       cta.disabled = false;
       if (!result.ok) return;
-      if (!trialOpen) premium = true;
+      premium = true;
       refreshUnlocks();
       if (liveSession) liveSession.hints = "open";
       const grantHint = hintAfterPremium;
@@ -2566,58 +2338,45 @@ export function createShell(root, { words, grids, homeSeed }) {
       if (grantHint) game?.showHint();
       else if (playRoot.hidden) {
         if (homeMode === "chapter") renderWorld(worldIndex);
-        else if (homeMode === "album") showCollection();
-        else if (homeMode === "shop") showShop();
+        else if (homeMode === "album") renderAlbum(albumPages);
         else renderHome();
       }
     });
     const fine = document.createElement("p");
     fine.className = "pay-fine";
-    fine.textContent = "Cancela cuando quieras. *Precios de ejemplo. Todavía no hay cobro.";
+    fine.textContent = t("pay.fine");
     const links = document.createElement("div");
     links.className = "pay-links";
     const restore = document.createElement("button");
     restore.type = "button";
-    restore.textContent = "Restaurar compras";
+    restore.textContent = t("pay.restore");
     restore.addEventListener("click", async () => {
       const result = await restorePurchases();
       if (!result.premium) {
-        showNote("Restaurar compras", "No hay compras que restaurar en este dispositivo.", "Premium");
+        showNote(t("pay.restore"), t("pay.restoreNone"), "Premium");
         return;
       }
       premium = true;
       refreshUnlocks();
       if (liveSession) liveSession.hints = "open";
-      showNote("Premium", "Premium ya está en este dispositivo.", "Premium");
+      showNote("Premium", t("pay.restored"), "Premium");
       if (playRoot.hidden && homeMode === "chapter") renderWorld(worldIndex);
       else if (playRoot.hidden && homeMode === "home") renderHome();
     });
     const terms = document.createElement("button");
     terms.type = "button";
-    terms.textContent = "Términos";
+    terms.textContent = t("pay.terms");
     terms.addEventListener("click", () => {
-      showNote("Términos", "Los términos se publicarán cuando la tienda esté conectada.", "Premium");
+      showNote(t("pay.terms"), t("pay.termsCopy"), "Premium");
     });
     const privacy = document.createElement("button");
     privacy.type = "button";
-    privacy.textContent = "Privacidad";
+    privacy.textContent = t("pay.privacy");
     privacy.addEventListener("click", () => {
-      showNote("Privacidad", "La partida se guarda solo en este dispositivo. No hay cuenta.", "Premium");
+      showNote(t("pay.privacy"), t("pay.privacyCopy"), "Premium");
     });
     links.append(restore, terms, privacy);
-    const noAds = document.createElement("button");
-    noAds.type = "button";
-    noAds.className = "pay-once";
-    noAds.textContent = loadPurse().noAds ? t("shop.owned") : `${t("pay.removeAds")} · 1,99 €`;
-    noAds.setAttribute("aria-label", t("pay.removeAds"));
-    noAds.addEventListener("click", () => {
-      const bought = buyProduct("quitar-anuncios");
-      track("purchase_mock", { id: "quitar-anuncios" });
-      if (!bought.ok) return;
-      noAds.textContent = t("shop.owned");
-      noAds.classList.add("is-pop");
-    });
-    card.append(tape, close, hero, title, sub, list, plans, cta, noAds, fine, links);
+    card.append(tape, close, hero, title, sub, list, plans, cta, fine, links);
     paywall.append(card);
     paywall.hidden = false;
     paintPlans();
@@ -2630,12 +2389,7 @@ export function createShell(root, { words, grids, homeSeed }) {
   }
 
   function openHintSheet() {
-    if (!liveSession || premium || trialActive(loadPurse()) || loadPurse().noAds) {
-      game?.showHint();
-      return;
-    }
-    const credit = takeHint();
-    if (credit.ok) {
+    if (!liveSession || premium) {
       game?.showHint();
       return;
     }
@@ -2655,9 +2409,9 @@ export function createShell(root, { words, grids, homeSeed }) {
     bulb.innerHTML = BULB;
     const title = document.createElement("h2");
     title.id = "hint-title";
-    title.textContent = "¿Una pista?";
+    title.textContent = t("hint.title");
     const copy = document.createElement("p");
-    copy.textContent = `Te mostramos dónde empieza la siguiente palabra «${titleWord(liveSession.word)}».`;
+    copy.textContent = t("hint.copy", { word: titleWord(liveSession.word) });
     const ad = document.createElement("button");
     ad.type = "button";
     ad.className = "flow-play hint-ad";
@@ -2665,12 +2419,12 @@ export function createShell(root, { words, grids, homeSeed }) {
     tv.className = "hint-tv";
     tv.innerHTML = TV;
     const adLabel = document.createElement("span");
-    adLabel.textContent = "Ver un anuncio para obtener una pista";
+    adLabel.textContent = t("hint.ad");
     ad.append(tv, adLabel);
     ad.addEventListener("click", () => startAd());
     const or = document.createElement("p");
     or.className = "hint-or";
-    or.textContent = "o";
+    or.textContent = t("hint.or");
     const prem = document.createElement("button");
     prem.type = "button";
     prem.className = "hint-prem";
@@ -2678,9 +2432,9 @@ export function createShell(root, { words, grids, homeSeed }) {
     crown.innerHTML = CROWN;
     const premCopy = document.createElement("span");
     const premName = document.createElement("b");
-    premName.textContent = "Hazte Premium";
+    premName.textContent = t("hint.premium");
     const premSmall = document.createElement("small");
-    premSmall.textContent = "Pistas sin anuncios y todas las colecciones";
+    premSmall.textContent = t("hint.premiumNote");
     premCopy.append(premName, premSmall);
     prem.append(crown, premCopy);
     prem.addEventListener("click", () => {
@@ -2689,7 +2443,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     });
     const fine = document.createElement("p");
     fine.className = "pay-fine";
-    fine.textContent = "El anuncio es opcional. No hay más anuncios en el juego.";
+    fine.textContent = t("hint.fine");
     card.append(tape, close, bulb, title, copy, ad, or, prem, fine);
     hintGate.append(card);
     hintGate.hidden = false;
@@ -2716,12 +2470,12 @@ export function createShell(root, { words, grids, homeSeed }) {
     card.setAttribute("aria-labelledby", "ad-title");
     const kick = document.createElement("p");
     kick.className = "kick";
-    kick.textContent = "Anuncio de ejemplo";
+    kick.textContent = t("ad.kicker");
     const title = document.createElement("h2");
     title.id = "ad-title";
-    title.textContent = "Un momento";
+    title.textContent = t("ad.title");
     const copy = document.createElement("p");
-    copy.textContent = "Esto simula un anuncio voluntario. No hay un anuncio de verdad.";
+    copy.textContent = t("ad.copy");
     const bar = document.createElement("span");
     bar.className = "ad-bar";
     const fill = document.createElement("i");
@@ -2729,7 +2483,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const close = document.createElement("button");
     close.type = "button";
     close.className = "stamp ghost";
-    close.textContent = "Cerrar";
+    close.textContent = t("share.close");
     close.addEventListener("click", () => finishAd(false));
     card.append(kick, title, copy, bar, close);
     adSim.append(card);
@@ -2783,7 +2537,6 @@ export function createShell(root, { words, grids, homeSeed }) {
         syncHomeSettings();
       },
       onExit: (result) => {
-        if (result?.home && liveSession?.kind === "level") track("quit_level", { id: liveSession.bookId, index: liveSession.levelIndex });
         clearUrl();
         if (result?.dailyDone && result.dateKey) {
           const id = `daily:${result.dateKey}`;
@@ -2810,21 +2563,9 @@ export function createShell(root, { words, grids, homeSeed }) {
           progress = withStars(progress, id, info.stars || 1);
           progress = withPainted(progress, id, madridDateKey());
         }
-        if (info.kind === "level" && info.finale && info.bookId) {
-          progress = withMedal(progress, info.bookId);
-        }
         if (info.kind === "daily" && info.dateKey) {
           progress = withDaily(progress, info.dateKey);
           progress = withPainted(progress, `daily:${info.dateKey}`, info.dateKey);
-        }
-        const gifted = applyStreakGifts(progress, streakEnding(progress.daily, todayKey()));
-        progress = gifted.progress;
-        if (gifted.gifts.length) {
-          pendingNote = {
-            title: t("streak.gift", { days: gifted.gifts.at(-1).days, stars: gifted.gifts.reduce((sum, gift) => sum + gift.stars, 0) }),
-            text: t("shop.title"),
-            kicker: t("event.kicker"),
-          };
         }
         const fresh = freshRewards(progress, BOOKS, todayKey());
         progress = withSeen(progress, fresh.map((reward) => reward.id));
@@ -2845,11 +2586,6 @@ export function createShell(root, { words, grids, homeSeed }) {
             image: info.image,
           }).catch(() => {});
         }
-        if (info.kind === "level") track("level_complete", { id: info.bookId, index: info.levelIndex });
-        if (welcomeDue(progress, loadPurse())) {
-          pendingNote = null;
-          showWelcome();
-        }
         if (fresh.length && !premium) {
           const stats = statsOf(progress, BOOKS, todayKey());
           const upcoming = nextReward(progress, BOOKS, todayKey());
@@ -2862,45 +2598,6 @@ export function createShell(root, { words, grids, homeSeed }) {
       onNotice: (item) => showNote(item.title, item.text, "Colección"),
     });
     if (session.tutorial) requestAnimationFrame(() => requestAnimationFrame(() => startCoach()));
-    if (session.kind === "level") track("level_start", { id: session.bookId, index: session.levelIndex });
-  }
-
-  function showWelcome() {
-    const layer = document.createElement("div");
-    layer.className = "sheet-layer is-in";
-    const card = document.createElement("div");
-    card.className = "sheet welcome-card";
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-modal", "true");
-    const title = document.createElement("h2");
-    title.textContent = t("pay.welcomeTitle");
-    const copy = document.createElement("p");
-    copy.textContent = t("pay.welcomeCopy");
-    const yes = document.createElement("button");
-    yes.type = "button";
-    yes.className = "stamp";
-    yes.textContent = t("pay.welcomeCta");
-    yes.addEventListener("click", () => {
-      const bought = buyProduct("pack-bienvenida");
-      track("purchase_mock", { id: "pack-bienvenida" });
-      if (bought.ok) {
-        progress = saveProgress(withBonus(withOwned(withSeen(progress, ["pack-bienvenida"]), "paleta-neon", 0), 15));
-        settings = saveSettings({ ...settings, palette: "neon" });
-        refreshUnlocks();
-      }
-      layer.remove();
-    });
-    const later = document.createElement("button");
-    later.type = "button";
-    later.className = "stamp slim";
-    later.textContent = t("pay.later");
-    later.addEventListener("click", () => {
-      progress = saveProgress(withSeen(progress, ["pack-bienvenida"]));
-      layer.remove();
-    });
-    card.append(title, copy, yes, later);
-    layer.append(card);
-    root.append(layer);
   }
 
   function openLevel(book, index, options = {}) {
@@ -2911,13 +2608,10 @@ export function createShell(root, { words, grids, homeSeed }) {
     }
     audio.scene(book.id);
     const level = book.levels[index];
-    const grid = gridById(level.grid);
     openPlay({
       kind: "level",
       word: level.word,
       gridId: level.grid,
-      count: level.count || grid.count,
-      finale: index === book.levels.length - 1,
       seed: levelSeed(book.id, index),
       bookId: book.id,
       levelIndex: index,
@@ -2956,7 +2650,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     header.className = "flow-hdr";
     const back = iconButton("Inicio", BACK);
     back.addEventListener("click", () => showHome());
-    const logo = bubble("Reto de hoy", "logo-bub");
+    const logo = bubble(t("daily.kicker"), "logo-bub");
     logo.setAttribute("role", "heading");
     logo.setAttribute("aria-level", "1");
     const balance = document.createElement("span");
@@ -2972,10 +2666,10 @@ export function createShell(root, { words, grids, homeSeed }) {
     tape.className = "tape tape-mid";
     const kick = document.createElement("p");
     kick.className = "kick kick-coral";
-    kick.textContent = done ? t("daily.done") : worldLabel(book);
+    kick.textContent = done ? t("daily.ready") : worldLabel(book);
     const when = document.createElement("p");
     when.className = "daily-when is-lead";
-    when.textContent = longDate(today);
+    when.textContent = uiDate(today);
     const frame = document.createElement("div");
     frame.className = "daily-hero";
     if (src) {
@@ -2995,7 +2689,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     streak.className = "daily-streak";
     streak.innerHTML = flameMarkup();
     const streakText = document.createElement("span");
-    streakText.textContent = streakLabel(dailyStreak, done);
+    streakText.textContent = streakCopy(dailyStreak, done);
     streak.append(streakText);
     const starRow = document.createElement("p");
     starRow.className = "daily-stars";
@@ -3015,7 +2709,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const play = document.createElement("button");
     play.type = "button";
     play.className = done ? "flow-play is-quiet" : "flow-play";
-    play.textContent = done ? "Otra vez" : "Jugar";
+    play.textContent = done ? t("home.again") : t("home.play");
     play.addEventListener("click", () => {
       audio.unlock();
       openDaily();
@@ -3023,7 +2717,7 @@ export function createShell(root, { words, grids, homeSeed }) {
     const clock = document.createElement("p");
     clock.className = "daily-clock is-live";
     clock.dataset.countdown = "1";
-    clock.textContent = countdownLabel(msUntilNextMadridDay());
+    clock.textContent = uiCountdown(msUntilNextMadridDay());
 
     stage.append(tape, kick, when, frame, word, stats, weekPills(progress.daily, today), note, play, clock);
     view.append(header, stage);
@@ -3043,8 +2737,8 @@ export function createShell(root, { words, grids, homeSeed }) {
       dateKey: spec.dateKey,
       dates: [...progress.daily],
       streak: streakEnding(progress.daily, spec.dateKey),
-      eyebrow: "Reto de hoy",
-      galleryTitle: `Reto · ${titleWord(spec.word)}`,
+      eyebrow: t("daily.kicker"),
+      galleryTitle: `${t("daily.mark")} · ${titleWord(spec.word)}`,
     });
   }
 
@@ -3061,7 +2755,7 @@ export function createShell(root, { words, grids, homeSeed }) {
         stopDailyClock();
         return;
       }
-      label.textContent = countdownLabel(msUntilNextMadridDay());
+      label.textContent = uiCountdown(msUntilNextMadridDay());
     };
     tick();
     dailyTimer = window.setInterval(tick, 1000);
@@ -3088,20 +2782,19 @@ export function createShell(root, { words, grids, homeSeed }) {
     const bookDone = Boolean(book && isBookComplete(progress.completed, book));
     const card = document.createElement("div");
     card.className = bookDone ? "sheet cele-card is-craft is-book" : "sheet cele-card is-craft";
-    if (result.finale) card.classList.add("is-finale");
     card.dataset.world = bookId || "animales";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
     card.setAttribute("aria-labelledby", "cele-title");
     const kicker = document.createElement("p");
     kicker.className = "kick";
-    kicker.textContent = bookDone ? "Colección lista" : "Nivel listo";
+    kicker.textContent = bookDone ? t("cele.book") : t("cele.level");
     const title = document.createElement("h2");
     title.id = "cele-title";
-    title.textContent = titleWord(result.word) || "Qué bien";
+    title.textContent = titleWord(result.word) || t("cele.nice");
     const banner = document.createElement("p");
     banner.className = "cele-banner";
-    banner.textContent = book ? `${worldLabel(book)}, lista` : "Lista";
+    banner.textContent = book ? t("map.ready", { world: worldLabel(book) }) : t("game.ready");
     banner.hidden = !bookDone;
     const stage = document.createElement("div");
     stage.className = "cele-stage dio";
@@ -3115,8 +2808,8 @@ export function createShell(root, { words, grids, homeSeed }) {
     stage.append(stand);
     const row = document.createElement("div");
     row.className = "cele-stars";
-    row.setAttribute("aria-label", stars === 1 ? "1 estrella" : `${stars} estrellas`);
-    const names = ["Hecho", "Sin pista", "Lleno"];
+    row.setAttribute("aria-label", stars === 1 ? t("cele.star1") : t("cele.stars", { n: stars }));
+    const names = [t("cele.done"), t("cele.noHint"), t("cele.full")];
     const starNodes = names.map((name) => {
       const item = document.createElement("span");
       item.className = "cele-slot";
@@ -3130,11 +2823,11 @@ export function createShell(root, { words, grids, homeSeed }) {
     });
     const rule = document.createElement("p");
     rule.className = "cele-rule";
-    rule.textContent = "Una por terminar · otra sin pista · la tercera si cada letra queda llena.";
+    rule.textContent = t("cele.rule");
     const next = document.createElement("button");
     next.type = "button";
     next.className = "stamp";
-    next.textContent = "Continuar";
+    next.textContent = t("cele.next");
     next.addEventListener("click", () => {
       clearCeleTimers();
       ceremony.hidden = true;
@@ -3152,7 +2845,6 @@ export function createShell(root, { words, grids, homeSeed }) {
       }
     }
     ceremony.append(card);
-    audio.playStar?.();
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     starNodes.forEach((node, index) => {
       if (index >= stars) return;
@@ -3251,24 +2943,6 @@ export function createShell(root, { words, grids, homeSeed }) {
     if (event.target === hintGate) closeHint();
   });
   root.addEventListener("pointerdown", () => audio.unlock());
-  root.addEventListener("click", (event) => {
-    if (!event.target.closest?.(".logo-bub")) return;
-    logoTaps += 1;
-    if (logoTaps < 7) return;
-    logoTaps = 0;
-    devGesture = true;
-    syncHomeSettings();
-  });
-  document.addEventListener("busca-update", () => {
-    if (document.querySelector(".update-bar")) return;
-    const bar = document.createElement("button");
-    bar.type = "button";
-    bar.className = "update-bar";
-    bar.textContent = t("update.title");
-    bar.setAttribute("aria-label", t("update.action"));
-    bar.addEventListener("click", () => location.reload());
-    root.append(bar);
-  });
 
   let albumWide = window.matchMedia("(min-width: 700px)").matches;
   window.addEventListener("resize", () => {
@@ -3278,7 +2952,7 @@ export function createShell(root, { words, grids, homeSeed }) {
       return;
     }
     albumWide = wide;
-    showCollection();
+    renderAlbum(albumPages);
   });
 
   const params = new URLSearchParams(location.search);

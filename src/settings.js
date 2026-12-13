@@ -17,13 +17,6 @@ export const defaultSettings = {
   drawMode: "dentro",
   brush: "rotulador",
   debugGrid: false,
-  reminder: false,
-  reminderHour: 18,
-  language: "auto",
-  largeType: false,
-  dyslexia: false,
-  contrast: false,
-  reduceMotion: false,
 };
 
 export function normalizeSettings(raw) {
@@ -39,14 +32,6 @@ export function normalizeSettings(raw) {
   if (raw.drawMode === "final" || raw.drawMode === "dentro") settings.drawMode = raw.drawMode;
   if (BRUSH_IDS.includes(raw.brush)) settings.brush = raw.brush;
   if (typeof raw.debugGrid === "boolean") settings.debugGrid = raw.debugGrid;
-  if (typeof raw.reminder === "boolean") settings.reminder = raw.reminder;
-  const hour = Math.round(Number(raw.reminderHour));
-  if (hour >= 0 && hour <= 23) settings.reminderHour = hour;
-  if (raw.language === "es" || raw.language === "en" || raw.language === "auto") settings.language = raw.language;
-  if (typeof raw.largeType === "boolean") settings.largeType = raw.largeType;
-  if (typeof raw.dyslexia === "boolean") settings.dyslexia = raw.dyslexia;
-  if (typeof raw.contrast === "boolean") settings.contrast = raw.contrast;
-  if (typeof raw.reduceMotion === "boolean") settings.reduceMotion = raw.reduceMotion;
   return settings;
 }
 
